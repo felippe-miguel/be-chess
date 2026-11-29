@@ -8,7 +8,9 @@ Cada decisão registra o contexto, a escolha e o que foi descartado. Quando uma
 decisão for revertida, ela não deve ser apagada — marque como substituída e
 adicione a nova.
 
-**Estado atual:** Milestone 1 concluída (jogo hot-seat jogável no navegador).
+**Estado atual:** Milestone 3 concluída (jogo hot-seat, partida contra o
+computador via Stockfish WASM e persistência de partidas no PostgreSQL). O
+estado por feature e os próximos passos estão em [`PLAN.md`](./PLAN.md).
 
 ---
 
@@ -160,8 +162,8 @@ distintos sem diferenciar suas responsabilidades.
 
 **Consequências.** `game-domain` **ainda não existe**. Será criado na Fase 2,
 quando houver persistência e ciclo de vida de partida para modelar. Dos oito
-pacotes previstos no `review.md`, apenas `chess-core` existe hoje — os demais
-nascem junto com o código que os justifica.
+pacotes previstos no `review.md`, apenas `chess-core` e `chess-engine` existem
+hoje — os demais nascem junto com o código que os justifica.
 
 ---
 
@@ -207,12 +209,181 @@ histórico), cria-se uma partida descartável com
 **Decisão.** O Compose sobe `api` e `web` (nginx servindo o build estático e
 fazendo proxy de `/api/` para o container da API). Não há serviço de banco.
 As portas do host são configuráveis via `API_PORT` e `WEB_PORT` (ver
-`.env.example`), porque a 3000 frequentemente já está ocupada.
+`.env.example`), porque a 3000 frequentemente já está ocupada. Por esse mesmo
+motivo o `pnpm dev` local também usa a 3100 (default de `PORT` em
+`apps/api/src/config.ts`, para onde o proxy do `vite.config.ts` aponta):
+na 3000 as requisições iam silenciosamente para outro projeto da máquina.
 
 **Pendência conhecida.** O proxy `/api` do `vite.config.ts` vale apenas para
 `vite dev`; o build estático depende do nginx para isso. E a imagem da API
 executa TypeScript via `tsx` com `devDependencies` instaladas (ADR-001). Ambos
 precisam ser revistos antes de qualquer deploy remoto.
+
+---
+
+## ADR-011 — Identidade do jogador é um UUID local, sem autenticação
+
+**Contexto.** A M3 persiste partidas, mas autenticação só entra na Fase 6. Ainda
+assim, `games` precisa de um dono desde a primeira migration — a alternativa é
+uma migration de dados depois.
+
+**Decisão.** O cliente gera um UUID na primeira visita, guarda em
+`localStorage` e o envia em toda requisição de partida. A API faz upsert em
+`players` e usa esse id em `games.player_id`. Nenhuma credencial, nenhuma
+sessão: o UUID identifica, não autentica.
+
+**Justificativa.** O schema já modela múltiplos jogadores, então a Fase 6 pluga
+autenticação associando o UUID existente a uma conta, sem backfill nem mudança
+de forma das tabelas. E o histórico fica naturalmente separado por navegador.
+
+**Consequências.** Limpar o `localStorage` perde o acesso ao histórico — aceitável
+enquanto não há conta. O id vem do cliente, então **não é confiável como
+autorização**: qualquer um pode enviar o UUID de outro. Isso é explicitamente
+tolerado nesta fase e deve ser revisto junto com a autenticação; nenhuma
+decisão posterior pode assumir que `player_id` é uma afirmação verificada.
+
+**Descartado.** Um jogador único criado por seed na migration — o histórico
+seria compartilhado por qualquer navegador que abrisse a aplicação. E omitir
+`players` na M3, criando-a só na M9 — empurraria uma migration de dados para
+quando já houvesse partidas salvas.
+
+---
+
+## ADR-012 — O servidor é a autoridade sobre a legalidade dos lances
+
+**Contexto.** As regras já rodam no navegador via `chess-core` (ADR-003), então
+revalidar no servidor é, à primeira vista, trabalho repetido.
+
+**Decisão.** `POST /api/v1/games/:id/moves` reconstrói a posição a partir dos
+lances persistidos, valida o lance com `chess-core` e rejeita o ilegal com o
+envelope de erro padrão. O cliente nunca é a fonte de verdade sobre legalidade.
+
+**Justificativa.** A sequência de lances é a fonte de verdade de toda a Fase 3:
+a análise de engine, o Centipawn Loss e a classificação são recomputados a
+partir dela. Uma partida corrompida por um bug de UI ou por uma requisição
+manipulada não falha na hora — ela falha depois, dentro do worker de análise,
+onde o diagnóstico é muito mais caro. A validação no servidor é a única barreira
+que mantém o invariante "toda partida persistida é uma partida legal".
+
+**Consequências.** `games` guarda o FEN corrente como **cache** para evitar
+replay do histórico a cada lance, mas a sequência em `game_moves` permanece a
+fonte de verdade — é ela que a constraint única `(game_id, ply)` protege, e é
+dela que qualquer posição pode ser reconstruída. Divergência entre o cache e o
+replay é um bug, não um estado válido.
+
+**Descartado.** Confiar no cliente e validar apenas no import de PGN. Barato,
+mas transforma qualquer bug de front-end em dado permanentemente inválido.
+
+---
+
+## ADR-013 — Partida contra o computador é uma partida normal com metadado de engine
+
+**Contexto.** A M2 entregou partidas contra o Stockfish WASM com nível
+selecionável. A M3 precisa decidir se elas vivem no mesmo modelo das partidas
+hot-seat.
+
+**Decisão.** Uma única tabela `games`, com `opponent_type` (`human` | `engine`)
+e colunas de engine preenchidas apenas quando aplicável: `engine_name`,
+`engine_elo`, `engine_level`. O `StrengthLevel` de `packages/chess-engine` passa
+a ser dado persistido — e `unlimited` continua sendo flag booleana, não
+`elo: Infinity`, justamente para sobreviver ao round-trip de JSON e de banco.
+
+**Justificativa.** Listagem, navegação, import/export e todo o caminho de
+análise da Fase 3 ficam com um único fluxo. Além disso, a M5 já vai precisar
+registrar `engine_name`, `engine_version`, `engine_depth` e `engine_config` por
+reprodutibilidade (ADR-006) — é a mesma família de colunas, agora no lugar certo.
+
+**Consequências.** As colunas de engine são anuláveis, e a coerência entre
+`opponent_type` e elas é um invariante do `game-domain`, não do schema.
+
+**Descartado.** Tabela ou tipo separado para partidas contra engine — duplicaria
+endpoints, listagem e caminho de análise para um metadado de três colunas.
+
+---
+
+## ADR-014 — Endpoints são testados contra um repositório em memória
+
+**Contexto.** Os testes de integração da API via `inject()` tocam persistência.
+Se dependerem de um Postgres de verdade, `pnpm test` deixa de rodar numa
+máquina sem Docker — e `pnpm test` é o sinal de saúde do projeto.
+
+**Decisão.** `GameRepository` é uma interface em `packages/database` com duas
+implementações: `DrizzleGameRepository` (produção) e `InMemoryGameRepository`
+(dublê de teste, com a mesma semântica, inclusive o conflito de ply). Os
+endpoints recebem o repositório por injeção em `buildApp({ repository })`. Uma
+suíte de contrato única roda contra as duas implementações; contra a Drizzle ela
+só roda quando `DATABASE_TEST_URL` estiver definida, e é pulada sem falhar
+quando não estiver.
+
+**Justificativa.** A lógica que erra não é o SQL de um insert, é a validação de
+lance, o mapeamento e os códigos de erro — e isso a suíte em memória cobre
+inteira, em milissegundos. A suíte de contrato compartilhada é o que impede o
+dublê de divergir da implementação real.
+
+**Consequências.** `pnpm test` continua verde sem Docker, mas o SQL real só é
+exercitado por quem rodar com `DATABASE_TEST_URL`. Qualquer comportamento novo
+no repositório entra **na suíte de contrato**, nunca num teste de uma
+implementação só.
+
+**Descartado.** Testes que exigem Postgres sempre (quebram a máquina sem
+Docker) e `vi.mock` do Drizzle (testaria o mock, não o contrato).
+
+---
+
+## ADR-015 — Navegação entre telas por hash, sem dependência de router
+
+**Contexto.** A M3 introduz uma segunda tela (histórico de partidas) ao lado da
+tela de jogo. O reflexo seria adicionar `react-router`.
+
+**Decisão.** Um módulo próprio de ~40 linhas sobre `location.hash` e o evento
+`hashchange`: `#/` é a tela de jogo, `#/partidas` o histórico, `#/partidas/:id`
+abre uma partida salva. Sem dependência nova.
+
+**Justificativa.** Regra 7 do `PLAN.md` §5: dependência precisa de
+justificativa. Para duas rotas e um parâmetro, um router traz loaders, nested
+routes e um modelo de dados que o projeto não usa. O hash ainda dá URL
+compartilhável e botão "voltar" do navegador funcionando.
+
+**Consequências.** Reavaliar quando aparecer a terceira ou quarta tela com
+estado próprio (o dashboard da M9 é o candidato natural) — a troca por um router
+de verdade fica contida no módulo e nos pontos que chamam `navigate`.
+
+---
+
+## ADR-016 — Abaixo do mínimo de `UCI_Elo`, a força é limitada por profundidade de busca
+
+**Contexto.** O ladder de níveis começava em "~1000 Elo", mas o `UCI_Elo` do
+Stockfish moderno não aceita valor abaixo de ~1320 (o mínimo é lido da própria
+engine, ADR da M2). O nível mais fraco, portanto, já era um pedido fora da
+faixa: o valor era clampado no mínimo e o déficit compensado derrubando
+`Skill Level`. Mesmo com `Skill Level 0`, o resultado continua forte demais para
+quem está aprendendo — e não existe opção UCI que vá mais fundo.
+
+**Decisão.** Níveis abaixo do mínimo de `UCI_Elo` passam a limitar também a
+**profundidade de busca**: `StrengthLevel` ganha um `depth` opcional e, quando
+presente, a busca vira `go depth N` em vez de `go movetime`. Dois degraus novos
+entram no pé do ladder, com `depth` 1 e 2.
+
+**Justificativa.** Profundidade 1 ou 2 reproduz o erro característico de um
+iniciante — a engine vê a captura imediata e não vê a resposta — em vez de
+apenas jogar o mesmo xadrez mais devagar. É também o único mecanismo disponível
+sem infraestrutura nova: o `BestMoveRequest` já suportava `depth`, e a escolha
+entre tempo e profundidade fica numa função pura (`searchRequestFor`), testada,
+fora do React.
+
+**Consequências.** Os rótulos de Elo desses degraus são **aproximações não
+calibradas**, e estão marcados como tal: nenhuma medida de rating real foi feita.
+`movetimeMs` continua obrigatório no tipo e serve de fallback, mas é ignorado
+quando há `depth` — o adaptador WASM dá prioridade a `movetime`, então quem
+emite o pedido precisa mandar um ou o outro, nunca os dois. Partidas já
+persistidas com os ids antigos continuam resolvendo normalmente.
+
+**Descartado.** Passar um `UCI_Elo` menor do que o mínimo declarado — a engine
+simplesmente recusa, e chumbar um valor violaria a regra de ler os limites da
+própria engine. E a camada de erro deliberado (MultiPV com escolha ocasional de
+uma linha pior), que simula ratings baixos de forma mais convincente mas depende
+do `MultiPV` previsto para a M5; fica como escalada se a profundidade limitada
+ainda se mostrar forte demais.
 
 ---
 

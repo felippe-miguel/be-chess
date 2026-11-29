@@ -8,12 +8,39 @@ services:
       PORT: 3000
       HOST: 0.0.0.0
       CORS_ORIGIN: http://localhost:8080
+      DATABASE_URL: postgresql://chesslab:${POSTGRES_PASSWORD:-chesslab}@postgres:5432/chesslab
     ports:
       # Porta do host configuravel via API_PORT. O default e 3100 porque a
       # 3000 ja e usada por outro projeto nesta maquina. Dentro da rede do
       # compose a api continua escutando na 3000, e o nginx do servico web
       # faz proxy para api:3000 - trocar a porta do host nao afeta isso.
       - '${API_PORT:-3100}:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: chesslab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chesslab}
+      POSTGRES_DB: chesslab
+    ports:
+      # Porta do host configuravel via POSTGRES_PORT. O default e 5433 e nao
+      # 5432 porque a 5432 costuma estar ocupada por um Postgres local nesta
+      # maquina. Dentro da rede do compose o postgres continua escutando na
+      # 5432, e a api se conecta em postgres:5432 - trocar a porta do host
+      # nao afeta isso.
+      - '${POSTGRES_PORT:-5433}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U chesslab -d chesslab']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
 
   web:
@@ -26,3 +53,6 @@ services:
       api:
         condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  postgres-data:

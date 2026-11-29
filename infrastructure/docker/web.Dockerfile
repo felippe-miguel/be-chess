@@ -13,11 +13,15 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/chess-core/package.json packages/chess-core/package.json
+COPY packages/chess-engine/package.json packages/chess-engine/package.json
+COPY packages/game-domain/package.json packages/game-domain/package.json
+COPY packages/database/package.json packages/database/package.json
 RUN corepack pnpm install --frozen-lockfile --filter @chesslab/web...
 
 FROM deps AS builder
 COPY apps/web apps/web
 COPY packages/chess-core packages/chess-core
+COPY packages/chess-engine packages/chess-engine
 RUN corepack pnpm --filter @chesslab/web build
 
 # `vite.config.ts` only configures a dev-server proxy (`server.proxy`),

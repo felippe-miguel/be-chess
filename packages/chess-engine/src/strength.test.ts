@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { STRENGTH_OPTIONS } from './engine.js';
-import { findLevel, resolveStrengthOptions, STRENGTH_LEVELS } from './strength.js';
+import {
+  findLevel,
+  resolveStrengthOptions,
+  searchRequestFor,
+  STRENGTH_LEVELS,
+} from './strength.js';
 import type { EngineIdentity, StrengthLevel, UciOptionSpec } from './types.js';
 
 function makeIdentity(specs: readonly UciOptionSpec[]): EngineIdentity {
@@ -217,6 +222,80 @@ describe('resolveStrengthOptions — whole ladder property check', () => {
         }
       }
     }
+  });
+});
+
+describe('searchRequestFor', () => {
+  it('returns only { depth } for a level that declares depth, without movetimeMs', () => {
+    const request = searchRequestFor({
+      id: 'novice',
+      label: 'novice',
+      elo: 500,
+      movetimeMs: 200,
+      depth: 1,
+    });
+
+    expect(request).toEqual({ depth: 1 });
+    expect('movetimeMs' in request).toBe(false);
+  });
+
+  it('returns only { movetimeMs } for a level without depth, without the depth key', () => {
+    const request = searchRequestFor({
+      id: 'beginner',
+      label: 'beginner',
+      elo: 1000,
+      movetimeMs: 300,
+    });
+
+    expect(request).toEqual({ movetimeMs: 300 });
+    expect('depth' in request).toBe(false);
+  });
+});
+
+describe('resolveStrengthOptions — depth-limited sub-minimum levels', () => {
+  // Identidade minima: UCI_Elo com min 1320 (o piso tipico do Stockfish
+  // moderno) e Skill Level 0-20, igual ao cenario descrito no ADR-016.
+  const identity = makeIdentity([
+    { name: STRENGTH_OPTIONS.limitStrength, type: 'check', defaultValue: 'false' },
+    { name: STRENGTH_OPTIONS.elo, type: 'spin', min: 1320, max: 3190 },
+    { name: STRENGTH_OPTIONS.skillLevel, type: 'spin', min: 0, max: 20 },
+  ]);
+
+  it('novice bottoms out Skill Level at 0 and clamps UCI_Elo to the declared min', () => {
+    const novice = STRENGTH_LEVELS.find((lvl) => lvl.id === 'novice');
+    expect(novice).toBeDefined();
+    if (novice === undefined) {
+      return;
+    }
+
+    const assignments = resolveStrengthOptions(novice, identity);
+
+    expect(findAssignment(assignments, STRENGTH_OPTIONS.limitStrength)?.value).toBe(
+      'true',
+    );
+    expect(findAssignment(assignments, STRENGTH_OPTIONS.elo)?.value).toBe('1320');
+    expect(findAssignment(assignments, STRENGTH_OPTIONS.skillLevel)?.value).toBe('0');
+  });
+
+  // NOTA: ao contrario do que o deficit de `novice` sugere, o deficit de
+  // `easy` (elo 800, min declarado 1320 => deficit 520) NAO ultrapassa
+  // `SUB_MIN_ELO_SHORTFALL_SPAN` (700) — entao `skillValueForShortfall` nao
+  // chega ao piso, ficando em 1. Confirmado rodando o teste (nao por
+  // raciocinio): ver ponto ambiguo no relatorio final.
+  it('easy clamps UCI_Elo to the declared min but does not fully bottom out Skill Level', () => {
+    const easy = STRENGTH_LEVELS.find((lvl) => lvl.id === 'easy');
+    expect(easy).toBeDefined();
+    if (easy === undefined) {
+      return;
+    }
+
+    const assignments = resolveStrengthOptions(easy, identity);
+
+    expect(findAssignment(assignments, STRENGTH_OPTIONS.limitStrength)?.value).toBe(
+      'true',
+    );
+    expect(findAssignment(assignments, STRENGTH_OPTIONS.elo)?.value).toBe('1320');
+    expect(findAssignment(assignments, STRENGTH_OPTIONS.skillLevel)?.value).toBe('1');
   });
 });
 

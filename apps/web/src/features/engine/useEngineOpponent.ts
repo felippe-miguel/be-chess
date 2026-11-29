@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { Color } from '@chesslab/chess-core';
 import type { ChessEngine, StrengthLevel } from '@chesslab/chess-engine';
+import { searchRequestFor } from '@chesslab/chess-engine';
 
 import type { GameMode } from '../game/gameMode.js';
 import { isEngineTurn } from '../game/gameMode.js';
@@ -82,7 +83,7 @@ export function useEngineOpponent({
     setThinking(true);
 
     engine
-      .bestMove({ fen: displayedFen, movetimeMs: level.movetimeMs })
+      .bestMove({ fen: displayedFen, ...searchRequestFor(level) })
       .then((result) => {
         if (searchingKeyRef.current !== key) {
           // Busca superada (nova partida, undo, mudanca de modo/lado) -
@@ -109,6 +110,7 @@ export function useEngineOpponent({
     isLive,
     displayedFen,
     level.movetimeMs,
+    level.depth,
     generation,
   ]);
 

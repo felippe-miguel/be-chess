@@ -6,12 +6,19 @@ Plataforma de xadrez com foco em **análise de partidas, aprendizado e evoluçã
 
 ## Status
 
-✅ **Milestone 1 entregue** — um jogo de xadrez "hot-seat" (dois jogadores no
-mesmo navegador, revezando o teclado/mouse) totalmente jogável, rodando no
-front-end. Ainda não há engine de análise, classificação de lances nem
-persistência de partidas — isso está nas próximas fases.
+✅ **Milestone 3 entregue** — além do jogo totalmente jogável no front-end
+("hot-seat" e **contra o computador**, com Stockfish em WASM e nível de
+dificuldade selecionável), as partidas agora são **persistidas no
+PostgreSQL**: a partida em andamento é retomada ao recarregar a página e há
+uma tela de histórico com as partidas anteriores. Ainda não há análise de
+partidas nem classificação de lances — isso é a Fase 3.
 
-A visão completa, escopo funcional, arquitetura e roadmap estão em [`review.md`](./review.md).
+O tabuleiro **continua jogável com a API desligada**; nesse caso o rodapé
+mostra "Sem salvar (offline)" e o jogo segue funcionando (ADR-004).
+
+O estado detalhado de cada feature, o que está pendente e os próximos passos
+estão em [`PLAN.md`](./PLAN.md). A visão completa e o escopo funcional estão em
+[`review.md`](./review.md).
 
 ## Objetivo
 
@@ -60,7 +67,7 @@ corepack pnpm dev
 `pnpm dev` sobe a API e o front-end em paralelo:
 
 - Web: http://localhost:5173
-- API: http://localhost:3000/api/v1/health
+- API: http://localhost:3100/api/v1/health
 
 ### Rodar só o jogo
 
@@ -74,14 +81,16 @@ corepack pnpm --filter @chesslab/web dev
 
 ### Scripts
 
-| Script                              | O que faz                                    |
-| ----------------------------------- | -------------------------------------------- |
-| `pnpm dev`                          | API + web em paralelo (modo desenvolvimento) |
-| `pnpm test`                         | Roda a suíte de testes (Vitest) do monorepo  |
-| `pnpm typecheck`                    | `tsc --noEmit` em todo o projeto             |
-| `pnpm lint`                         | ESLint em todo o projeto                     |
-| `pnpm format` / `pnpm format:check` | Prettier (escreve / só verifica)             |
-| `pnpm --filter @chesslab/web build` | Build de produção do front-end (Vite)        |
+| Script                              | O que faz                                       |
+| ----------------------------------- | ----------------------------------------------- |
+| `pnpm dev`                          | API + web em paralelo (modo desenvolvimento)    |
+| `pnpm test`                         | Roda a suíte de testes (Vitest) do monorepo     |
+| `pnpm typecheck`                    | `tsc --noEmit` em todo o projeto                |
+| `pnpm lint`                         | ESLint em todo o projeto                        |
+| `pnpm format` / `pnpm format:check` | Prettier (escreve / só verifica)                |
+| `pnpm --filter @chesslab/web build` | Build de produção do front-end (Vite)           |
+| `pnpm db:generate`                  | Gera migration a partir do schema Drizzle       |
+| `pnpm db:migrate`                   | Aplica as migrations no banco de `DATABASE_URL` |
 
 ### Docker
 
@@ -90,14 +99,52 @@ docker compose up --build
 ```
 
 - Web: http://localhost:8080
-- API: http://localhost:3000
+- API: http://localhost:3100 (porta do host configurável via `API_PORT`)
+- Postgres: localhost:5433 (porta do host configurável via `POSTGRES_PORT`;
+  o default é 5433, e não 5432, porque a 5432 costuma estar ocupada por um
+  Postgres local na máquina de desenvolvimento)
 
-O Docker Compose sobe os dois serviços (`api` e `web`) exatamente como eles
-rodariam em produção: o `web` é servido por nginx, que também faz proxy de
-`/api/` para o container da `api` (o proxy de desenvolvimento do Vite só
-existe em `vite dev`, não no build estático). Isso serve para validar a
-topologia containerizada; no dia a dia, `pnpm dev` é o ciclo de
+O Docker Compose sobe os três serviços (`api`, `web` e `postgres`)
+exatamente como eles rodariam em produção: o `web` é servido por nginx, que
+também faz proxy de `/api/` para o container da `api` (o proxy de
+desenvolvimento do Vite só existe em `vite dev`, não no build estático), e a
+`api` só inicia depois que o `postgres` está saudável. Isso serve para
+validar a topologia containerizada; no dia a dia, `pnpm dev` é o ciclo de
 desenvolvimento mais rápido.
+
+Para `pnpm dev` local (fora do Docker), o default de `DATABASE_URL` em
+`apps/api/src/config.ts` já aponta para a porta que o compose expõe no host
+(5433), então não é preciso configurar nada para subir a API contra o
+Postgres do `docker compose up`.
+
+### Persistência: subir o banco antes de jogar
+
+As partidas são salvas no PostgreSQL. Para ter persistência no ciclo de
+desenvolvimento, suba só o banco pelo compose e aplique as migrations uma vez:
+
+```bash
+docker compose up -d postgres
+DATABASE_URL='postgresql://chesslab:chesslab@localhost:5433/chesslab'   corepack pnpm --filter @chesslab/database exec drizzle-kit migrate
+corepack pnpm dev
+```
+
+> Com o `pnpm` no PATH, os dois últimos viram simplesmente `pnpm db:migrate` e
+> `pnpm dev`. O comando acima está expandido porque o corpo do script
+> `db:migrate` chama `pnpm`, que não existe quando só o shim do corepack está
+> disponível (o `EPERM` do Windows descrito nos pré-requisitos).
+
+Para rodar também a suíte de contrato do repositório contra um Postgres real
+(ela é pulada por default — ADR-014), crie um banco de teste e aponte
+`DATABASE_TEST_URL` para ele:
+
+```bash
+docker exec be-chess-postgres-1 psql -U chesslab -d postgres -c 'create database chesslab_test;'
+DATABASE_URL='postgresql://chesslab:chesslab@localhost:5433/chesslab_test'   corepack pnpm --filter @chesslab/database exec drizzle-kit migrate
+DATABASE_TEST_URL='postgresql://chesslab:chesslab@localhost:5433/chesslab_test' corepack pnpm test
+```
+
+Sem o banco rodando, a API responde erro nas rotas de partida e o front-end
+cai no modo offline — o jogo continua jogável, mas nada é salvo.
 
 ### Como jogar
 
@@ -113,13 +160,35 @@ desenvolvimento mais rápido.
   atual).
 - **PGN**: exportar a partida atual como PGN (com botão de copiar) e
   importar um PGN para carregar uma partida.
+- **Contra o computador**: escolher o modo "vs computador", o lado (brancas,
+  pretas ou aleatório) e o nível, em dez degraus — de "Muito fácil (iniciante
+  absoluto)" até a força máxima do motor. A engine roda em WASM no próprio
+  navegador, sem backend.
+
+  Os dois degraus mais fracos não existem em `UCI_Elo`: o Stockfish moderno
+  não aceita rating abaixo de ~1320, então eles limitam a **profundidade de
+  busca** (ADR-016), o que reproduz o erro típico de iniciante — ver a
+  captura imediata e não ver a resposta. Os Elos desses dois são aproximações
+  não calibradas.
+
+- **Partida salva automaticamente**: cada lance é sincronizado com a API. O
+  rodapé mostra "Partida salva" / "Salvando..." / "Sem salvar (offline)".
+  Recarregar a página retoma a partida no mesmo ponto, com modo, lado e
+  nível restaurados.
+- **Partidas salvas**: o botão no rodapé abre `#/partidas`, com o histórico
+  (data, oponente, resultado), e permite reabrir uma partida, copiar o PGN
+  dela ou excluí-la — inclusive a partida em andamento, com confirmação na
+  própria linha. Excluir a partida em andamento devolve o tabuleiro a uma
+  partida nova. A navegação é por hash, sem dependência de router (ADR-015).
+- **Preferências** de modo, lado e nível ficam gravadas no navegador e valem
+  para a próxima partida.
 
 ## Estrutura do projeto
 
 ```
 be-chess/
 ├── apps/
-│   ├── api/                  # Fastify 5, rota única GET /api/v1/health, roda via tsx
+│   ├── api/                  # Fastify 5, /api/v1 (health + partidas), roda via tsx
 │   │   ├── src/
 │   │   │   ├── app.ts
 │   │   │   ├── config.ts
@@ -127,18 +196,27 @@ be-chess/
 │   │   │   └── routes/
 │   │   └── package.json
 │   └── web/                  # Vite 6 + React 19, tabuleiro jogável
+│       ├── public/engine/    # Stockfish 19 lite (WASM), copiado no build
 │       ├── src/
 │       │   ├── App.tsx
 │       │   ├── main.tsx
 │       │   ├── styles.css
 │       │   └── features/
+│       │       ├── engine/   # useEngine, useEngineOpponent
 │       │       └── game/     # BoardPanel, GameControls, MoveList, PgnPanel, etc.
 │       └── package.json
 ├── packages/
-│   └── chess-core/           # Regras de xadrez (wrapper de chess.js), consumido como TS puro
+│   ├── chess-core/           # Regras de xadrez (wrapper de chess.js), consumido como TS puro
+│   │   └── src/
+│   ├── chess-engine/         # Contrato ChessEngine, parser UCI, níveis, adaptador WASM
+│   │   └── src/
+│   ├── game-domain/          # Entidades e transições de partida (puro, sem banco nem HTTP)
+│   │   └── src/
+│   └── database/             # Schema Drizzle, cliente e repositórios (único lugar com SQL)
 │       └── src/
 ├── infrastructure/
-│   └── docker/                # Dockerfiles da api e do web, nginx.conf
+│   ├── docker/                # Dockerfiles da api e do web, nginx.conf
+│   └── migrations/            # Migrations SQL geradas pelo drizzle-kit
 ├── docker-compose.yml
 ├── pnpm-workspace.yaml
 └── review.md                  # Visão do projeto e arquitetura
@@ -146,5 +224,7 @@ be-chess/
 
 ## Documentação
 
-- [`review.md`](./review.md) — visão do projeto e arquitetura inicial
-- `ARCHITECTURE.md` — decisões técnicas (a ser criado na Fase 1)
+- [`PLAN.md`](./PLAN.md) — plano de execução: o que está feito, pendente e os próximos passos
+- [`review.md`](./review.md) — visão do projeto e escopo funcional
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — decisões técnicas (ADRs) e seus trade-offs
+- [`CLAUDE.md`](./CLAUDE.md) — como trabalhar neste repositório

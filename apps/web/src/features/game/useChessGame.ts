@@ -271,6 +271,35 @@ export function useChessGame() {
     setOrientation((current) => (current === 'white' ? 'black' : 'white'));
   }
 
+  /**
+   * Substitui a sessao atual por uma partida reconstruida a partir da FEN
+   * inicial e de uma sequencia de lances UCI (usado ao retomar uma partida
+   * persistida). Devolve `false` sem alterar nada se algum lance for ilegal
+   * — exatamente como `importPgn`, a partida nova so substitui `gameRef`
+   * depois de toda a sequencia ter sido validada.
+   */
+  function loadHistory(nextInitialFen: Fen, uciMoves: readonly Uci[]): boolean {
+    const game = chessRules.createGame({ fen: nextInitialFen });
+    for (const uci of uciMoves) {
+      const moveInput = parseUci(uci);
+      if (moveInput === null) {
+        return false;
+      }
+      const applied = game.move(moveInput);
+      if (applied === null) {
+        return false;
+      }
+    }
+    gameRef.current = game;
+    setInitialFen(nextInitialFen);
+    setSelectedSquare(null);
+    setPendingPromotion(null);
+    setSnapshot(game.snapshot());
+    setHistory(game.history());
+    setViewPly(game.history().length);
+    return true;
+  }
+
   return {
     snapshot,
     history,
@@ -299,6 +328,7 @@ export function useChessGame() {
     last,
     exportPgn,
     importPgn,
+    loadHistory,
   };
 }
 

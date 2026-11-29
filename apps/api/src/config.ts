@@ -2,9 +2,21 @@ import { z } from 'zod';
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  PORT: z.coerce.number().int().positive().default(3000),
+  // Default 3100, e nao 3000, pelo mesmo motivo do `API_PORT` do compose: a
+  // 3000 ja e usada por outro projeto nesta maquina (um container publica
+  // 127.0.0.1:3000), e no Windows um bind em 127.0.0.1 tem precedencia sobre
+  // o nosso 0.0.0.0 — o processo subia sem erro e as requisicoes iam para o
+  // outro projeto. Dentro do compose o `PORT: 3000` do ambiente sobrepoe este
+  // default, entao o nginx continua falando com `api:3000`.
+  PORT: z.coerce.number().int().positive().default(3100),
   HOST: z.string().min(1).default('0.0.0.0'),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+  // Default aponta para a porta que o docker compose expoe no host (5433),
+  // para que `pnpm dev` funcione sem `.env`.
+  DATABASE_URL: z
+    .string()
+    .url()
+    .default('postgresql://chesslab:chesslab@localhost:5433/chesslab'),
 });
 
 export type Config = Readonly<z.infer<typeof envSchema>>;

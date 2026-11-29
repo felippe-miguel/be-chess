@@ -8,7 +8,11 @@ export default defineConfig({
     host: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:3000',
+        // 127.0.0.1 e nao `localhost`: `localhost` pode resolver para ::1,
+        // onde a API nao escuta. A porta e a mesma do default de `PORT` em
+        // `apps/api/src/config.ts` (3100) — a 3000 esta ocupada por outro
+        // projeto nesta maquina.
+        target: 'http://127.0.0.1:3100',
         changeOrigin: true,
       },
     },

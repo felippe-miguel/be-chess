@@ -1,0 +1,83 @@
+/**
+ * Interface do repositorio de partidas (ADR-014). A persistencia conhece o
+ * dominio (`@chesslab/game-domain`); o inverso e proibido. Duas
+ * implementacoes existem: `DrizzleGameRepository` (producao) e
+ * `InMemoryGameRepository` (duble de teste), com a mesma semantica
+ * observavel, verificada pela suite de contrato em
+ * `repository-contract.test.ts`.
+ */
+import type {
+  GameId,
+  GameRecord,
+  GameSeed,
+  GameStateFields,
+  MoveRecord,
+  PlayerId,
+} from '@chesslab/game-domain';
+
+/**
+ * Resultado de `appendMove`. A violacao da unique `(game_id, ply)` e um
+ * resultado esperado, nao uma excecao: `ply_conflict` cobre tanto uma
+ * requisicao concorrente quanto um client desatualizado tentando reaplicar um
+ * ply ja existente.
+ */
+export type AppendMoveResult =
+  { ok: true; move: MoveRecord } | { ok: false; reason: 'ply_conflict' };
+
+export interface GameRepository {
+  /** Upsert por `id` (o id vem do cliente, ADR-011): nao sobrescreve um jogador existente. */
+  upsertPlayer(id: PlayerId, displayName?: string | null): Promise<void>;
+
+  /** Cria uma partida nova a partir de um `GameSeed` ja validado pelo dominio. */
+  createGame(playerId: PlayerId, seed: GameSeed): Promise<GameRecord>;
+
+  /** Cria uma partida e todos os seus lances numa unica transacao (importacao de PGN). */
+  importGame(
+    playerId: PlayerId,
+    seed: GameSeed,
+    moves: readonly MoveRecord[],
+  ): Promise<{ game: GameRecord; moves: MoveRecord[] }>;
+
+  /**
+   * Lista as partidas de um jogador, da mais recente para a mais antiga (e a
+   * ordem que a tela de historico mostra). Nunca devolve partidas de outro
+   * jogador.
+   */
+  listGames(
+    playerId: PlayerId,
+    options?: { limit?: number; offset?: number },
+  ): Promise<GameRecord[]>;
+
+  /**
+   * Busca uma partida, escopada por `playerId`: uma partida de outro jogador
+   * se comporta como inexistente (`null`).
+   */
+  findGame(
+    playerId: PlayerId,
+    id: GameId,
+  ): Promise<{ game: GameRecord; moves: MoveRecord[] } | null>;
+
+  /**
+   * Insere o lance e atualiza o estado corrente da partida numa unica
+   * transacao: nunca uma coisa sem a outra.
+   */
+  appendMove(
+    id: GameId,
+    move: MoveRecord,
+    state: GameStateFields,
+  ): Promise<AppendMoveResult>;
+
+  /**
+   * Remove os lances a partir de `fromPly` (inclusive) e atualiza o estado da
+   * partida, tambem numa transacao.
+   */
+  truncateMoves(id: GameId, fromPly: number, state: GameStateFields): Promise<void>;
+
+  /**
+   * Remove a partida e todos os seus lances. Escopado por `playerId`, igual
+   * a `findGame`: uma partida de outro jogador se comporta como inexistente
+   * e devolve `false` — nunca apaga. `false` tambem para id desconhecido,
+   * o que torna a operacao idempotente.
+   */
+  deleteGame(playerId: PlayerId, id: GameId): Promise<boolean>;
+}
