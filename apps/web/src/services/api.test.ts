@@ -1,0 +1,214 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { ApiError, createApiClient } from './api.js';
+import type { GameDto, GameWithMoves } from './api.js';
+
+const PLAYER_ID = '11111111-1111-1111-1111-111111111111';
+
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+function makeGame(overrides: Partial<GameDto> = {}): GameDto {
+  return {
+    id: 'game-1',
+    playerId: PLAYER_ID,
+    opponentType: 'human',
+    playerColor: null,
+    engine: null,
+    initialFen: 'startpos',
+    currentFen: 'startpos',
+    status: 'in_progress',
+    result: null,
+    resultReason: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('createApiClient', () => {
+  it('sends x-player-id and content-type headers on a request with a body', async () => {
+    const game = makeGame();
+    const body: GameWithMoves = { game, moves: [] };
+    const fetchImpl = vi.fn(async () => jsonResponse(201, body));
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    await client.createGame({ opponentType: 'human' });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/v1/games');
+    expect(init.method).toBe('POST');
+    const headers = init.headers as Record<string, string>;
+    expect(headers['x-player-id']).toBe(PLAYER_ID);
+    expect(headers['content-type']).toBe('application/json');
+    expect(init.body).toBe(JSON.stringify({ opponentType: 'human' }));
+  });
+
+  it('sends only x-player-id on a GET request without a body', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(200, { games: [] }));
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    await client.listGames();
+
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/v1/games');
+    expect(init.method).toBe('GET');
+    const headers = init.headers as Record<string, string>;
+    expect(headers['x-player-id']).toBe(PLAYER_ID);
+    expect(headers['content-type']).toBeUndefined();
+  });
+
+  it('includes limit and offset as query params', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(200, { games: [] }));
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    await client.listGames({ limit: 10, offset: 5 });
+
+    const [url] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/v1/games?limit=10&offset=5');
+  });
+
+  it('appendMove posts uci and expectedPly', async () => {
+    const game = makeGame();
+    const move = { ply: 1, uci: 'e2e4', san: 'e4', fenBefore: 'a', fenAfter: 'b' };
+    const fetchImpl = vi.fn(async () => jsonResponse(201, { move, game }));
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    const result = await client.appendMove('game-1', { uci: 'e2e4', expectedPly: 1 });
+
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/v1/games/game-1/moves');
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe(JSON.stringify({ uci: 'e2e4', expectedPly: 1 }));
+    expect(result.move).toEqual(move);
+  });
+
+  it('truncateMoves issues a DELETE with fromPly as a query param', async () => {
+    const game = makeGame();
+    const fetchImpl = vi.fn(async () => jsonResponse(200, { game, moves: [] }));
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    await client.truncateMoves('game-1', 3);
+
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/v1/games/game-1/moves?fromPly=3');
+    expect(init.method).toBe('DELETE');
+  });
+
+  it('exportPgn returns the pgn string from the response', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(200, { pgn: '1. e4 e5' }));
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    const pgn = await client.exportPgn('game-1');
+
+    expect(pgn).toBe('1. e4 e5');
+  });
+
+  it('importPgn posts the pgn body', async () => {
+    const game = makeGame();
+    const fetchImpl = vi.fn(async () => jsonResponse(201, { game, moves: [] }));
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    await client.importPgn({ pgn: '1. e4 e5' });
+
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/v1/games/import');
+    expect(init.body).toBe(JSON.stringify({ pgn: '1. e4 e5' }));
+  });
+
+  it('findGame translates a 404 into null', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(404, {
+        error: { code: 'GAME_NOT_FOUND', message: 'Partida nao encontrada.' },
+      }),
+    );
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    const result = await client.findGame('missing-game');
+
+    expect(result).toBeNull();
+  });
+
+  it('findGame still throws for non-404 errors', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(500, { error: { code: 'INTERNAL', message: 'Erro interno.' } }),
+    );
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    await expect(client.findGame('game-1')).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('throws ApiError with code and status for a non-ok response', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(409, { error: { code: 'PLY_CONFLICT', message: 'Conflito de ply.' } }),
+    );
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    try {
+      await client.appendMove('game-1', { uci: 'e2e4', expectedPly: 1 });
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).code).toBe('PLY_CONFLICT');
+      expect((error as ApiError).status).toBe(409);
+    }
+  });
+
+  it('falls back to a generic ApiError when the error body is not the expected envelope', async () => {
+    const fetchImpl = vi.fn(async () => new Response('not json', { status: 500 }));
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    await expect(client.listGames()).rejects.toMatchObject({
+      status: 500,
+    });
+  });
+
+  it('deleteGame issues a DELETE with the player header and no body', async () => {
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 204 }));
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    await client.deleteGame('game-1');
+
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/v1/games/game-1');
+    expect(init.method).toBe('DELETE');
+    const headers = init.headers as Record<string, string>;
+    expect(headers['x-player-id']).toBe(PLAYER_ID);
+    expect(init.body).toBeUndefined();
+  });
+
+  it('deleteGame resolves on a 404 (already gone is the desired state)', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(404, {
+        error: { code: 'GAME_NOT_FOUND', message: 'Partida nao encontrada.' },
+      }),
+    );
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    await expect(client.deleteGame('missing-game')).resolves.toBeUndefined();
+  });
+
+  it('deleteGame still throws for non-404 errors', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(500, { error: { code: 'INTERNAL', message: 'Erro interno.' } }),
+    );
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    await expect(client.deleteGame('game-1')).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('propagates a network failure (rejected fetch) as a distinguishable error', async () => {
+    const networkError = new Error('network down');
+    const fetchImpl = vi.fn(async () => {
+      throw networkError;
+    });
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    await expect(client.listGames()).rejects.toBe(networkError);
+  });
+});

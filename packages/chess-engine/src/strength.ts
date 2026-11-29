@@ -31,9 +31,10 @@ function isMaximumStrength(level: StrengthLevel): boolean {
 /**
  * Ladder de niveis apresentados ao usuario.
  *
- * Elo: do iniciante (~1000, bem abaixo do minimo que o Stockfish moderno
- * aceita em UCI_Elo, por isso o mapeamento adicional para `Skill Level`
- * entra em acao) at "maxima" (sem teto). Os degraus do meio seguem
+ * Elo: do iniciante absoluto (~500, muito abaixo do minimo que o Stockfish
+ * moderno aceita em UCI_Elo, por isso entram em acao o mapeamento adicional
+ * para `Skill Level` e o limite de profundidade) ate "maxima" (sem teto).
+ * Os degraus do meio seguem
  * aproximadamente a escala de rating FIDE (clube, expert, mestre) para que
  * o rotulo faca sentido para quem joga.
  *
@@ -43,8 +44,30 @@ function isMaximumStrength(level: StrengthLevel): boolean {
  * tempos curtos (300-600ms). (2) Nos niveis altos, especialmente "maxima",
  * mais tempo de busca e o que de fato produz jogo mais forte (profundidade
  * maior), entao vale gastar mais tempo.
+ *
+ * Os dois primeiros degraus (`novice`, `easy`) ficam abaixo do minimo de
+ * `UCI_Elo` que o Stockfish moderno aceita e por isso sao limitados por
+ * PROFUNDIDADE de busca em vez de tempo (`depth`, ver ADR-016) —
+ * `movetimeMs` continua presente so como fallback para o tipo, mas e
+ * ignorado enquanto `depth` existir. Os Elos desses dois degraus sao
+ * aproximacoes **nao calibradas**: nenhuma medida de rating real foi feita,
+ * servem apenas para ordenar o ladder e dar uma nocao grosseira ao usuario.
  */
 export const STRENGTH_LEVELS: readonly StrengthLevel[] = [
+  {
+    id: 'novice',
+    label: 'Muito facil (iniciante absoluto)',
+    elo: 500,
+    movetimeMs: 200,
+    depth: 1,
+  },
+  {
+    id: 'easy',
+    label: 'Facil (aprox. 800 Elo, nao calibrado)',
+    elo: 800,
+    movetimeMs: 300,
+    depth: 2,
+  },
   { id: 'beginner', label: 'Iniciante (~1000 Elo)', elo: 1000, movetimeMs: 300 },
   { id: 'casual', label: 'Casual (~1300 Elo)', elo: 1300, movetimeMs: 400 },
   { id: 'club', label: 'Clube (~1600 Elo)', elo: 1600, movetimeMs: 600 },
@@ -65,6 +88,22 @@ export const STRENGTH_LEVELS: readonly StrengthLevel[] = [
 /** Busca um nivel do ladder pelo `id`. */
 export function findLevel(id: string): StrengthLevel | undefined {
   return STRENGTH_LEVELS.find((level) => level.id === id);
+}
+
+/**
+ * Traduz um nivel no pedido de busca correspondente: profundidade quando o
+ * nivel a define, tempo caso contrario. Devolve exatamente UM dos dois
+ * campos — nunca os dois juntos, porque o adaptador WASM daria prioridade a
+ * `movetime` e a limitacao de profundidade seria silenciosamente ignorada
+ * (ADR-016).
+ */
+export function searchRequestFor(
+  level: StrengthLevel,
+): { movetimeMs: number } | { depth: number } {
+  if (level.depth !== undefined) {
+    return { depth: level.depth };
+  }
+  return { movetimeMs: level.movetimeMs };
 }
 
 function clamp(value: number, min: number | undefined, max: number | undefined): number {

@@ -1,0 +1,235 @@
+/**
+ * Cliente HTTP tipado para a API de partidas. Espelha o contrato real de
+ * `apps/api/src/routes/games.ts` — DTOs, codigos de erro e status HTTP vem
+ * de lá, nao foram inventados aqui.
+ *
+ * `fetchImpl` e injetavel (default `globalThis.fetch`) para que este modulo
+ * seja testavel em Node puro, sem servidor de verdade.
+ */
+import { getOrCreatePlayerId } from './playerId.js';
+
+export type OpponentType = 'human' | 'engine';
+export type PlayerColor = 'w' | 'b';
+export type GameStatus = 'in_progress' | 'finished' | 'abandoned';
+
+export interface EngineMetadataDto {
+  name: string;
+  elo: number | null;
+  level: string;
+}
+
+export interface GameDto {
+  id: string;
+  playerId: string;
+  opponentType: OpponentType;
+  playerColor: PlayerColor | null;
+  engine: EngineMetadataDto | null;
+  initialFen: string;
+  currentFen: string;
+  status: GameStatus;
+  result: string | null;
+  resultReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MoveDto {
+  ply: number;
+  uci: string;
+  san: string;
+  fenBefore: string;
+  fenAfter: string;
+}
+
+export interface GameWithMoves {
+  game: GameDto;
+  moves: MoveDto[];
+}
+
+/** Corpo de `POST /games` (e a parte compartilhada de `POST /games/import`). */
+export interface CreateGameBody {
+  opponentType: OpponentType;
+  playerColor?: PlayerColor | null;
+  engine?: EngineMetadataDto | null;
+  initialFen?: string;
+}
+
+export interface ImportPgnBody {
+  pgn: string;
+}
+
+/** Erro de API: `code`/`message` vem do envelope `{ error: { code, message } }`. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export interface ApiClient {
+  createGame(input: CreateGameBody): Promise<GameWithMoves>;
+  listGames(options?: { limit?: number; offset?: number }): Promise<GameDto[]>;
+  /** `null` quando a partida nao existe (404) — ausencia nao e erro. */
+  findGame(id: string): Promise<GameWithMoves | null>;
+  appendMove(
+    id: string,
+    body: { uci: string; expectedPly: number },
+  ): Promise<{ move: MoveDto; game: GameDto }>;
+  truncateMoves(id: string, fromPly: number): Promise<GameWithMoves>;
+  importPgn(body: ImportPgnBody): Promise<GameWithMoves>;
+  exportPgn(id: string): Promise<string>;
+  /**
+   * Exclui a partida (e seus lances) no servidor. Resolve tambem no 404:
+   * "ja nao existe" e o estado desejado, mesmo motivo pelo qual `findGame`
+   * trata 404 como ausencia e nao como erro.
+   */
+  deleteGame(id: string): Promise<void>;
+}
+
+export interface CreateApiClientOptions {
+  /** @default '/api/v1' */
+  baseUrl?: string;
+  /** @default getOrCreatePlayerId() */
+  playerId?: string;
+  /** @default globalThis.fetch — e o que torna isto testavel em Node */
+  fetchImpl?: typeof fetch;
+}
+
+/** Formato esperado do corpo de erro; qualquer outro formato cai no fallback. */
+interface ErrorEnvelope {
+  error: { code: string; message: string };
+}
+
+function isErrorEnvelope(value: unknown): value is ErrorEnvelope {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const candidate = (value as { error?: unknown }).error;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return false;
+  }
+  const { code, message } = candidate as { code?: unknown; message?: unknown };
+  return typeof code === 'string' && typeof message === 'string';
+}
+
+export function createApiClient(options: CreateApiClientOptions = {}): ApiClient {
+  const baseUrl = options.baseUrl ?? '/api/v1';
+  const playerId = options.playerId ?? getOrCreatePlayerId();
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+
+  async function request<T>(
+    path: string,
+    init: { method?: string; body?: unknown } = {},
+  ): Promise<T> {
+    const headers: Record<string, string> = { 'x-player-id': playerId };
+    const requestInit: RequestInit = {
+      method: init.method ?? 'GET',
+      headers,
+    };
+    if (init.body !== undefined) {
+      headers['content-type'] = 'application/json';
+      requestInit.body = JSON.stringify(init.body);
+    }
+
+    const response = await fetchImpl(`${baseUrl}${path}`, requestInit);
+
+    if (!response.ok) {
+      let parsedBody: unknown = null;
+      try {
+        parsedBody = await response.json();
+      } catch {
+        // Corpo nao-JSON ou vazio: cai no fallback abaixo.
+      }
+      if (isErrorEnvelope(parsedBody)) {
+        throw new ApiError(
+          response.status,
+          parsedBody.error.code,
+          parsedBody.error.message,
+        );
+      }
+      throw new ApiError(
+        response.status,
+        'UNKNOWN_ERROR',
+        `Erro inesperado da API (status ${response.status}).`,
+      );
+    }
+
+    if (response.status === 204) {
+      return undefined as T;
+    }
+    return (await response.json()) as T;
+  }
+
+  return {
+    async createGame(input: CreateGameBody): Promise<GameWithMoves> {
+      return request<GameWithMoves>('/games', { method: 'POST', body: input });
+    },
+
+    async listGames(listOptions?: {
+      limit?: number;
+      offset?: number;
+    }): Promise<GameDto[]> {
+      const params = new URLSearchParams();
+      if (listOptions?.limit !== undefined) {
+        params.set('limit', String(listOptions.limit));
+      }
+      if (listOptions?.offset !== undefined) {
+        params.set('offset', String(listOptions.offset));
+      }
+      const query = params.toString();
+      const { games } = await request<{ games: GameDto[] }>(
+        `/games${query.length > 0 ? `?${query}` : ''}`,
+      );
+      return games;
+    },
+
+    async findGame(id: string): Promise<GameWithMoves | null> {
+      try {
+        return await request<GameWithMoves>(`/games/${id}`);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          return null;
+        }
+        throw error;
+      }
+    },
+
+    async appendMove(
+      id: string,
+      body: { uci: string; expectedPly: number },
+    ): Promise<{ move: MoveDto; game: GameDto }> {
+      return request(`/games/${id}/moves`, { method: 'POST', body });
+    },
+
+    async truncateMoves(id: string, fromPly: number): Promise<GameWithMoves> {
+      return request<GameWithMoves>(`/games/${id}/moves?fromPly=${fromPly}`, {
+        method: 'DELETE',
+      });
+    },
+
+    async importPgn(body: ImportPgnBody): Promise<GameWithMoves> {
+      return request<GameWithMoves>('/games/import', { method: 'POST', body });
+    },
+
+    async exportPgn(id: string): Promise<string> {
+      const { pgn } = await request<{ pgn: string }>(`/games/${id}/pgn`);
+      return pgn;
+    },
+
+    async deleteGame(id: string): Promise<void> {
+      try {
+        await request<void>(`/games/${id}`, { method: 'DELETE' });
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          return;
+        }
+        throw error;
+      }
+    },
+  };
+}

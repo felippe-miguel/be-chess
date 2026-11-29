@@ -10,7 +10,10 @@
   "dependencies": {
     "fastify": "^5",
     "@fastify/cors": "^10",
-    "zod": "^4"
+    "zod": "^4",
+    "@chesslab/chess-core": "workspace:*",
+    "@chesslab/game-domain": "workspace:*",
+    "@chesslab/database": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4",

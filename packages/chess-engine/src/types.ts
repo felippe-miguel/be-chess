@@ -97,6 +97,17 @@ export interface StrengthLevel {
   readonly elo: number;
   readonly movetimeMs: number;
   /**
+   * Quando presente, a busca e limitada por PROFUNDIDADE em vez de tempo
+   * (ADR-016). E o mecanismo para descer abaixo do minimo de `UCI_Elo` que a
+   * engine aceita: profundidade 1 ou 2 reproduz o erro tipico de um
+   * iniciante — ve a captura imediata e nao ve a resposta.
+   *
+   * `movetimeMs` continua obrigatorio e serve de fallback, mas e IGNORADO
+   * quando `depth` existe: quem emite o pedido manda um ou o outro, nunca os
+   * dois (o adaptador WASM da prioridade a `movetime`).
+   */
+  readonly depth?: number;
+  /**
    * `true` no nivel sem limitacao de forca.
    *
    * E uma flag explicita, e nao um `elo` sentinela, porque `StrengthLevel`

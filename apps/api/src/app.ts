@@ -1,6 +1,13 @@
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
+import {
+  closeDb,
+  createDb,
+  DrizzleGameRepository,
+  type GameRepository,
+} from '@chesslab/database';
 import { healthRoutes } from './routes/health.js';
+import { gameRoutes } from './routes/games.js';
 import { loadConfig } from './config.js';
 
 interface ErrorEnvelope {
@@ -8,6 +15,16 @@ interface ErrorEnvelope {
     code: string;
     message: string;
   };
+}
+
+export interface BuildAppOptions {
+  /**
+   * Repositorio injetado (ADR-014). Quando ausente, `buildApp` cria sua
+   * propria conexao com o Postgres via `createDb` e a encerra no `onClose`
+   * do Fastify. Os testes injetam `InMemoryGameRepository` para nunca
+   * depender de um Postgres rodando.
+   */
+  repository?: GameRepository;
 }
 
 function resolveLoggerOptions(nodeEnv: string): boolean | Record<string, unknown> {
@@ -28,7 +45,7 @@ function resolveLoggerOptions(nodeEnv: string): boolean | Record<string, unknown
   return true;
 }
 
-export async function buildApp(): Promise<FastifyInstance> {
+export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyInstance> {
   const config = loadConfig();
 
   const app = Fastify({
@@ -39,8 +56,20 @@ export async function buildApp(): Promise<FastifyInstance> {
     origin: config.CORS_ORIGIN,
   });
 
-  await app.register(healthRoutes, { prefix: '/api/v1' });
+  let repository = options.repository;
+  if (repository === undefined) {
+    const db = createDb(config.DATABASE_URL);
+    repository = new DrizzleGameRepository(db);
+    app.addHook('onClose', async () => {
+      await closeDb(db);
+    });
+  }
 
+  // `setErrorHandler`/`setNotFoundHandler` precisam vir ANTES do registro das
+  // rotas: o Fastify resolve o error handler de uma rota a partir do contexto
+  // vigente no momento em que ela e declarada, nao dinamicamente a cada
+  // requisicao — handlers definidos depois de uma rota ja registrada nunca
+  // valem para ela.
   app.setErrorHandler<FastifyError>((error, _request, reply) => {
     const statusCode = error.statusCode ?? 500;
 
@@ -70,6 +99,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     };
     reply.status(404).send(body);
   });
+
+  await app.register(healthRoutes, { prefix: '/api/v1' });
+  await app.register(gameRoutes, { prefix: '/api/v1', repository });
 
   return app;
 }
