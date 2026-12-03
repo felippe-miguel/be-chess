@@ -230,28 +230,10 @@ Funcionalidades futuras:
 
 # 3. Arquitetura técnica
 
-## 3.1. Stack inicial
+## 3.1. Stack
 
-| Camada                | Tecnologia        |
-| --------------------- | ----------------- |
-| Linguagem             | TypeScript        |
-| Package Manager       | pnpm              |
-| Monorepo              | pnpm Workspaces   |
-| Frontend              | React + Vite      |
-| Backend               | Node.js + Fastify |
-| API                   | REST              |
-| Banco de dados        | PostgreSQL        |
-| ORM                   | Drizzle ORM       |
-| Engine                | Stockfish         |
-| Protocolo da engine   | UCI               |
-| Regras do xadrez      | chess.js          |
-| Worker                | Node.js           |
-| Fila de processamento | pg-boss           |
-| Testes unitários      | Vitest            |
-| Testes E2E            | Playwright        |
-| Infraestrutura        | Docker Compose    |
-
-Utilizar versões estáveis e compatíveis das dependências.
+A stack em uso está no `README.md`, seção "Stack pretendida" — fonte única,
+atualizada conforme as dependências entram de verdade.
 
 ## 3.2. Arquitetura geral
 
@@ -294,63 +276,9 @@ Todos os componentes deverão funcionar localmente através de Docker Compose.
 
 ## 3.3. Estrutura do monorepo
 
-Estrutura inicial proposta:
-
-```text
-chesslab/
-│
-├── apps/
-│   ├── web/
-│   │   ├── src/
-│   │   │   ├── components/
-│   │   │   ├── features/
-│   │   │   │   ├── board/
-│   │   │   │   ├── game/
-│   │   │   │   ├── review/
-│   │   │   │   └── dashboard/
-│   │   │   ├── hooks/
-│   │   │   ├── services/
-│   │   │   └── routes/
-│   │   └── package.json
-│   │
-│   ├── api/
-│   │   ├── src/
-│   │   │   ├── modules/
-│   │   │   │   ├── games/
-│   │   │   │   ├── reviews/
-│   │   │   │   └── players/
-│   │   │   ├── plugins/
-│   │   │   └── server.ts
-│   │   └── package.json
-│   │
-│   └── analysis-worker/
-│       ├── src/
-│       │   ├── jobs/
-│       │   ├── processors/
-│       │   └── worker.ts
-│       └── package.json
-│
-├── packages/
-│   ├── chess-core/
-│   ├── chess-engine/
-│   ├── game-domain/
-│   ├── game-review/
-│   ├── move-classification/
-│   ├── chess-coach/
-│   ├── database/
-│   └── shared/
-│
-├── infrastructure/
-│   ├── docker/
-│   └── migrations/
-│
-├── docker-compose.yml
-├── pnpm-workspace.yaml
-├── package.json
-└── README.md
-```
-
-Essa estrutura é uma proposta inicial. Os pacotes deverão ser criados conforme suas funcionalidades forem implementadas, evitando criar abstrações vazias.
+A árvore real do monorepo está no `README.md`, seção "Estrutura do projeto".
+Pacote novo só nasce com o código que o justifica (ADR-007); a lista de oito
+pacotes previstos originalmente nunca foi um compromisso.
 
 ---
 
@@ -504,105 +432,18 @@ A aplicação deverá utilizar esses padrões internamente para facilitar intero
 
 # 7. Roadmap de desenvolvimento
 
-O desenvolvimento deverá ser incremental.
+As fases abaixo existem para dar nome ao agrupamento temático; o estado real,
+o passo a passo e a ordem de entrega vivem no `PLAN.md`, que mapeia cada
+milestone (M1–M9) para sua fase.
 
-## Fase 1 — Foundation
-
-Objetivo: estabelecer a estrutura técnica.
-
-Entregas:
-
-- Configurar monorepo.
-- Configurar pnpm Workspaces.
-- Criar aplicação React.
-- Criar API Fastify.
-- Configurar PostgreSQL.
-- Configurar Drizzle ORM.
-- Criar Docker Compose.
-- Configurar Vitest.
-- Definir contratos iniciais entre módulos.
-
-Critério de conclusão: frontend, backend e banco funcionando localmente.
-
-## Fase 2 — Chess Core e partidas
-
-Objetivo: permitir jogar e persistir partidas.
-
-Entregas:
-
-- Integrar chess.js.
-- Criar representação de partidas.
-- Criar endpoints de partidas.
-- Implementar tabuleiro interativo.
-- Implementar movimentos legais.
-- Persistir movimentos.
-- Criar navegação pelo histórico.
-- Implementar importação e exportação PGN.
-
-Critério de conclusão: conseguir criar uma partida, movimentar peças, salvar e recuperar a partida.
-
-## Fase 3 — Stockfish e análise
-
-Objetivo: analisar partidas automaticamente.
-
-Entregas:
-
-- Integrar Stockfish.
-- Criar abstração ChessAnalyzer.
-- Implementar comunicação UCI.
-- Criar Analysis Worker.
-- Criar fila de análises.
-- Analisar posições.
-- Calcular Centipawn Loss.
-- Persistir avaliações e variantes.
-
-Critério de conclusão: importar uma partida e obter uma análise completa de seus movimentos.
-
-## Fase 4 — Classificação e Coach
-
-Objetivo: transformar os resultados da engine em aprendizado.
-
-Entregas:
-
-- Implementar classificação das jogadas.
-- Identificar blunders, mistakes e inaccuracies.
-- Identificar boas jogadas.
-- Desenvolver heurísticas para Brilliant e Great.
-- Criar explicações táticas.
-- Criar explicações estratégicas.
-- Construir relatório da partida.
-
-Critério de conclusão: visualizar uma partida analisada com classificação individual e explicações.
-
-## Fase 5 — Player Analytics
-
-Objetivo: acompanhar evolução.
-
-Entregas:
-
-- Dashboard do jogador.
-- Estatísticas de desempenho.
-- Histórico de partidas.
-- Histórico de análises.
-- Identificação de padrões de erros.
-- Recomendações de treinamento.
-
-## Fase 6 — Expansão
-
-Funcionalidades futuras:
-
-- Partidas contra Stockfish.
-- Diferentes níveis de dificuldade.
-- Puzzles personalizados.
-- Treinamento de aberturas.
-- Treinamento de finais.
-- Integração com Lichess e Chess.com.
-- Autenticação.
-- Multiplayer.
-- Matchmaking.
-- Sistema de rating.
-- Rankings.
-- Torneios.
+| Fase | Tema                  | Entrega central                                     |
+| ---- | --------------------- | --------------------------------------------------- |
+| 1    | Foundation            | Monorepo, API, banco e Docker de pé                 |
+| 2    | Chess Core e partidas | Jogar e persistir partidas                          |
+| 3    | Stockfish e análise   | Engine + Game Review com centipawn loss             |
+| 4    | Classificação e Coach | Rótulo por lance e explicação em linguagem natural  |
+| 5    | Player Analytics      | Estatísticas e evolução do jogador                  |
+| 6    | Expansão              | Puzzles, aberturas, finais, integrações, online     |
 
 ---
 
@@ -685,50 +526,7 @@ Uma implantação futura poderá distribuir frontend, API, banco e workers em in
 
 ---
 
-# 10. Instruções para o desenvolvimento com Claude Code
-
-O Claude deverá atuar como um engenheiro de software responsável pela implementação incremental do ChessLab.
-
-Orientações:
-
-1. Antes de implementar funcionalidades, analisar este documento e propor um plano técnico.
-2. Não implementar o projeto inteiro de uma só vez.
-3. Trabalhar por milestones pequenas e verificáveis.
-4. Antes de adicionar uma dependência, avaliar se ela realmente é necessária.
-5. Respeitar a separação de responsabilidades definida neste documento.
-6. Não introduzir microserviços ou infraestrutura desnecessária.
-7. Criar testes para funcionalidades importantes.
-8. Manter documentação atualizada quando decisões arquiteturais forem alteradas.
-9. Não inventar funcionalidades fora do escopo sem discutir sua necessidade.
-10. Priorizar código simples, legível e extensível.
-
-Quando houver decisões arquiteturais importantes, apresentar alternativas e explicar os trade-offs antes de implementar.
-
-Manter um arquivo `ARCHITECTURE.md` com decisões técnicas relevantes e um `README.md` com instruções para executar o projeto.
-
----
-
-# 11. Primeira tarefa
-
-A primeira tarefa do projeto será implementar a Foundation.
-
-Antes de escrever código, o Claude deverá:
-
-1. Analisar a arquitetura proposta.
-2. Identificar eventuais inconsistências.
-3. Sugerir ajustes necessários.
-4. Apresentar a estrutura inicial de diretórios.
-5. Propor as configurações do monorepo.
-6. Definir as primeiras interfaces compartilhadas.
-7. Apresentar um plano de implementação da Foundation.
-
-Após aprovação, implementar somente essa primeira milestone.
-
-**O objetivo da primeira milestone não é ter um jogo funcional. É estabelecer uma fundação arquitetural sólida para que as próximas funcionalidades possam ser desenvolvidas sem retrabalho significativo.**
-
----
-
-# 12. Visão de longo prazo
+# 10. Visão de longo prazo
 
 O ChessLab deverá evoluir de uma ferramenta pessoal de análise para uma plataforma completa de treinamento de xadrez.
 

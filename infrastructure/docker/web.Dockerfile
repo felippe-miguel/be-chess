@@ -9,7 +9,11 @@ COPY package.json ./
 RUN corepack enable pnpm && corepack install
 
 FROM base AS deps
-COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+# `tsconfig.base.json` entra junto dos manifestos porque todo tsconfig de
+# pacote o estende (`"extends": "../../tsconfig.base.json"`). Sem ele, o
+# esbuild do Vite e o `tsx` falham ao resolver o extends em tempo de build
+# e de execucao, respectivamente.
+COPY pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/chess-core/package.json packages/chess-core/package.json

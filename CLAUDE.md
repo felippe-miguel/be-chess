@@ -53,3 +53,31 @@ subagente não decide contrato nem cria ADR.
 | `PLAN.md`         | **Estado** e passo a passo de cada feature     |
 | `README.md`       | Como executar e como jogar                     |
 | `CLAUDE.md`       | Este arquivo: como trabalhar neste repositório |
+
+### Como ler esses documentos
+
+Os quatro somam ~22k tokens. Ler tudo "para pegar contexto" é o maior
+desperdício de orçamento deste projeto. A regra é ler **por seção**, não por
+arquivo:
+
+- **Pergunta de estado** ("o que falta na M4?") → só `PLAN.md` §1 e a seção §4.x
+  da milestone em questão. §2 é histórico; não leia.
+- **Pergunta de contrato** ("como `chess-core` fala com `game-domain`?") → o
+  código. Os pacotes são pequenos; a assinatura real vale mais que a prosa.
+- **Pergunta de porquê** ("por que não há build step?") → `grep` o ADR por
+  número ou título em `ARCHITECTURE.md` e leia só aquele ADR.
+- **Pergunta de escopo de feature futura** → só a seção correspondente de
+  `review.md` §2. §3 e §7 são ponteiros curtos para o `README.md` e o `PLAN.md`.
+- **Pergunta de execução** ("como subo o banco?") → `README.md`.
+
+Use `grep -n "^#" <arquivo>` para achar a seção e `sed -n 'A,Bp'` para ler só
+ela. Reler um documento inteiro já lido na mesma conversa não acrescenta nada.
+
+### Briefing de subagente
+
+O briefing carrega o contrato **escrito por mim no próprio briefing** — tipos,
+assinaturas, nomes de arquivo, caminhos dos vizinhos a imitar. Ele **não** manda
+o subagente ler `review.md`, `PLAN.md` ou `ARCHITECTURE.md`: quatro subagentes
+em paralelo relendo os mesmos 22k tokens é o custo multiplicado por quatro.
+Se o subagente precisa de uma decisão arquitetural, ela vai transcrita no
+briefing em uma ou duas frases.

@@ -206,13 +206,25 @@ histórico), cria-se uma partida descartável com
 
 ## ADR-010 — Docker Compose valida a topologia; `pnpm dev` é o ciclo diário
 
-**Decisão.** O Compose sobe `api` e `web` (nginx servindo o build estático e
-fazendo proxy de `/api/` para o container da API). Não há serviço de banco.
-As portas do host são configuráveis via `API_PORT` e `WEB_PORT` (ver
-`.env.example`), porque a 3000 frequentemente já está ocupada. Por esse mesmo
-motivo o `pnpm dev` local também usa a 3100 (default de `PORT` em
-`apps/api/src/config.ts`, para onde o proxy do `vite.config.ts` aponta):
-na 3000 as requisições iam silenciosamente para outro projeto da máquina.
+**Decisão.** O Compose sobe três serviços: `postgres` (volume nomeado
+`postgres-data` e healthcheck por `pg_isready`, desde a M3), `api` e `web`
+(nginx servindo o build estático e fazendo proxy de `/api/` para o container da
+API). O `api` espera o `postgres` saudável e o `web` espera o `api` saudável,
+cujo healthcheck vive no `api.Dockerfile` e não no Compose.
+
+As portas do host são configuráveis via `API_PORT`, `WEB_PORT` e
+`POSTGRES_PORT` (ver `.env.example`), porque a 3000 e a 5432 frequentemente já
+estão ocupadas. Por esse mesmo motivo o `pnpm dev` local também usa a 3100
+(default de `PORT` em `apps/api/src/config.ts`, para onde o proxy do
+`vite.config.ts` aponta): na 3000 as requisições iam silenciosamente para outro
+projeto da máquina. Dentro da rede do Compose os serviços continuam na 3000 e
+na 5432, então trocar a porta do host não afeta o `nginx` nem a API.
+
+**Consequência para as imagens.** Como os pacotes internos são consumidos como
+fonte TS (ADR-001) e cada `tsconfig.json` estende o `tsconfig.base.json` da
+raiz, os dois Dockerfiles precisam copiar esse arquivo junto dos manifestos —
+sem ele o esbuild do Vite falha no build e o `tsx` falharia em tempo de
+execução.
 
 **Pendência conhecida.** O proxy `/api` do `vite.config.ts` vale apenas para
 `vite dev`; o build estático depende do nginx para isso. E a imagem da API
@@ -391,32 +403,16 @@ ainda se mostrar forte demais.
 
 Registradas aqui para não serem redescobertas depois.
 
-### Nível de dificuldade da engine (Fase 2 ou 3)
+### Engine nativa (M5)
 
-Stockfish expõe duas formas de enfraquecimento por UCI:
+Decidido e entregue: adaptador **WASM no navegador** (M2) e enfraquecimento por
+`UCI_LimitStrength` + `UCI_Elo` com limites lidos da própria engine (ADR-016).
 
-- `Skill Level` (0–20) — degradação interna, sem relação direta com rating.
-- `UCI_LimitStrength` + `UCI_Elo` — limita a força a um Elo aproximado.
-
-**Direção pretendida:** usar `UCI_LimitStrength=true` + `UCI_Elo`, porque a
-escolha do usuário é naturalmente expressa em rating ("quero enfrentar um 1500").
-A faixa suportada depende da versão do Stockfish e deve ser **lida da própria
-engine** na inicialização (a resposta de `uci` declara `min`/`max` de cada
-opção), nunca hardcoded. Abaixo do mínimo suportado, combinar com `Skill Level`
-baixo e tempo de resposta curto.
-
-### Onde a engine executa
-
-A interface `ChessEngine` terá dois adaptadores, com o parser de respostas UCI
-— a parte realmente propensa a erro — compartilhado, puro e testado uma única
-vez:
-
-- **WASM no navegador** — para jogar contra o computador sem backend.
-- **Processo nativo via stdio** — para o Analysis Worker da Fase 3, onde
-  desempenho importa.
-
-A imagem Docker usa `node:24-slim` (Debian) em vez de Alpine justamente para
-evitar problemas de musl quando o binário nativo do Stockfish entrar.
+Pendente: o adaptador de **processo nativo via stdio** para o Analysis Worker,
+onde desempenho importa. O parser UCI puro já é compartilhado e testado, então
+o adaptador novo não reescreve essa parte. A imagem Docker usa `node:24-slim`
+(Debian) em vez de Alpine justamente para evitar problemas de musl quando o
+binário nativo do Stockfish entrar.
 
 ### Base de aberturas
 
