@@ -1,39 +1,50 @@
 # ChessLab — Instruções para o Claude Code
 
-## Modo de trabalho: eu planejo, subagentes Sonnet implementam
+## Modo de trabalho: eu implemento, sem subagentes
 
-**Esta é a forma padrão de trabalhar neste projeto.** Vale para toda milestone,
-sem precisar ser pedido de novo.
+**Esta é a forma padrão de trabalhar neste projeto.** Vale para toda
+milestone, sem precisar ser pedido de novo.
 
-### O que fica comigo (Opus, a sessão principal)
+### Sem delegação
 
-- Escopo da milestone e ordem das fatias de entrega
-- Contratos: tipos, interfaces, assinaturas públicas, schema de banco, formato
-  de requisição/resposta dos endpoints
-- Fronteiras entre pacotes (ADR-007 e as regras do `PLAN.md` §5)
-- Decisões arquiteturais e seu registro como ADR no `ARCHITECTURE.md`
-- Revisão do que os subagentes produzem, antes de considerar a fatia pronta
-- Atualização do `PLAN.md` e do `README.md` ao fechar a milestone
+Nada de `Agent`, nada de `delegate_task`: a implementação é minha, do contrato
+ao arquivo final. Até a M4 este projeto usava "Opus planeja, Sonnet
+implementa"; a M4 (relógio) custou ~496k tokens em quatro subagentes para uma
+feature que cabia num punhado de arquivos, e a regra foi revertida. O motivo é
+estrutural, não de execução: subagente começa sem contexto, então o briefing
+tem de reescrever todo o contrato que eu já tenho na cabeça — isso multiplica o
+custo em vez de dividir.
 
-### O que vai para subagentes Sonnet
+Se uma fatia parece grande demais para fazer sozinho, o sinal **não** é
+"delegue". É cortar escopo.
 
-O trabalho braçal, depois que o contrato já está definido: implementação de
-funções cuja assinatura eu já escrevi, testes, migrations, boilerplate de
-configuração, wiring de componentes, Dockerfiles, scripts.
+### Sempre propor a versão mais simples
 
-Como delegar:
+A opção mais simples e leve é a recomendação padrão, não a alternativa de
+rodapé. Antes de implementar, digo em uma linha o que a versão completa custa e
+qual seria a versão enxuta — e começo pela enxuta, a menos que o Felippe peça o
+contrário.
 
-- `Agent` com `model: "sonnet"`, um subagente por fatia independente
-- Fatias independentes vão em **paralelo**, no mesmo bloco de chamadas
-- O briefing do subagente precisa carregar o contrato **por completo** — tipos,
-  assinaturas, nomes de arquivo, convenções do pacote vizinho. Subagente começa
-  sem contexto; contrato implícito volta como invenção.
-- O briefing diz explicitamente o que **não** mudar (fronteiras de pacote,
-  arquivos de outra fatia)
-- Cada fatia termina com `pnpm typecheck`, `pnpm test` e `pnpm lint` verdes
+Desconfiar de feature que precisa de migration **mais** endpoint novo **mais**
+módulo novo para um ganho que o front resolveria. O ADR-007 já diz isso de
+pacotes ("pacote novo só quando existir código que o justifique"); a mesma
+régua vale para features.
 
-Decisão de arquitetura que aparecer no meio da implementação **volta para mim** —
-subagente não decide contrato nem cria ADR.
+### Testes: código sim, tela não
+
+Eu cubro **código** — funções puras, domínio, repositório, endpoints via
+`inject()`. Teste de interação com a tela (Playwright, e2e, renderização) é
+verificação manual do Felippe, feita jogando de verdade no navegador: não
+escrevo nem configuro essa camada. Ao fechar uma milestone, listo o que ele
+precisa conferir à mão.
+
+### O que continua valendo
+
+Escopo da milestone, contratos (tipos, interfaces, schema, formato dos
+endpoints), fronteiras entre pacotes (ADR-007 e `PLAN.md` §5) e o registro das
+decisões como ADR no `ARCHITECTURE.md` — isso tudo segue sendo trabalho de
+pensar antes de escrever, não de pular. Cada fatia termina com `pnpm
+typecheck`, `pnpm test`, `pnpm lint` e `pnpm format:check` verdes.
 
 ## Convenções do código
 
@@ -72,12 +83,3 @@ arquivo:
 
 Use `grep -n "^#" <arquivo>` para achar a seção e `sed -n 'A,Bp'` para ler só
 ela. Reler um documento inteiro já lido na mesma conversa não acrescenta nada.
-
-### Briefing de subagente
-
-O briefing carrega o contrato **escrito por mim no próprio briefing** — tipos,
-assinaturas, nomes de arquivo, caminhos dos vizinhos a imitar. Ele **não** manda
-o subagente ler `review.md`, `PLAN.md` ou `ARCHITECTURE.md`: quatro subagentes
-em paralelo relendo os mesmos 22k tokens é o custo multiplicado por quatro.
-Se o subagente precisa de uma decisão arquitetural, ela vai transcrita no
-briefing em uma ou duas frases.
