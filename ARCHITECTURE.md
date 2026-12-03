@@ -399,6 +399,66 @@ ainda se mostrar forte demais.
 
 ---
 
+## ADR-017 — O servidor é a autoridade sobre o tempo, e a bandeira cai por reivindicação verificada
+
+**Contexto.** A M4 introduz relógio. O cliente já tem um loop de animação e
+poderia contar o tempo sozinho, como o ADR-003 fez com as regras antes da M3.
+Mas tempo é diferente de posição: a posição é verificável depois, pelo replay
+dos lances; um relógio adiantado em 20 segundos não deixa rastro nenhum.
+
+**Decisão.** O estado do relógio vive em `games` e só muda por decisão do
+servidor, usando o clock do próprio servidor. O cliente recebe um snapshot
+(`whiteMs`, `blackMs`, `running`, `runningSince`) mais o `serverNow` de cada
+resposta, e interpola localmente **apenas para exibir**. Nenhum número vindo do
+cliente entra no cálculo.
+
+A queda de bandeira não tem timer no servidor: ela é avaliada sob demanda, em
+dois momentos. Primeiro, dentro de `appendMove` — um lance que chega depois da
+bandeira é recusado com `GAME_TIMED_OUT`. Segundo, em
+`POST /api/v1/games/:id/timeout`, a **reivindicação**: quando o relógio exibido
+zera, o cliente pede o encerramento e o servidor confirma pela sua própria
+conta, respondendo `NO_FLAG_FALL` se ainda houver tempo. O cliente avisa que a
+bandeira caiu; quem decide que caiu é o servidor.
+
+**Justificativa.** `setTimeout` por partida no processo da API colocaria estado
+de partida na memória de uma instância: não sobrevive a restart, não escala para
+duas instâncias e cria um caminho de encerramento que nenhum teste de endpoint
+alcança sem relógio falso. A avaliação sob demanda mantém o Postgres como único
+lugar com estado e deixa toda a lógica de tempo em funções puras que recebem
+`now: Date` por parâmetro — testáveis em Node, sem esperar de verdade.
+
+**Consequências.** `GameStateFields` ganha `clock`, então toda mutação de
+partida (lance, truncamento, encerramento por tempo) atualiza o relógio na mesma
+transação que já atualizava o FEN e o status. O motivo de fim de partida deixa
+de ser o `GameOverReason` do `chess-core` e passa a ser o `GameEndReason` do
+`game-domain` (`GameOverReason | 'timeout'`): fim por tempo não é uma regra de
+xadrez e não entra no pacote de regras.
+
+O relógio começa a correr no **primeiro lance**, não na criação da partida —
+sem isso, montar o tabuleiro consumiria tempo de quem joga de brancas.
+
+A consequência mais cara aparece no cliente: a partida cronometrada **deixa de
+ser offline-first**. O `web` joga local e sobe o delta depois (ADR-003,
+`movesToSync`), e esse delta pode conter vários lances depois de uma falha de
+rede — mas o servidor cobra o tempo no instante em que cada lance chega, então
+um lote debitaria toda a espera do primeiro lance dele e poderia derrubar a
+bandeira de quem jogou dentro do tempo. Por isso, com relógio, o tabuleiro só
+aceita o lance seguinte depois que o anterior foi confirmado
+(`acceptsMoveNow`): sem servidor não existe relógio autoritativo, e travar é
+mais honesto que cobrar o tempo errado. Partida sem relógio continua jogando
+offline como antes.
+
+Numa partida contra a engine, o adversário não reivindica nada: se o jogador
+deixa a bandeira do Stockfish cair, ninguém pede o encerramento. É aceito nesta
+fase — o relógio que importa é o do humano.
+
+**Descartado.** Timer no servidor por partida, pelos motivos acima. E relógio
+autoritativo no cliente com o servidor só registrando: barato, mas inútil no
+momento em que a partida contra outra pessoa deixar de ser hot-seat, que é
+exatamente o rumo da Fase 6.
+
+---
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.

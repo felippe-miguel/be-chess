@@ -20,6 +20,8 @@ function makeGame(overrides: Partial<GameDto> = {}): GameDto {
     status: 'in_progress',
     result: null,
     resultReason: null,
+    timeControl: null,
+    clock: null,
     createdAt: '2026-01-15T10:30:00.000Z',
     updatedAt: '2026-01-15T10:30:00.000Z',
     ...overrides,

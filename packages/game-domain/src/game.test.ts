@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { chessRules, parseUci, STARTING_FEN } from '@chesslab/chess-core';
 
+import { initialClock, TIME_CONTROL_PRESETS, type TimeControl } from './clock.js';
 import {
   appendMove,
+  claimTimeout,
   deriveState,
   exportPgn,
   importPgn,
@@ -38,6 +40,7 @@ function playMoves(ucis: readonly string[]): MoveRecord[] {
       san: applied.san,
       fenBefore: applied.fenBefore,
       fenAfter: applied.fenAfter,
+      clockRemainingMs: null,
     };
   });
 }
@@ -57,6 +60,8 @@ function buildGameRecord(overrides: Partial<GameRecord> = {}): GameRecord {
     status: 'in_progress',
     result: null,
     resultReason: null,
+    timeControl: null,
+    clock: null,
     createdAt: new Date('2026-01-01T00:00:00Z'),
     updatedAt: new Date('2026-01-01T00:00:00Z'),
     ...overrides,
@@ -208,7 +213,14 @@ describe('rebuildGame', () => {
 
   it('rejeita um lance ilegal com ILLEGAL_MOVE mencionando o ply', () => {
     const moves: MoveRecord[] = [
-      { ply: 1, uci: 'e2e5', san: 'e4', fenBefore: STARTING_FEN, fenAfter: STARTING_FEN },
+      {
+        ply: 1,
+        uci: 'e2e5',
+        san: 'e4',
+        fenBefore: STARTING_FEN,
+        fenAfter: STARTING_FEN,
+        clockRemainingMs: null,
+      },
     ];
     const result = rebuildGame(STARTING_FEN, moves);
     expect(result.ok).toBe(false);
@@ -225,7 +237,7 @@ describe('deriveState + xeque-mate / afogamento', () => {
     const rebuilt = rebuildGame(STARTING_FEN, moves);
     expect(rebuilt.ok).toBe(true);
     if (rebuilt.ok) {
-      const state = deriveState(rebuilt.value);
+      const state = deriveState(rebuilt.value, null);
       expect(state.status).toBe('finished');
       expect(state.result).toBe('0-1');
       expect(state.resultReason).toBe('checkmate');
@@ -234,7 +246,7 @@ describe('deriveState + xeque-mate / afogamento', () => {
 
   it('deriva status finished, result 1/2-1/2 e reason stalemate em afogamento', () => {
     const game = chessRules.createGame({ fen: STALEMATE_FEN });
-    const state = deriveState(game);
+    const state = deriveState(game, null);
     expect(state.status).toBe('finished');
     expect(state.result).toBe('1/2-1/2');
     expect(state.resultReason).toBe('stalemate');
@@ -395,13 +407,252 @@ describe('exportPgn + importPgn', () => {
   it('propaga erro de lance corrompido ao exportar um historico invalido', () => {
     const game = buildGameRecord();
     const brokenMoves: MoveRecord[] = [
-      { ply: 1, uci: 'e2e4', san: 'e4', fenBefore: STARTING_FEN, fenAfter: STARTING_FEN },
-      { ply: 3, uci: 'e7e5', san: 'e5', fenBefore: STARTING_FEN, fenAfter: STARTING_FEN },
+      {
+        ply: 1,
+        uci: 'e2e4',
+        san: 'e4',
+        fenBefore: STARTING_FEN,
+        fenAfter: STARTING_FEN,
+        clockRemainingMs: null,
+      },
+      {
+        ply: 3,
+        uci: 'e7e5',
+        san: 'e5',
+        fenBefore: STARTING_FEN,
+        fenAfter: STARTING_FEN,
+        clockRemainingMs: null,
+      },
     ];
     const result = exportPgn(game, brokenMoves);
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.code).toBe('MOVE_SEQUENCE_CORRUPTED');
+    }
+  });
+});
+
+const T0 = new Date('2026-01-01T00:00:00Z');
+function offset(ms: number): Date {
+  return new Date(T0.getTime() + ms);
+}
+
+const BULLET: TimeControl = TIME_CONTROL_PRESETS.bullet; // 60_000ms, sem incremento
+const BLITZ: TimeControl = TIME_CONTROL_PRESETS.blitz; // 180_000ms, incremento de 2_000ms
+
+describe('appendMove com relogio', () => {
+  it('primeiro lance nao debita ninguem, so passa o relogio ao adversario', () => {
+    const game = buildGameRecord({ timeControl: BULLET, clock: initialClock(BULLET) });
+    const result = appendMove(game, [], 'e2e4', { now: T0 });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.move.clockRemainingMs).toBe(BULLET.initialMs);
+      expect(result.value.state.clock).toEqual({
+        whiteMs: BULLET.initialMs,
+        blackMs: BULLET.initialMs,
+        running: 'b',
+        runningSince: T0,
+      });
+    }
+  });
+
+  it('nos lances seguintes desconta o tempo corrido e soma o incremento a quem moveu', () => {
+    const game = buildGameRecord({
+      timeControl: BLITZ,
+      clock: {
+        whiteMs: BLITZ.initialMs,
+        blackMs: BLITZ.initialMs,
+        running: 'b',
+        runningSince: T0,
+      },
+    });
+    const moves = playMoves(['e2e4']);
+    const result = appendMove(game, moves, 'e7e5', { now: offset(5_000) });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.move.clockRemainingMs).toBe(
+        BLITZ.initialMs - 5_000 + BLITZ.incrementMs,
+      );
+      expect(result.value.state.clock?.blackMs).toBe(
+        BLITZ.initialMs - 5_000 + BLITZ.incrementMs,
+      );
+      expect(result.value.state.clock?.whiteMs).toBe(BLITZ.initialMs);
+      expect(result.value.state.clock?.running).toBe('w');
+    }
+  });
+
+  it('rejeita o lance com GAME_TIMED_OUT quando a bandeira ja caiu, sem aplicar nada', () => {
+    const game = buildGameRecord({
+      timeControl: BULLET,
+      clock: {
+        whiteMs: 1_000,
+        blackMs: BULLET.initialMs,
+        running: 'w',
+        runningSince: T0,
+      },
+    });
+    const result = appendMove(game, [], 'e2e4', { now: offset(2_000) });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('GAME_TIMED_OUT');
+    }
+  });
+
+  it('um lance de xeque-mate termina a partida com o relogio parado', () => {
+    const moves = playMoves(FOOLS_MATE_UCIS.slice(0, 3));
+    const game = buildGameRecord({
+      timeControl: BULLET,
+      clock: {
+        whiteMs: BULLET.initialMs,
+        blackMs: BULLET.initialMs,
+        running: 'b',
+        runningSince: T0,
+      },
+    });
+
+    const result = appendMove(game, moves, 'd8h4', { now: offset(3_000) });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.state.status).toBe('finished');
+      expect(result.value.state.result).toBe('0-1');
+      expect(result.value.state.resultReason).toBe('checkmate');
+      expect(result.value.move.clockRemainingMs).toBe(BULLET.initialMs - 3_000);
+      expect(result.value.state.clock?.running).toBeNull();
+      expect(result.value.state.clock?.runningSince).toBeNull();
+    }
+  });
+
+  it('partida sem relogio atravessa o lance com clock null e clockRemainingMs null', () => {
+    const game = buildGameRecord();
+    const result = appendMove(game, [], 'e2e4', { now: T0 });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.move.clockRemainingMs).toBeNull();
+      expect(result.value.state.clock).toBeNull();
+    }
+  });
+});
+
+describe('claimTimeout', () => {
+  it('rejeita com NO_FLAG_FALL quando ninguem caiu ate o momento informado', () => {
+    const game = buildGameRecord({
+      timeControl: BULLET,
+      clock: {
+        whiteMs: 10_000,
+        blackMs: BULLET.initialMs,
+        running: 'w',
+        runningSince: T0,
+      },
+    });
+    const result = claimTimeout(game, offset(5_000));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('NO_FLAG_FALL');
+    }
+  });
+
+  it('rejeita com NO_FLAG_FALL em partida sem relogio', () => {
+    const game = buildGameRecord();
+    const result = claimTimeout(game, offset(5_000));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('NO_FLAG_FALL');
+    }
+  });
+
+  it('encerra a partida com 0-1 e reason timeout quando as brancas caem', () => {
+    const game = buildGameRecord({
+      timeControl: BULLET,
+      clock: {
+        whiteMs: 5_000,
+        blackMs: BULLET.initialMs,
+        running: 'w',
+        runningSince: T0,
+      },
+    });
+    const result = claimTimeout(game, offset(5_000));
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.status).toBe('finished');
+      expect(result.value.result).toBe('0-1');
+      expect(result.value.resultReason).toBe('timeout');
+      expect(result.value.currentFen).toBe(game.currentFen);
+      expect(result.value.clock).toEqual({
+        whiteMs: 0,
+        blackMs: BULLET.initialMs,
+        running: null,
+        runningSince: null,
+      });
+    }
+  });
+
+  it('rejeita com GAME_NOT_IN_PROGRESS quando a partida ja terminou', () => {
+    const game = buildGameRecord({
+      status: 'finished',
+      result: '1-0',
+      resultReason: 'checkmate',
+    });
+    const result = claimTimeout(game, offset(5_000));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('GAME_NOT_IN_PROGRESS');
+    }
+  });
+});
+
+describe('truncateMoves com relogio', () => {
+  it('restaura os dois lados a partir dos clockRemainingMs mantidos, com o relogio parado', () => {
+    const clockValues = [55_000, 52_000, 48_000, 44_000];
+    const realMoves = playMoves(FOOLS_MATE_UCIS).map((move, index) => ({
+      ...move,
+      clockRemainingMs: clockValues[index]!,
+    }));
+    const finishedGame = buildGameRecord({
+      timeControl: BULLET,
+      status: 'finished',
+      result: '0-1',
+      resultReason: 'checkmate',
+    });
+
+    const result = truncateMoves(finishedGame, realMoves, 4);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.state.clock).toEqual({
+        whiteMs: 48_000,
+        blackMs: 52_000,
+        running: null,
+        runningSince: null,
+      });
+    }
+  });
+
+  it('usa timeControl.initialMs no lado sem lance mantido', () => {
+    const clockValues = [55_000, 52_000, 48_000, 44_000];
+    const realMoves = playMoves(FOOLS_MATE_UCIS).map((move, index) => ({
+      ...move,
+      clockRemainingMs: clockValues[index]!,
+    }));
+    const game = buildGameRecord({ timeControl: BULLET });
+
+    const result = truncateMoves(game, realMoves, 2);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.state.clock).toEqual({
+        whiteMs: 55_000,
+        blackMs: BULLET.initialMs,
+        running: null,
+        runningSince: null,
+      });
+    }
+  });
+
+  it('partida sem relogio continua com clock null apos truncar', () => {
+    const moves = playMoves(FOOLS_MATE_UCIS);
+    const game = buildGameRecord();
+    const result = truncateMoves(game, moves, 4);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.state.clock).toBeNull();
     }
   });
 });

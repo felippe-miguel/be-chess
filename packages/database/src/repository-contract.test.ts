@@ -8,7 +8,13 @@
 import { randomUUID } from 'node:crypto';
 
 import { STARTING_FEN } from '@chesslab/chess-core';
-import type { GameSeed, MoveRecord } from '@chesslab/game-domain';
+import type {
+  ClockState,
+  GameSeed,
+  GameStateFields,
+  MoveRecord,
+  TimeControl,
+} from '@chesslab/game-domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { closeDb, createDb } from './client.js';
@@ -17,6 +23,9 @@ import { InMemoryGameRepository } from './in-memory-game-repository.js';
 import type { GameRepository } from './repository.js';
 
 const FEN_AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+
+/** Controle de tempo generico usado pelos testes de partida com relogio. */
+const BLITZ: TimeControl = { initialMs: 180_000, incrementMs: 2_000 };
 
 function buildSeed(overrides: Partial<GameSeed> = {}): GameSeed {
   return {
@@ -28,6 +37,8 @@ function buildSeed(overrides: Partial<GameSeed> = {}): GameSeed {
     status: 'in_progress',
     result: null,
     resultReason: null,
+    timeControl: null,
+    clock: null,
     ...overrides,
   };
 }
@@ -39,6 +50,19 @@ function buildMove(overrides: Partial<MoveRecord> = {}): MoveRecord {
     san: 'e4',
     fenBefore: STARTING_FEN,
     fenAfter: FEN_AFTER_E4,
+    clockRemainingMs: null,
+    ...overrides,
+  };
+}
+
+/** Estado generico "em andamento, sem relogio", para testes que nao exercitam o relogio. */
+function buildState(overrides: Partial<GameStateFields> = {}): GameStateFields {
+  return {
+    currentFen: FEN_AFTER_E4,
+    status: 'in_progress',
+    result: null,
+    resultReason: null,
+    clock: null,
     ...overrides,
   };
 }
@@ -106,12 +130,7 @@ export function defineGameRepositoryContract(
       const playerId = randomUUID();
       await repository.upsertPlayer(playerId);
       const game = await repository.createGame(playerId, buildSeed());
-      const runningState = {
-        currentFen: 'fen-generico',
-        status: 'in_progress' as const,
-        result: null,
-        resultReason: null,
-      };
+      const runningState = buildState({ currentFen: 'fen-generico' });
 
       const first = await repository.appendMove(
         game.id,
@@ -142,12 +161,7 @@ export function defineGameRepositoryContract(
       const playerId = randomUUID();
       await repository.upsertPlayer(playerId);
       const game = await repository.createGame(playerId, buildSeed());
-      const state = {
-        currentFen: FEN_AFTER_E4,
-        status: 'in_progress' as const,
-        result: null,
-        resultReason: null,
-      };
+      const state = buildState();
 
       await repository.appendMove(game.id, buildMove({ ply: 1 }), state);
       const conflict = await repository.appendMove(
@@ -164,12 +178,11 @@ export function defineGameRepositoryContract(
       await repository.upsertPlayer(playerId);
       const game = await repository.createGame(playerId, buildSeed());
 
-      await repository.appendMove(game.id, buildMove({ ply: 1 }), {
-        currentFen: FEN_AFTER_E4,
-        status: 'finished',
-        result: '1-0',
-        resultReason: 'checkmate',
-      });
+      await repository.appendMove(
+        game.id,
+        buildMove({ ply: 1 }),
+        buildState({ status: 'finished', result: '1-0', resultReason: 'checkmate' }),
+      );
 
       const found = await repository.findGame(playerId, game.id);
       expect(found?.game.currentFen).toBe(FEN_AFTER_E4);
@@ -182,12 +195,7 @@ export function defineGameRepositoryContract(
       const playerId = randomUUID();
       await repository.upsertPlayer(playerId);
       const game = await repository.createGame(playerId, buildSeed());
-      const runningState = {
-        currentFen: 'fen-intermediario',
-        status: 'in_progress' as const,
-        result: null,
-        resultReason: null,
-      };
+      const runningState = buildState({ currentFen: 'fen-intermediario' });
 
       await repository.appendMove(game.id, buildMove({ ply: 1 }), runningState);
       await repository.appendMove(
@@ -198,20 +206,19 @@ export function defineGameRepositoryContract(
       await repository.appendMove(
         game.id,
         buildMove({ ply: 3, uci: 'g1f3', san: 'Nf3' }),
-        {
+        buildState({
           currentFen: 'fen-mate',
           status: 'finished',
           result: '1-0',
           resultReason: 'checkmate',
-        },
+        }),
       );
 
-      await repository.truncateMoves(game.id, 3, {
-        currentFen: 'fen-apos-desfazer',
-        status: 'in_progress',
-        result: null,
-        resultReason: null,
-      });
+      await repository.truncateMoves(
+        game.id,
+        3,
+        buildState({ currentFen: 'fen-apos-desfazer' }),
+      );
 
       const found = await repository.findGame(playerId, game.id);
       expect(found?.moves.map((move) => move.ply)).toEqual([1, 2]);
@@ -292,12 +299,7 @@ export function defineGameRepositoryContract(
       const playerId = randomUUID();
       await repository.upsertPlayer(playerId);
       const game = await repository.createGame(playerId, buildSeed());
-      await repository.appendMove(game.id, buildMove({ ply: 1 }), {
-        currentFen: FEN_AFTER_E4,
-        status: 'in_progress',
-        result: null,
-        resultReason: null,
-      });
+      await repository.appendMove(game.id, buildMove({ ply: 1 }), buildState());
 
       const deleted = await repository.deleteGame(playerId, game.id);
       expect(deleted).toBe(true);
@@ -330,6 +332,177 @@ export function defineGameRepositoryContract(
 
       const found = await repository.findGame(playerId, game.id);
       expect(found).not.toBeNull();
+    });
+
+    it('cria uma partida com relogio e re-le timeControl e clock identicos', async () => {
+      const playerId = randomUUID();
+      await repository.upsertPlayer(playerId);
+      const runningSince = new Date('2026-01-01T12:00:00.123Z');
+      const clock: ClockState = {
+        whiteMs: 150_000,
+        blackMs: 170_000,
+        running: 'w',
+        runningSince,
+      };
+
+      const game = await repository.createGame(
+        playerId,
+        buildSeed({ timeControl: BLITZ, clock }),
+      );
+
+      expect(game.timeControl).toEqual(BLITZ);
+      expect(game.clock).toEqual(clock);
+      expect(game.clock?.runningSince?.getTime()).toBe(runningSince.getTime());
+
+      const found = await repository.findGame(playerId, game.id);
+      expect(found?.game.timeControl).toEqual(BLITZ);
+      expect(found?.game.clock).toEqual(clock);
+      expect(found?.game.clock?.runningSince?.getTime()).toBe(runningSince.getTime());
+    });
+
+    it('cria uma partida sem relogio: timeControl, clock e clockRemainingMs ficam null', async () => {
+      const playerId = randomUUID();
+      await repository.upsertPlayer(playerId);
+      const game = await repository.createGame(playerId, buildSeed());
+      await repository.appendMove(game.id, buildMove({ ply: 1 }), buildState());
+
+      const found = await repository.findGame(playerId, game.id);
+      expect(found?.game.timeControl).toBeNull();
+      expect(found?.game.clock).toBeNull();
+      expect(found?.moves[0]?.clockRemainingMs).toBeNull();
+    });
+
+    it('appendMove persiste clockRemainingMs do lance e o clock novo da partida juntos', async () => {
+      const playerId = randomUUID();
+      await repository.upsertPlayer(playerId);
+      const game = await repository.createGame(
+        playerId,
+        buildSeed({
+          timeControl: BLITZ,
+          clock: {
+            whiteMs: BLITZ.initialMs,
+            blackMs: BLITZ.initialMs,
+            running: null,
+            runningSince: null,
+          },
+        }),
+      );
+      const runningSince = new Date('2026-01-01T12:00:05.000Z');
+      const clockAfterMove: ClockState = {
+        whiteMs: BLITZ.initialMs,
+        blackMs: BLITZ.initialMs,
+        running: 'b',
+        runningSince,
+      };
+
+      await repository.appendMove(
+        game.id,
+        buildMove({ ply: 1, clockRemainingMs: 178_500 }),
+        buildState({ clock: clockAfterMove }),
+      );
+
+      const found = await repository.findGame(playerId, game.id);
+      expect(found?.moves[0]?.clockRemainingMs).toBe(178_500);
+      expect(found?.game.clock).toEqual(clockAfterMove);
+      expect(found?.game.clock?.runningSince?.getTime()).toBe(runningSince.getTime());
+    });
+
+    it('updateState encerra por tempo sem tocar nos lances', async () => {
+      const playerId = randomUUID();
+      await repository.upsertPlayer(playerId);
+      const game = await repository.createGame(
+        playerId,
+        buildSeed({
+          timeControl: BLITZ,
+          clock: {
+            whiteMs: BLITZ.initialMs,
+            blackMs: BLITZ.initialMs,
+            running: 'w',
+            runningSince: new Date(),
+          },
+        }),
+      );
+      await repository.appendMove(
+        game.id,
+        buildMove({ ply: 1, clockRemainingMs: 178_500 }),
+        buildState({
+          clock: {
+            whiteMs: 178_500,
+            blackMs: BLITZ.initialMs,
+            running: 'b',
+            runningSince: new Date(),
+          },
+        }),
+      );
+
+      const stoppedClock: ClockState = {
+        whiteMs: 178_500,
+        blackMs: 0,
+        running: null,
+        runningSince: null,
+      };
+      await repository.updateState(
+        game.id,
+        buildState({
+          status: 'finished',
+          result: '1-0',
+          resultReason: 'timeout',
+          clock: stoppedClock,
+        }),
+      );
+
+      const found = await repository.findGame(playerId, game.id);
+      expect(found?.game.status).toBe('finished');
+      expect(found?.game.resultReason).toBe('timeout');
+      expect(found?.game.clock).toEqual(stoppedClock);
+      // Nenhum lance foi criado ou removido por updateState.
+      expect(found?.moves.map((move) => move.ply)).toEqual([1]);
+    });
+
+    it('truncateMoves devolve o relogio ao estado do ultimo lance mantido', async () => {
+      const playerId = randomUUID();
+      await repository.upsertPlayer(playerId);
+      const game = await repository.createGame(
+        playerId,
+        buildSeed({
+          timeControl: BLITZ,
+          clock: {
+            whiteMs: BLITZ.initialMs,
+            blackMs: BLITZ.initialMs,
+            running: 'w',
+            runningSince: new Date(),
+          },
+        }),
+      );
+      const clockAfterPly1: ClockState = {
+        whiteMs: 178_500,
+        blackMs: BLITZ.initialMs,
+        running: 'b',
+        runningSince: new Date('2026-01-01T12:00:05.000Z'),
+      };
+      await repository.appendMove(
+        game.id,
+        buildMove({ ply: 1, clockRemainingMs: 178_500 }),
+        buildState({ clock: clockAfterPly1 }),
+      );
+      await repository.appendMove(
+        game.id,
+        buildMove({ ply: 2, uci: 'e7e5', san: 'e5', clockRemainingMs: 175_000 }),
+        buildState({
+          clock: {
+            whiteMs: 178_500,
+            blackMs: 175_000,
+            running: 'w',
+            runningSince: new Date(),
+          },
+        }),
+      );
+
+      await repository.truncateMoves(game.id, 2, buildState({ clock: clockAfterPly1 }));
+
+      const found = await repository.findGame(playerId, game.id);
+      expect(found?.moves.map((move) => move.ply)).toEqual([1]);
+      expect(found?.game.clock).toEqual(clockAfterPly1);
     });
   });
 }

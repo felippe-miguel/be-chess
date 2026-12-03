@@ -16,14 +16,8 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type {
-  Color,
-  Fen,
-  GameOutcome,
-  GameOverReason,
-  San,
-  Uci,
-} from '@chesslab/chess-core';
+import type { Color, Fen, GameOutcome, San, Uci } from '@chesslab/chess-core';
+import type { GameEndReason } from '@chesslab/game-domain';
 
 /**
  * Jogador local, identificado por um UUID gerado no cliente (ADR-011).
@@ -79,7 +73,22 @@ export const games = pgTable(
       .$type<'in_progress' | 'finished' | 'abandoned'>()
       .default('in_progress'),
     result: text('result').$type<GameOutcome>(),
-    resultReason: text('result_reason').$type<GameOverReason>(),
+    resultReason: text('result_reason').$type<GameEndReason>(),
+    /**
+     * Controle de tempo e relogio (ADR-017), colunas achatadas. Preenchidas
+     * so quando a partida tem relogio; `clockRunning: null` com
+     * `clockRunningSince: null` e relogio parado, nao ausencia de relogio —
+     * quem decide se ha relogio e `timeControl` (null ou nao). A coerencia
+     * entre `time_control_*` e `clock_*` e invariante do `game-domain`, nao
+     * do schema — mesma justificativa que ja vale para `opponent_type` e as
+     * colunas de engine, acima.
+     */
+    timeControlInitialMs: integer('time_control_initial_ms'),
+    timeControlIncrementMs: integer('time_control_increment_ms'),
+    clockWhiteMs: integer('clock_white_ms'),
+    clockBlackMs: integer('clock_black_ms'),
+    clockRunning: text('clock_running').$type<Color>(),
+    clockRunningSince: timestamp('clock_running_since', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -94,8 +103,14 @@ export const games = pgTable(
     check('games_result_check', sql`${table.result} in ('1-0', '0-1', '1/2-1/2')`),
     check(
       'games_result_reason_check',
-      sql`${table.resultReason} in ('checkmate', 'stalemate', 'insufficient_material', 'threefold_repetition', 'fifty_move_rule')`,
+      sql`${table.resultReason} in ('checkmate', 'stalemate', 'insufficient_material', 'threefold_repetition', 'fifty_move_rule', 'timeout')`,
     ),
+    check('games_time_control_initial_ms_check', sql`${table.timeControlInitialMs} > 0`),
+    check(
+      'games_time_control_increment_ms_check',
+      sql`${table.timeControlIncrementMs} >= 0`,
+    ),
+    check('games_clock_running_check', sql`${table.clockRunning} in ('w', 'b')`),
   ],
 );
 
@@ -119,12 +134,15 @@ export const gameMoves = pgTable(
     san: text('san').notNull().$type<San>(),
     fenBefore: text('fen_before').notNull().$type<Fen>(),
     fenAfter: text('fen_after').notNull().$type<Fen>(),
+    /** Tempo que sobrou para quem fez o lance, com incremento somado. Null em partida sem relogio. */
+    clockRemainingMs: integer('clock_remaining_ms'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('game_moves_game_id_ply_idx').on(table.gameId, table.ply),
     index('game_moves_game_id_idx').on(table.gameId),
     check('game_moves_ply_check', sql`${table.ply} > 0`),
+    check('game_moves_clock_remaining_ms_check', sql`${table.clockRemainingMs} >= 0`),
   ],
 );
 

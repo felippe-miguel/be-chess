@@ -46,10 +46,25 @@ export interface UseGamePersistence {
   status: PersistenceStatus;
   gameId: string | null;
   errorMessage: string | null;
+  /**
+   * Ultimo `GameDto` recebido do servidor - traz `clock`/`timeControl` para
+   * a UI do relogio (ver `useGameClock.ts`) e `status`/`resultReason` para
+   * detectar fim de partida por tempo. `null` antes da primeira resposta.
+   */
+  remoteGame: GameDto | null;
+  /** `serverNow` da mesma resposta que trouxe `remoteGame` - calibra o offset do relogio. */
+  serverNow: string | null;
   /** Cria a partida no servidor e passa a sincroniza-la. Chamado por `startNewGame`. */
   startGame(input: CreateGameBody): Promise<void>;
   /** Carrega a partida ativa gravada no storage para dentro do tabuleiro. */
   resumeActiveGame(): Promise<ResumedGame | null>;
+  /**
+   * Reivindica o fim da partida por tempo (`POST /games/:id/timeout`).
+   * Devolve `true` quando o servidor confirmou a queda de bandeira (e ja
+   * atualizou `remoteGame`/`serverNow`), `false` quando discordou (409
+   * NO_FLAG_FALL) - nesse caso nada muda, so drift entre os relogios.
+   */
+  claimTimeout(): Promise<boolean>;
 }
 
 const OFFLINE_ERROR_MESSAGE =
@@ -63,6 +78,8 @@ export function useGamePersistence({
   const [status, setStatus] = useState<PersistenceStatus>(enabled ? 'idle' : 'disabled');
   const [gameId, setGameId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [remoteGame, setRemoteGame] = useState<GameDto | null>(null);
+  const [serverNow, setServerNow] = useState<string | null>(null);
 
   // Id da partida e ply confirmado pelo servidor nao precisam renderizar
   // nada; vivem em refs para que o efeito de sincronizacao sempre leia o
@@ -107,27 +124,44 @@ export function useGamePersistence({
     try {
       if (action.kind === 'append') {
         for (const move of action.moves) {
-          await clientRef.current.appendMove(currentGameId, move);
+          const response = await clientRef.current.appendMove(currentGameId, move);
           syncedPlyRef.current = move.expectedPly;
+          setRemoteGame(response.game);
+          setServerNow(response.serverNow);
         }
       } else {
-        await clientRef.current.truncateMoves(currentGameId, action.fromPly);
+        const response = await clientRef.current.truncateMoves(
+          currentGameId,
+          action.fromPly,
+        );
         syncedPlyRef.current = action.fromPly - 1;
+        setRemoteGame(response.game);
+        setServerNow(response.serverNow);
       }
       setStatus('synced');
       setErrorMessage(null);
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'PLY_CONFLICT') {
-        // O servidor ja tem aquele ply: recarrega a partida e realinha o
-        // `syncedPly` com o que o servidor de fato possui, em vez de
-        // insistir no mesmo delta.
+      const code = error instanceof ApiError ? error.code : null;
+      if (code === 'PLY_CONFLICT' || code === 'GAME_TIMED_OUT') {
+        // O servidor ja tem aquele ply, ou o lance chegou depois da
+        // bandeira cair: recarrega a partida e realinha o `syncedPly` com o
+        // que o servidor de fato possui, em vez de insistir no mesmo delta.
         try {
           const refreshed = await clientRef.current.findGame(currentGameId);
           if (refreshed !== null) {
             syncedPlyRef.current = refreshed.moves.length;
+            setRemoteGame(refreshed.game);
+            setServerNow(refreshed.serverNow);
           }
         } catch {
           // Falha ao recarregar: cai no tratamento de offline abaixo.
+        }
+        if (code === 'GAME_TIMED_OUT') {
+          // Fim de partida legitimo, nao problema de conectividade: o
+          // `remoteGame` acima ja carrega o motivo para a UI exibir.
+          setStatus('synced');
+          setErrorMessage(null);
+          return;
         }
       }
       setStatus('offline');
@@ -161,6 +195,8 @@ export function useGamePersistence({
       gameIdRef.current = created.game.id;
       syncedPlyRef.current = created.moves.length;
       setGameId(created.game.id);
+      setRemoteGame(created.game);
+      setServerNow(created.serverNow);
       writeActiveGameId(created.game.id);
       setStatus('synced');
       // O efeito que observa o historico pulou toda mudanca ocorrida
@@ -202,6 +238,8 @@ export function useGamePersistence({
       gameIdRef.current = found.game.id;
       syncedPlyRef.current = found.moves.length;
       setGameId(found.game.id);
+      setRemoteGame(found.game);
+      setServerNow(found.serverNow);
       setStatus('synced');
       setErrorMessage(null);
       return { game: found.game, moves: found.moves };
@@ -212,5 +250,39 @@ export function useGamePersistence({
     }
   }
 
-  return { status, gameId, errorMessage, startGame, resumeActiveGame };
+  async function claimTimeout(): Promise<boolean> {
+    const currentGameId = gameIdRef.current;
+    if (currentGameId === null) {
+      return false;
+    }
+    try {
+      const result = await clientRef.current.claimTimeout(currentGameId);
+      if (result === null) {
+        // 409 NO_FLAG_FALL: o servidor discorda do nosso relogio. Nao e
+        // erro - so drift. Nada muda aqui; a proxima leitura reconcilia.
+        return false;
+      }
+      syncedPlyRef.current = result.moves.length;
+      setRemoteGame(result.game);
+      setServerNow(result.serverNow);
+      setStatus('synced');
+      setErrorMessage(null);
+      return true;
+    } catch (error) {
+      setStatus('offline');
+      setErrorMessage(error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE);
+      return false;
+    }
+  }
+
+  return {
+    status,
+    gameId,
+    errorMessage,
+    remoteGame,
+    serverNow,
+    startGame,
+    resumeActiveGame,
+    claimTimeout,
+  };
 }

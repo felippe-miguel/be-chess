@@ -18,6 +18,37 @@ export interface EngineMetadataDto {
   level: string;
 }
 
+/** Resultado da partida em notacao PGN, como o servidor o persiste. */
+export type GameOutcomeDto = '1-0' | '0-1' | '1/2-1/2';
+
+/**
+ * Razao de fim de partida. `timeout` nao e uma regra de xadrez: vem da
+ * autoridade do servidor sobre o relogio (ADR-017).
+ */
+export type GameEndReasonDto =
+  | 'checkmate'
+  | 'stalemate'
+  | 'insufficient_material'
+  | 'threefold_repetition'
+  | 'fifty_move_rule'
+  | 'timeout';
+
+/** Controle de tempo de uma partida: tempo inicial e incremento por lance, em ms. */
+export interface TimeControlDto {
+  initialMs: number;
+  incrementMs: number;
+}
+
+/** Snapshot do relogio — o servidor e a autoridade; o cliente so interpola para exibir. */
+export interface ClockDto {
+  whiteMs: number;
+  blackMs: number;
+  /** Cor cujo relogio esta correndo; null = parado. */
+  running: PlayerColor | null;
+  /** ISO 8601, ou null quando parado. */
+  runningSince: string | null;
+}
+
 export interface GameDto {
   id: string;
   playerId: string;
@@ -27,8 +58,12 @@ export interface GameDto {
   initialFen: string;
   currentFen: string;
   status: GameStatus;
-  result: string | null;
-  resultReason: string | null;
+  result: GameOutcomeDto | null;
+  resultReason: GameEndReasonDto | null;
+  /** null = partida sem relogio. */
+  timeControl: TimeControlDto | null;
+  /** null = partida sem relogio. */
+  clock: ClockDto | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -39,11 +74,15 @@ export interface MoveDto {
   san: string;
   fenBefore: string;
   fenAfter: string;
+  /** Tempo restante do lado que jogou, apos o lance; null = partida sem relogio. */
+  clockRemainingMs: number | null;
 }
 
 export interface GameWithMoves {
   game: GameDto;
   moves: MoveDto[];
+  /** Instante do servidor no momento da resposta — calibra o offset local/servidor. */
+  serverNow: string;
 }
 
 /** Corpo de `POST /games` (e a parte compartilhada de `POST /games/import`). */
@@ -52,6 +91,8 @@ export interface CreateGameBody {
   playerColor?: PlayerColor | null;
   engine?: EngineMetadataDto | null;
   initialFen?: string;
+  /** Omitido ou null = partida sem relogio (default). */
+  timeControl?: TimeControlDto | null;
 }
 
 export interface ImportPgnBody {
@@ -79,7 +120,7 @@ export interface ApiClient {
   appendMove(
     id: string,
     body: { uci: string; expectedPly: number },
-  ): Promise<{ move: MoveDto; game: GameDto }>;
+  ): Promise<{ move: MoveDto; game: GameDto; serverNow: string }>;
   truncateMoves(id: string, fromPly: number): Promise<GameWithMoves>;
   importPgn(body: ImportPgnBody): Promise<GameWithMoves>;
   exportPgn(id: string): Promise<string>;
@@ -89,6 +130,14 @@ export interface ApiClient {
    * trata 404 como ausencia e nao como erro.
    */
   deleteGame(id: string): Promise<void>;
+  /**
+   * Reivindica o fim da partida por tempo. Retorna o estado atualizado
+   * quando a bandeira realmente caiu (confirmado pelo servidor), ou `null`
+   * quando o servidor discorda (`409 NO_FLAG_FALL`) — nesse caso nao e erro
+   * de usuario, apenas drift entre os relogios; quem chama deve reconciliar
+   * com a proxima leitura em vez de tratar como falha.
+   */
+  claimTimeout(id: string): Promise<GameWithMoves | null>;
 }
 
 export interface CreateApiClientOptions {
@@ -202,7 +251,7 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
     async appendMove(
       id: string,
       body: { uci: string; expectedPly: number },
-    ): Promise<{ move: MoveDto; game: GameDto }> {
+    ): Promise<{ move: MoveDto; game: GameDto; serverNow: string }> {
       return request(`/games/${id}/moves`, { method: 'POST', body });
     },
 
@@ -227,6 +276,17 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
           return;
+        }
+        throw error;
+      }
+    },
+
+    async claimTimeout(id: string): Promise<GameWithMoves | null> {
+      try {
+        return await request<GameWithMoves>(`/games/${id}/timeout`, { method: 'POST' });
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'NO_FLAG_FALL') {
+          return null;
         }
         throw error;
       }

@@ -6,6 +6,7 @@
  */
 import { and, asc, desc, eq, gte } from 'drizzle-orm';
 import type {
+  ClockState,
   EngineMetadata,
   GameId,
   GameRecord,
@@ -13,6 +14,7 @@ import type {
   GameStateFields,
   MoveRecord,
   PlayerId,
+  TimeControl,
 } from '@chesslab/game-domain';
 
 import type { Database } from './client.js';
@@ -83,7 +85,100 @@ function columnsToEngine(row: Game): EngineMetadata | null {
   };
 }
 
+/**
+ * Colunas de controle de tempo e relogio a partir dos objetos de dominio
+ * (`null` quando a partida nao tem relogio). As duas coisas sao nulas juntas
+ * — invariante do `game-domain`, nao verificada aqui.
+ */
+function clockToColumns(
+  timeControl: TimeControl | null,
+  clock: ClockState | null,
+): Pick<
+  typeof games.$inferInsert,
+  | 'timeControlInitialMs'
+  | 'timeControlIncrementMs'
+  | 'clockWhiteMs'
+  | 'clockBlackMs'
+  | 'clockRunning'
+  | 'clockRunningSince'
+> {
+  if (timeControl === null || clock === null) {
+    return {
+      timeControlInitialMs: null,
+      timeControlIncrementMs: null,
+      clockWhiteMs: null,
+      clockBlackMs: null,
+      clockRunning: null,
+      clockRunningSince: null,
+    };
+  }
+  return {
+    timeControlInitialMs: timeControl.initialMs,
+    timeControlIncrementMs: timeControl.incrementMs,
+    clockWhiteMs: clock.whiteMs,
+    clockBlackMs: clock.blackMs,
+    clockRunning: clock.running,
+    clockRunningSince: clock.runningSince,
+  };
+}
+
+/**
+ * Colunas de relogio (nao de controle de tempo) a partir de um `ClockState`
+ * de atualizacao de estado. `timeControl` nunca muda depois da criacao da
+ * partida, entao `appendMove`/`truncateMoves`/`updateState` tocam so nas
+ * colunas `clock_*`, nunca em `time_control_*`.
+ */
+function clockStateToColumns(
+  clock: ClockState | null,
+): Pick<
+  typeof games.$inferInsert,
+  'clockWhiteMs' | 'clockBlackMs' | 'clockRunning' | 'clockRunningSince'
+> {
+  if (clock === null) {
+    return {
+      clockWhiteMs: null,
+      clockBlackMs: null,
+      clockRunning: null,
+      clockRunningSince: null,
+    };
+  }
+  return {
+    clockWhiteMs: clock.whiteMs,
+    clockBlackMs: clock.blackMs,
+    clockRunning: clock.running,
+    clockRunningSince: clock.runningSince,
+  };
+}
+
+/**
+ * Objetos de dominio `TimeControl`/`ClockState` a partir das colunas da
+ * linha. `null` quando `timeControlInitialMs` e nulo — essa e a unica coluna
+ * usada para decidir "esta partida tem relogio?"; `clockRunning: null` com
+ * `clockRunningSince: null` e relogio parado, nao ausencia de relogio.
+ */
+function columnsToClock(row: Game): {
+  timeControl: TimeControl | null;
+  clock: ClockState | null;
+} {
+  if (row.timeControlInitialMs === null) {
+    return { timeControl: null, clock: null };
+  }
+  return {
+    timeControl: {
+      initialMs: row.timeControlInitialMs,
+      incrementMs: row.timeControlIncrementMs ?? 0,
+    },
+    clock: {
+      whiteMs: row.clockWhiteMs ?? 0,
+      blackMs: row.clockBlackMs ?? 0,
+      running: row.clockRunning,
+      runningSince: row.clockRunningSince,
+    },
+  };
+}
+
 function rowToGameRecord(row: Game): GameRecord {
+  const { timeControl, clock } = columnsToClock(row);
   return {
     id: row.id,
     playerId: row.playerId,
@@ -95,6 +190,8 @@ function rowToGameRecord(row: Game): GameRecord {
     status: row.status,
     result: row.result,
     resultReason: row.resultReason,
+    timeControl,
+    clock,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -107,6 +204,7 @@ function rowToMoveRecord(row: GameMove): MoveRecord {
     san: row.san,
     fenBefore: row.fenBefore,
     fenAfter: row.fenAfter,
+    clockRemainingMs: row.clockRemainingMs,
   };
 }
 
@@ -133,6 +231,7 @@ export class DrizzleGameRepository implements GameRepository {
         status: seed.status,
         result: seed.result,
         resultReason: seed.resultReason,
+        ...clockToColumns(seed.timeControl, seed.clock),
       })
       .returning();
     if (row === undefined) {
@@ -161,6 +260,7 @@ export class DrizzleGameRepository implements GameRepository {
           status: seed.status,
           result: seed.result,
           resultReason: seed.resultReason,
+          ...clockToColumns(seed.timeControl, seed.clock),
         })
         .returning();
       if (gameRow === undefined) {
@@ -182,6 +282,7 @@ export class DrizzleGameRepository implements GameRepository {
             san: move.san,
             fenBefore: move.fenBefore,
             fenAfter: move.fenAfter,
+            clockRemainingMs: move.clockRemainingMs,
           })),
         )
         .returning();
@@ -248,6 +349,7 @@ export class DrizzleGameRepository implements GameRepository {
             san: move.san,
             fenBefore: move.fenBefore,
             fenAfter: move.fenAfter,
+            clockRemainingMs: move.clockRemainingMs,
           })
           .returning();
         if (moveRow === undefined) {
@@ -262,6 +364,7 @@ export class DrizzleGameRepository implements GameRepository {
             status: state.status,
             result: state.result,
             resultReason: state.resultReason,
+            ...clockStateToColumns(state.clock),
             updatedAt: new Date(),
           })
           .where(eq(games.id, id));
@@ -292,10 +395,25 @@ export class DrizzleGameRepository implements GameRepository {
           status: state.status,
           result: state.result,
           resultReason: state.resultReason,
+          ...clockStateToColumns(state.clock),
           updatedAt: new Date(),
         })
         .where(eq(games.id, id));
     });
+  }
+
+  async updateState(id: GameId, state: GameStateFields): Promise<void> {
+    await this.db
+      .update(games)
+      .set({
+        currentFen: state.currentFen,
+        status: state.status,
+        result: state.result,
+        resultReason: state.resultReason,
+        ...clockStateToColumns(state.clock),
+        updatedAt: new Date(),
+      })
+      .where(eq(games.id, id));
   }
 
   async deleteGame(playerId: PlayerId, id: GameId): Promise<boolean> {
