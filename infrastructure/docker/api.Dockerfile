@@ -38,6 +38,13 @@ COPY apps/api apps/api
 COPY packages/chess-core packages/chess-core
 COPY packages/game-domain packages/game-domain
 COPY packages/database packages/database
+# As migrations entram na imagem de proposito. O drizzle.config.ts do pacote
+# database aponta `out` para ../../infrastructure/migrations, entao sem esta
+# copia o `drizzle-kit migrate` roda dentro do container e nao acha migration
+# nenhuma — falhando em silencio, como se o banco ja estivesse atualizado.
+# Com ela, aplicar migrations e um comando igual em qualquer deploy:
+#   docker compose run --rm api corepack pnpm --filter @chesslab/database #     exec drizzle-kit migrate
+COPY infrastructure/migrations infrastructure/migrations
 
 ENV NODE_ENV=production
 EXPOSE 3000

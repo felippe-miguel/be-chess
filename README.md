@@ -98,6 +98,24 @@ corepack pnpm --filter @chesslab/web dev
 docker compose up --build
 ```
 
+O `docker-compose.yml` é só a **base**: ela não publica porta nem fala com
+proxy. Quem acrescenta isso é um overlay, e são dois:
+
+| Arquivo | Deploy | O que acrescenta |
+| --- | --- | --- |
+| `docker-compose.override.yml` | desenvolvimento aqui | as três portas no host, volume nomeado |
+| `compose.homelab.yml` | servidor ASUS K45A | Traefik por labels, bind mount, zero porta publicada |
+
+O do desktop se chama `override` porque o Compose carrega
+`docker-compose.yml` + `docker-compose.override.yml` **automaticamente** — o
+comando acima continua funcionando sem `-f` e sem `.env`. Quem precisa se
+declarar é o servidor, pelo `COMPOSE_FILE` do `.env` dele.
+
+As portas ficam nos overlays, e não na base, por um motivo não óbvio: o Compose
+**não permite remover** uma porta por override — a lista de `ports` é
+combinada, nunca substituída. Se a base publicasse porta, o servidor herdaria
+e furaria o firewall dele.
+
 - Web: http://localhost:8080
 - API: http://localhost:3100 (porta do host configurável via `API_PORT`)
 - Postgres: localhost:5433 (porta do host configurável via `POSTGRES_PORT`;
@@ -228,3 +246,59 @@ be-chess/
 - [`review.md`](./review.md) — visão do projeto e escopo funcional
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — decisões técnicas (ADRs) e seus trade-offs
 - [`CLAUDE.md`](./CLAUDE.md) — como trabalhar neste repositório
+
+---
+
+## Deploy no homelab
+
+Há uma instância rodando 24/7 no servidor doméstico (ASUS K45A), em
+`/mnt/storage/docker/bechess/`, atrás do Traefik. É um deploy de **vitrine**:
+o desenvolvimento continua aqui no desktop.
+
+| URL | De onde funciona |
+| --- | --- |
+| `http://chess.home.arpa` | de onde o nome resolve (hoje, o `hosts` do desktop) |
+| `http://192.168.31.105:8081` | qualquer aparelho da LAN, inclusive celular |
+
+A porta é 8081 e não 8080 porque no servidor a 8080 já é do dashboard do
+Traefik.
+
+```
+/mnt/storage/docker/bechess/
+├── app/      este repositório (git clone, deploy key SOMENTE LEITURA)
+│   └── .env  COMPOSE_FILE + senha do Postgres, fora do git
+├── pgdata/   datadir do Postgres (excluído do backup; ver abaixo)
+└── dump/     pg_dumpall — o que de fato vai para o backup
+```
+
+### Atualizar o servidor
+
+As imagens são **construídas no próprio servidor**, a partir deste repositório —
+não há registry no caminho. Edite aqui, `git push`, e lá:
+
+```bash
+ssh homelab 'bash /mnt/storage/docker/bechess/app/scripts/atualizar-no-homelab.sh'
+```
+
+O script faz, parando no primeiro erro: `git pull --ff-only` → valida o compose
+combinado → `pg_dumpall` de segurança → `docker compose build` → sobe o banco,
+aplica as migrations, sobe o resto → confere o health da API, o site pelo
+Traefik e que nenhuma porta vazou para a LAN.
+
+**Não constrói se o `git pull` não trouxe nada** (use `--forcar` para forçar):
+num i7-3610QM de 2012 com o turbo desligado, o build do Vite mais o `pnpm
+install` custam minutos de CPU a 100%. O script reporta o tempo e a temperatura
+do pacote antes e depois.
+
+As migrations rodam **dentro da rede do compose**, por
+`docker compose run --rm api ... drizzle-kit migrate`, porque no servidor o
+Postgres não tem porta publicada no host. Para isso funcionar, a
+`api.Dockerfile` copia `infrastructure/migrations` para dentro da imagem — sem
+isso o `drizzle-kit` não acha migration nenhuma e termina com sucesso sem
+aplicar nada.
+
+### Backup
+
+Quem cuida é o `restic-backup.sh` do repo `homelab`. O datadir do Postgres está
+nos excludes de propósito (Postgres no ar não se copia a quente); o que entra no
+backup é o `pg_dumpall` em `dump/bechess.sql.gz`, feito com os containers no ar.
