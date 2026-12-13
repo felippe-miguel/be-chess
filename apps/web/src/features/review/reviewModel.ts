@@ -192,6 +192,29 @@ export function graphGeometry(
   };
 }
 
+/**
+ * Fatia da barra de vantagem que pertence as brancas, de 0 a 1 (0.5 e
+ * equilibrio).
+ *
+ * Usa `clampCp` / `EVAL_CLAMP_CP` de proposito — a mesma conversao de
+ * `graphGeometry`. A barra e a leitura do grafico no ply que esta na tela, e
+ * duas escalas diferentes para o mesmo numero fariam as duas discordarem na
+ * mesma posicao: `+5.0` encostaria na borda do grafico e apareceria no meio
+ * da barra.
+ */
+export function evalBarWhiteShare(cpWhitePov: number): number {
+  const ratio = clampCp(cpWhitePov) / EVAL_CLAMP_CP;
+  return (ratio + 1) / 2;
+}
+
+/** A analise da posicao exibida, ou `undefined` se ela ainda nao foi analisada. */
+export function analysisAtPly(
+  analyses: readonly PositionAnalysis[],
+  ply: number,
+): PositionAnalysis | undefined {
+  return analyses.find((analysis) => analysis.ply === ply);
+}
+
 /** Texto curto de uma avaliacao: "+1.4", "-0.3", "M3", "0.0". */
 export function formatEvaluation(cpWhitePov: number): string {
   const mateDistance = mateInFromCp(cpWhitePov);

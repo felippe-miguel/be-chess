@@ -20,12 +20,7 @@ import type {
   Uci,
 } from '@chesslab/chess-core';
 
-import {
-  destinationSquares,
-  fenAtPly,
-  findLegalMove,
-  needsPromotion,
-} from './moveResolution.js';
+import { destinationSquares, fenAtPly, resolveMoveIntent } from './moveResolution.js';
 
 export type Orientation = 'white' | 'black';
 
@@ -94,21 +89,15 @@ export function useChessGame() {
       return false;
     }
     const game = gameRef.current;
-    const legalMoves = game.legalMoves(from);
-    if (legalMoves.length === 0) {
+    const intent = resolveMoveIntent(game.legalMoves(from), from, to);
+    if (intent.kind === 'illegal') {
       return false;
     }
-    if (needsPromotion(legalMoves, from, to)) {
-      if (findLegalMove(legalMoves, from, to) === undefined) {
-        return false;
-      }
+    if (intent.kind === 'promotion') {
+      // O lance NAO e aplicado agora: so depois de `confirmPromotion`.
       setPendingPromotion({ from, to });
       setSelectedSquare(null);
       return true;
-    }
-    const match = findLegalMove(legalMoves, from, to);
-    if (match === undefined) {
-      return false;
     }
     const applied = game.move({ from, to });
     if (applied === null) {

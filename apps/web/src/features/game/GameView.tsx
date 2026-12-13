@@ -1,7 +1,11 @@
 /**
- * Composicao da tela unica do jogo: tabuleiro a esquerda, painel lateral
- * (configuracao, status, controles, historico, PGN) a direita. Em telas
- * estreitas as colunas colapsam via CSS (ver `styles.css`).
+ * Composicao da tela unica do jogo: tabuleiro a esquerda, painel lateral a
+ * direita. Em telas estreitas as colunas colapsam via CSS (ver `styles.css`).
+ *
+ * A barra lateral e organizada em abas (`sideTabsModel.ts`) e cada bloco e um
+ * acordeao (`SidePanelSection`). Fora das abas ficam o status da partida, o
+ * banner da engine e o rodape de API: sao o estado corrente do jogo e nao
+ * devem depender da aba aberta.
  *
  * O modo contra o computador e inteiramente opcional por cima do hot-seat
  * original: a engine so e criada quando `mode === 'vs-engine'` (ver
@@ -24,10 +28,13 @@ import { decideBoot } from './bootPersistence.js';
 import { ClockPanel } from './ClockPanel.js';
 import {
   acceptsMoveNow,
+  describeMissingClock,
   describeTimeout,
   flaggedColorFromResult,
 } from './clockDisplay.js';
 import { GameControls } from './GameControls.js';
+import { MoveNavigation } from './MoveNavigation.js';
+import { useHistoryKeys } from './useHistoryKeys.js';
 import { GameSetupPanel, TIME_CONTROL_PRESETS } from './GameSetupPanel.js';
 import type { TimeControlPresetId } from './GameSetupPanel.js';
 import { GameStatus } from './GameStatus.js';
@@ -36,12 +43,18 @@ import { isHumanColor, resolveHumanColor } from './gameMode.js';
 import type { PersistenceStatus } from './useGamePersistence.js';
 import { useGamePersistence } from './useGamePersistence.js';
 import { useGameClock } from './useGameClock.js';
+import { EvalBar } from '../review/EvalBar.js';
 import { ReviewPanel } from '../review/ReviewPanel.js';
+import { analysisAtPly } from '../review/reviewModel.js';
 import { useGameReview } from '../review/useGameReview.js';
 import { MoveList } from './MoveList.js';
 import { PgnPanel } from './PgnPanel.js';
 import { PromotionDialog } from './PromotionDialog.js';
 import { useChessGame } from './useChessGame.js';
+import { SidePanelSection } from '../layout/SidePanelSection.js';
+import { SideTabs } from '../layout/SideTabs.js';
+import { DEFAULT_SIDE_TAB } from '../layout/sideTabsModel.js';
+import type { SideTabId } from '../layout/sideTabsModel.js';
 
 function useApiHealth(): ApiStatus {
   const [status, setStatus] = useState<ApiStatus>('checking');
@@ -179,6 +192,10 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   const game = useChessGame();
   const apiStatus = useApiHealth();
 
+  // Aba aberta da barra lateral. Trocar de aba nao mexe em nada do jogo —
+  // e so qual grupo de blocos esta na tela.
+  const [sideTab, setSideTab] = useState<SideTabId>(DEFAULT_SIDE_TAB);
+
   // Preferencias gravadas (modo/lado/nivel da ultima partida) sao o estado
   // *inicial* destes tres estados — lidas uma unica vez, na primeira
   // renderizacao, via `useRef`. Se a retomada de uma partida ativa
@@ -285,6 +302,15 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   const review = useGameReview({
     initialFen: game.initialFen,
     history: game.history,
+  });
+
+  // Montado aqui, e nao no bloco de navegacao: as setas tem de funcionar com
+  // qualquer aba da barra lateral aberta.
+  useHistoryKeys({
+    first: game.first,
+    prev: game.prev,
+    next: game.next,
+    last: game.last,
   });
 
   const remoteClock = persistence.remoteGame?.clock ?? null;
@@ -459,34 +485,20 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
         ? 'Tempo esgotado! Partida encerrada por tempo.'
         : null;
 
+  const moveCountHint =
+    game.history.length === 0 ? null : `${String(game.history.length)} lances`;
+
+  // A barra de vantagem le a MESMA analise do grafico do review, no ply que
+  // esta na tela; `null` enquanto aquela posicao nao foi analisada.
+  const viewedCp = analysisAtPly(review.analyses, game.viewPly)?.cpWhitePov ?? null;
+
   return (
     <div className="game-view">
-      <BoardPanel game={game} canHumanMove={canHumanMove} />
+      <div className="board-column">
+        <EvalBar cpWhitePov={viewedCp} orientation={game.orientation} />
+        <BoardPanel game={game} canHumanMove={canHumanMove} />
+      </div>
       <div className="side-panel">
-        <GameSetupPanel
-          mode={mode}
-          humanSide={humanSide}
-          levelId={levelId}
-          timeControlPresetId={timeControlPresetId}
-          onModeChange={handleModeChange}
-          onSideChange={handleSideChange}
-          onLevelChange={handleLevelChange}
-          onTimeControlChange={handleTimeControlChange}
-        />
-        {engineEnabled ? (
-          <EngineBanner
-            status={engineStatus}
-            thinking={thinking}
-            errorMessage={engineError}
-          />
-        ) : null}
-        {remoteClock !== null && clockDisplayed !== null ? (
-          <ClockPanel
-            whiteMs={clockDisplayed.whiteMs}
-            blackMs={clockDisplayed.blackMs}
-            running={remoteClock.running}
-          />
-        ) : null}
         <GameStatus
           snapshot={game.snapshot}
           viewPly={game.viewPly}
@@ -495,33 +507,132 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
           goToLive={game.last}
           timeoutOutcome={timeoutOutcome}
         />
-        <GameControls
-          isLive={game.isLive}
-          historyLength={game.history.length}
-          viewPly={game.viewPly}
-          reset={handleNewGame}
-          undo={handleUndo}
-          flip={game.flip}
-          first={game.first}
-          prev={game.prev}
-          next={game.next}
-          last={game.last}
-        />
-        <MoveList history={game.history} viewPly={game.viewPly} goToPly={game.goToPly} />
-        <ReviewPanel
-          status={review.status}
-          analyses={review.analyses}
-          reviews={review.reviews}
-          summary={review.summary}
-          progress={review.progress}
-          errorMessage={review.errorMessage}
-          historyLength={game.history.length}
-          viewPly={game.viewPly}
-          goToPly={game.goToPly}
-          start={review.start}
-          cancel={review.cancel}
-        />
-        <PgnPanel exportPgn={game.exportPgn} importPgn={game.importPgn} />
+        {engineEnabled ? (
+          <EngineBanner
+            status={engineStatus}
+            thinking={thinking}
+            errorMessage={engineError}
+          />
+        ) : null}
+
+        <SideTabs active={sideTab} onSelect={setSideTab} />
+
+        {sideTab === 'game' ? (
+          <>
+            {/* Renderizado mesmo sem relogio: ver `describeMissingClock`. */}
+            <SidePanelSection title="Relogio">
+              {remoteClock !== null && clockDisplayed !== null ? (
+                <ClockPanel
+                  whiteMs={clockDisplayed.whiteMs}
+                  blackMs={clockDisplayed.blackMs}
+                  running={remoteClock.running}
+                />
+              ) : (
+                <p className="panel-section-note">
+                  {describeMissingClock(
+                    timeControlPresetId !== 'none',
+                    apiStatus === 'online',
+                  )}
+                </p>
+              )}
+            </SidePanelSection>
+            <SidePanelSection title="Controles">
+              <div className="game-controls">
+                <GameControls
+                  isLive={game.isLive}
+                  historyLength={game.history.length}
+                  reset={handleNewGame}
+                  undo={handleUndo}
+                  flip={game.flip}
+                />
+                <MoveNavigation
+                  historyLength={game.history.length}
+                  viewPly={game.viewPly}
+                  first={game.first}
+                  prev={game.prev}
+                  next={game.next}
+                  last={game.last}
+                />
+              </div>
+            </SidePanelSection>
+            <SidePanelSection title="Lances" hint={moveCountHint} defaultOpen={false}>
+              <MoveList
+                history={game.history}
+                viewPly={game.viewPly}
+                goToPly={game.goToPly}
+              />
+            </SidePanelSection>
+            <SidePanelSection title="PGN" defaultOpen={false}>
+              <PgnPanel exportPgn={game.exportPgn} importPgn={game.importPgn} />
+            </SidePanelSection>
+          </>
+        ) : null}
+
+        {sideTab === 'review' ? (
+          <>
+            <SidePanelSection title="Review da partida">
+              <ReviewPanel
+                status={review.status}
+                analyses={review.analyses}
+                reviews={review.reviews}
+                summary={review.summary}
+                progress={review.progress}
+                errorMessage={review.errorMessage}
+                historyLength={game.history.length}
+                viewPly={game.viewPly}
+                goToPly={game.goToPly}
+                start={review.start}
+                cancel={review.cancel}
+              />
+            </SidePanelSection>
+            <SidePanelSection title="Navegacao">
+              <MoveNavigation
+                historyLength={game.history.length}
+                viewPly={game.viewPly}
+                first={game.first}
+                prev={game.prev}
+                next={game.next}
+                last={game.last}
+              />
+            </SidePanelSection>
+            <SidePanelSection title="Lances" hint={moveCountHint} defaultOpen={false}>
+              <MoveList
+                history={game.history}
+                viewPly={game.viewPly}
+                goToPly={game.goToPly}
+              />
+            </SidePanelSection>
+          </>
+        ) : null}
+
+        {sideTab === 'new-game' ? (
+          <>
+            <SidePanelSection title="Configuracao da partida">
+              <GameSetupPanel
+                mode={mode}
+                humanSide={humanSide}
+                levelId={levelId}
+                timeControlPresetId={timeControlPresetId}
+                onModeChange={handleModeChange}
+                onSideChange={handleSideChange}
+                onLevelChange={handleLevelChange}
+                onTimeControlChange={handleTimeControlChange}
+              />
+            </SidePanelSection>
+            <SidePanelSection title="Acoes">
+              <div className="game-controls">
+                <GameControls
+                  isLive={game.isLive}
+                  historyLength={game.history.length}
+                  reset={handleNewGame}
+                  undo={handleUndo}
+                  flip={game.flip}
+                />
+              </div>
+            </SidePanelSection>
+          </>
+        ) : null}
+
         <footer className="api-status">
           <button type="button" className="history-link" onClick={onOpenHistory}>
             Partidas salvas

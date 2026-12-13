@@ -7,38 +7,47 @@ import {
   describeOutcome,
   destinationSquares,
   fenAtPly,
-  findLegalMove,
   groupMovesByTurn,
-  needsPromotion,
+  resolveMoveIntent,
 } from './moveResolution.js';
 
-describe('needsPromotion / findLegalMove', () => {
-  it('is true when a pawn move to the last rank has a promotion option', () => {
-    // Posicao com um peao branco pronto para promover em b8.
+describe('resolveMoveIntent', () => {
+  // Regressao: enquanto a intencao era decidida por duas chamadas separadas,
+  // `findLegalMove(legalMoves, from, to)` sem peca de promocao devolvia
+  // `undefined` (todo lance de promocao traz `promotion` preenchido) e esse
+  // `undefined` era lido como "lance ilegal" — promover era impossivel.
+  it('pede promocao num lance de peao para a ultima fileira', () => {
     const fen = '7k/1P6/8/8/8/8/7K/8 w - - 0 1';
     const game = chessRules.createGame({ fen });
-    const legalMoves = game.legalMoves();
 
-    expect(needsPromotion(legalMoves, 'b7', 'b8')).toBe(true);
-    expect(findLegalMove(legalMoves, 'b7', 'b8', 'q')).toMatchObject({
-      from: 'b7',
-      to: 'b8',
-      promotion: 'q',
+    expect(resolveMoveIntent(game.legalMoves(), 'b7', 'b8')).toEqual({
+      kind: 'promotion',
     });
-    expect(findLegalMove(legalMoves, 'b7', 'b8')).toBeUndefined();
   });
 
-  it('is false for an ordinary move', () => {
-    const game = chessRules.createGame();
-    const legalMoves = game.legalMoves();
+  it('tambem pede promocao quando o peao promove capturando', () => {
+    // Peao branco em b7, peca negra em a8: b7xa8 tambem e promocao.
+    const fen = 'r6k/1P6/8/8/8/8/7K/8 w - - 0 1';
+    const game = chessRules.createGame({ fen });
 
-    expect(needsPromotion(legalMoves, 'e2', 'e4')).toBe(false);
-    expect(findLegalMove(legalMoves, 'e2', 'e4')).toMatchObject({ from: 'e2', to: 'e4' });
+    expect(resolveMoveIntent(game.legalMoves(), 'b7', 'a8')).toEqual({
+      kind: 'promotion',
+    });
   });
 
-  it('returns undefined when from/to do not match any legal move', () => {
+  it('devolve o lance legal quando nao ha promocao envolvida', () => {
     const game = chessRules.createGame();
-    expect(findLegalMove(game.legalMoves(), 'e2', 'e5')).toBeUndefined();
+    const intent = resolveMoveIntent(game.legalMoves(), 'e2', 'e4');
+
+    expect(intent.kind).toBe('move');
+    if (intent.kind === 'move') {
+      expect(intent.move).toMatchObject({ from: 'e2', to: 'e4' });
+    }
+  });
+
+  it('devolve ilegal quando from/to nao casa com nenhum lance', () => {
+    const game = chessRules.createGame();
+    expect(resolveMoveIntent(game.legalMoves(), 'e2', 'e5')).toEqual({ kind: 'illegal' });
   });
 });
 
