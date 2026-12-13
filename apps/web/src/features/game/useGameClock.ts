@@ -14,7 +14,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { ClockDto, PlayerColor } from '../../services/api.js';
-import { flaggedColorAt, remainingAt } from './clockDisplay.js';
+import { flaggedColorAt, remainingAt, serverClockOffset } from './clockDisplay.js';
 
 export interface UseGameClockOptions {
   /** Snapshot do relogio vindo da ultima resposta da API; null = sem relogio. */
@@ -47,9 +47,19 @@ export function useGameClock({
   // Offset "ao vivo": recalibrado a cada `serverNow` novo, lido pelo
   // intervalo sem entrar nas deps do efeito do tique (mesmo padrao de
   // `gameRef` em `useEngineOpponent`/`useGamePersistence`).
+  //
+  // A comparacao com `calibratedForRef` nao e otimizacao: recalcular a cada
+  // renderizacao congela o relogio. O offset e ancorado no `Date.now()` do
+  // instante em que `serverNow` chegou; refazendo a conta mais tarde contra
+  // o mesmo `serverNow`, o offset encolhe exatamente o quanto o relogio
+  // local andou, e `Date.now() + offset` devolve sempre o instante da
+  // ultima resposta da API. Como o proprio tique renderiza
+  // (`setDisplayed`), isso parava a exibicao entre um lance e outro.
   const offsetRef = useRef(0);
-  if (serverNow !== null) {
-    offsetRef.current = new Date(serverNow).getTime() - Date.now();
+  const calibratedForRef = useRef<string | null>(null);
+  if (serverNow !== null && serverNow !== calibratedForRef.current) {
+    calibratedForRef.current = serverNow;
+    offsetRef.current = serverClockOffset(serverNow, Date.now());
   }
 
   const [displayed, setDisplayed] = useState<{ whiteMs: number; blackMs: number } | null>(
