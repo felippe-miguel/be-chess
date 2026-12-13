@@ -69,14 +69,14 @@ services:
     security_opt:
       - no-new-privileges:true
     labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.bechess.rule=Host(`chess.home.arpa`)"
-      - "traefik.http.routers.bechess.entrypoints=web"
-      - "traefik.http.services.bechess.loadbalancer.server.port=80"
+      - 'traefik.enable=true'
+      - 'traefik.http.routers.bechess.rule=Host(`chess.home.arpa`)'
+      - 'traefik.http.routers.bechess.entrypoints=web'
+      - 'traefik.http.services.bechess.loadbalancer.server.port=80'
       # catch-all na porta 8081 — ver decisao 5 acima
-      - "traefik.http.routers.bechess-ip.rule=PathPrefix(`/`)"
-      - "traefik.http.routers.bechess-ip.entrypoints=bechess"
-      - "traefik.http.routers.bechess-ip.service=bechess"
+      - 'traefik.http.routers.bechess-ip.rule=PathPrefix(`/`)'
+      - 'traefik.http.routers.bechess-ip.entrypoints=bechess'
+      - 'traefik.http.routers.bechess-ip.service=bechess'
 
 networks:
   default:

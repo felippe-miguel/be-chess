@@ -106,10 +106,10 @@ docker compose up --build
 O `docker-compose.yml` é só a **base**: ela não publica porta nem fala com
 proxy. Quem acrescenta isso é um overlay, e são dois:
 
-| Arquivo | Deploy | O que acrescenta |
-| --- | --- | --- |
-| `docker-compose.override.yml` | desenvolvimento aqui | as três portas no host, volume nomeado |
-| `compose.homelab.yml` | servidor ASUS K45A | Traefik por labels, bind mount, zero porta publicada |
+| Arquivo                       | Deploy               | O que acrescenta                                     |
+| ----------------------------- | -------------------- | ---------------------------------------------------- |
+| `docker-compose.override.yml` | desenvolvimento aqui | as três portas no host, volume nomeado               |
+| `compose.homelab.yml`         | servidor ASUS K45A   | Traefik por labels, bind mount, zero porta publicada |
 
 O do desktop se chama `override` porque o Compose carrega
 `docker-compose.yml` + `docker-compose.override.yml` **automaticamente** — o
@@ -272,10 +272,10 @@ Há uma instância rodando 24/7 no servidor doméstico (ASUS K45A), em
 `/mnt/storage/docker/bechess/`, atrás do Traefik. É um deploy de **vitrine**:
 o desenvolvimento continua aqui no desktop.
 
-| URL | De onde funciona |
-| --- | --- |
-| `http://chess.home.arpa` | de onde o nome resolve (hoje, o `hosts` do desktop) |
-| `http://192.168.31.105:8081` | qualquer aparelho da LAN, inclusive celular |
+| URL                          | De onde funciona                                    |
+| ---------------------------- | --------------------------------------------------- |
+| `http://chess.home.arpa`     | de onde o nome resolve (hoje, o `hosts` do desktop) |
+| `http://192.168.31.105:8081` | qualquer aparelho da LAN, inclusive celular         |
 
 A porta é 8081 e não 8080 porque no servidor a 8080 já é do dashboard do
 Traefik.
