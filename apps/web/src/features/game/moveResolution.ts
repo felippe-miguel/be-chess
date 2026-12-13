@@ -11,7 +11,6 @@ import type {
   Fen,
   GameStateSnapshot,
   LegalMove,
-  PromotionPiece,
   Square,
 } from '@chesslab/chess-core';
 
@@ -21,30 +20,36 @@ function matchingMoves(legalMoves: LegalMove[], from: Square, to: Square): Legal
 }
 
 /**
- * Verdadeiro quando existe pelo menos um movimento legal de `from` para `to`
- * que carrega uma promocao. A lista de movimentos legais e autoritativa: nao
- * inferimos promocao "a mao" a partir da peca chegar na ultima fileira.
+ * O que a UI deve fazer com uma tentativa de mover de `from` para `to`.
+ *
+ * Existe porque a pergunta "esse lance e legal?" e "esse lance precisa de
+ * promocao?" nao podem ser respondidas com duas chamadas independentes: num
+ * lance de promocao TODOS os movimentos legais de `from` para `to` tem
+ * `promotion` preenchido, entao `findLegalMove(legalMoves, from, to)` — sem
+ * peca — e sempre `undefined` ali. Usar esse `undefined` como "lance
+ * ilegal" recusava justamente as promocoes (bug corrigido na M5). Com as
+ * tres respostas no mesmo lugar, o caso nao pode mais ser lido ao contrario.
  */
-export function needsPromotion(
-  legalMoves: LegalMove[],
-  from: Square,
-  to: Square,
-): boolean {
-  return matchingMoves(legalMoves, from, to).some((move) => move.promotion !== undefined);
-}
+export type MoveIntent =
+  | { kind: 'illegal' }
+  /** Legal, mas a peca de promocao ainda falta: a UI abre o dialogo. */
+  | { kind: 'promotion' }
+  | { kind: 'move'; move: LegalMove };
 
-/**
- * Encontra o movimento legal que corresponde a `from`, `to` e, quando
- * informada, a peca de promocao. Retorna `undefined` se nao houver
- * correspondencia.
- */
-export function findLegalMove(
+export function resolveMoveIntent(
   legalMoves: LegalMove[],
   from: Square,
   to: Square,
-  promotion?: PromotionPiece,
-): LegalMove | undefined {
-  return matchingMoves(legalMoves, from, to).find((move) => move.promotion === promotion);
+): MoveIntent {
+  const candidates = matchingMoves(legalMoves, from, to);
+  if (candidates.length === 0) {
+    return { kind: 'illegal' };
+  }
+  if (candidates.some((move) => move.promotion !== undefined)) {
+    return { kind: 'promotion' };
+  }
+  const move = candidates[0];
+  return move === undefined ? { kind: 'illegal' } : { kind: 'move', move };
 }
 
 /**
