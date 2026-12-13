@@ -1,0 +1,306 @@
+import { describe, expect, it } from 'vitest';
+
+import type { AppliedMove, Fen, Uci } from '@chesslab/chess-core';
+
+import { MATE_SCORE_CP } from './evaluation.js';
+import {
+  buildMoveReviews,
+  formatEvaluation,
+  graphGeometry,
+  positionsToAnalyze,
+  summarizeReviews,
+  worstMoves,
+  type PositionAnalysis,
+} from './reviewModel.js';
+
+const STARTING_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' as Fen;
+
+/**
+ * `AppliedMove` tem muitos campos que o review nao le; este builder mantem os
+ * testes focados no que importa (ply, cor, uci e os dois FENs).
+ */
+function move(
+  ply: number,
+  uci: string,
+  san: string,
+  options: { isCheckmate?: boolean } = {},
+): AppliedMove {
+  const color = ply % 2 === 1 ? 'w' : 'b';
+  return {
+    ply,
+    from: 'e2',
+    to: 'e4',
+    uci: uci as Uci,
+    san,
+    piece: 'p',
+    color,
+    isCapture: false,
+    isEnPassant: false,
+    isCastle: false,
+    isCheck: false,
+    isCheckmate: options.isCheckmate ?? false,
+    fenBefore: `fen-before-${ply}` as Fen,
+    fenAfter: `fen-after-${ply}` as Fen,
+  } as AppliedMove;
+}
+
+function analysis(
+  ply: number,
+  cpWhitePov: number,
+  bestMove: string | null = 'e2e4',
+): PositionAnalysis {
+  return {
+    ply,
+    fen: `fen-${ply}` as Fen,
+    cpWhitePov,
+    bestMove: bestMove as Uci | null,
+    depth: 12,
+  };
+}
+
+describe('positionsToAnalyze', () => {
+  it('returns only the initial position for a game with no moves', () => {
+    const positions = positionsToAnalyze(STARTING_FEN, []);
+    expect(positions).toEqual([{ ply: 0, fen: STARTING_FEN, mateDelivered: false }]);
+  });
+
+  it('returns N+1 positions for N moves (ADR-006)', () => {
+    const history = [
+      move(1, 'e2e4', 'e4'),
+      move(2, 'e7e5', 'e5'),
+      move(3, 'g1f3', 'Nf3'),
+    ];
+    expect(positionsToAnalyze(STARTING_FEN, history)).toHaveLength(history.length + 1);
+  });
+
+  it('chains each position as the result of the previous move', () => {
+    const history = [move(1, 'e2e4', 'e4'), move(2, 'e7e5', 'e5')];
+    expect(positionsToAnalyze(STARTING_FEN, history)).toEqual([
+      { ply: 0, fen: 'fen-before-1', mateDelivered: false },
+      { ply: 1, fen: 'fen-after-1', mateDelivered: false },
+      { ply: 2, fen: 'fen-after-2', mateDelivered: false },
+    ]);
+  });
+
+  it('prefers fenBefore of the first move over initialFen', () => {
+    const [first] = positionsToAnalyze(STARTING_FEN, [move(1, 'e2e4', 'e4')]);
+    expect(first?.fen).toBe('fen-before-1');
+  });
+
+  it('marks the position created by a checkmating move', () => {
+    const history = [
+      move(1, 'e2e4', 'e4'),
+      move(2, 'd8h4', 'Qh4#', { isCheckmate: true }),
+    ];
+    const positions = positionsToAnalyze(STARTING_FEN, history);
+    expect(positions[2]?.mateDelivered).toBe(true);
+    expect(positions[1]?.mateDelivered).toBe(false);
+  });
+});
+
+describe('buildMoveReviews', () => {
+  it('pairs each move with the positions before and after it', () => {
+    const history = [move(1, 'e2e4', 'e4'), move(2, 'e7e5', 'e5')];
+    const analyses = [analysis(0, 20), analysis(1, 30), analysis(2, 10)];
+
+    const reviews = buildMoveReviews(history, analyses);
+
+    expect(reviews).toHaveLength(2);
+    expect(reviews[0]).toMatchObject({ ply: 1, cpBefore: 20, cpAfter: 30, color: 'w' });
+    expect(reviews[1]).toMatchObject({ ply: 2, cpBefore: 30, cpAfter: 10, color: 'b' });
+  });
+
+  it('computes CPL from the perspective of whoever moved', () => {
+    const history = [move(1, 'e2e4', 'e4'), move(2, 'e7e5', 'e5')];
+    // Brancas: 100 -> 40 (perdem 60). Pretas: 40 -> 90 (perdem 50).
+    const analyses = [analysis(0, 100), analysis(1, 40), analysis(2, 90)];
+
+    const reviews = buildMoveReviews(history, analyses);
+
+    expect(reviews[0]?.cpl).toBe(60);
+    expect(reviews[1]?.cpl).toBe(50);
+  });
+
+  it('flags the move that matches the engine best move', () => {
+    const history = [move(1, 'e2e4', 'e4'), move(2, 'e7e5', 'e5')];
+    const analyses = [analysis(0, 0, 'e2e4'), analysis(1, 0, 'c7c5'), analysis(2, 0)];
+
+    const reviews = buildMoveReviews(history, analyses);
+
+    expect(reviews[0]?.playedBest).toBe(true);
+    expect(reviews[1]?.playedBest).toBe(false);
+  });
+
+  it('skips moves whose positions were not analyzed, instead of inventing numbers', () => {
+    const history = [
+      move(1, 'e2e4', 'e4'),
+      move(2, 'e7e5', 'e5'),
+      move(3, 'g1f3', 'Nf3'),
+    ];
+    // Analise interrompida: a posicao do ply 3 nunca chegou.
+    const analyses = [analysis(0, 0), analysis(1, 0), analysis(2, 0)];
+
+    const reviews = buildMoveReviews(history, analyses);
+
+    expect(reviews.map((review) => review.ply)).toEqual([1, 2]);
+  });
+
+  it('returns nothing when there are no analyses at all', () => {
+    expect(buildMoveReviews([move(1, 'e2e4', 'e4')], [])).toEqual([]);
+  });
+});
+
+describe('summarizeReviews', () => {
+  it('averages CPL per side', () => {
+    const history = [
+      move(1, 'e2e4', 'e4'),
+      move(2, 'e7e5', 'e5'),
+      move(3, 'g1f3', 'Nf3'),
+      move(4, 'b8c6', 'Nc6'),
+    ];
+    // Brancas perdem 0 e 100 (media 50); pretas perdem 20 e 40 (media 30).
+    const analyses = [
+      analysis(0, 0),
+      analysis(1, 0),
+      analysis(2, 20),
+      analysis(3, -80),
+      analysis(4, -40),
+    ];
+
+    const summary = summarizeReviews(buildMoveReviews(history, analyses));
+
+    expect(summary.white).toMatchObject({ moves: 2, averageCpl: 50 });
+    expect(summary.black).toMatchObject({ moves: 2, averageCpl: 30 });
+  });
+
+  it('counts best moves per side', () => {
+    const history = [move(1, 'e2e4', 'e4'), move(2, 'e7e5', 'e5')];
+    const analyses = [analysis(0, 0, 'e2e4'), analysis(1, 0, 'c7c5'), analysis(2, 0)];
+
+    const summary = summarizeReviews(buildMoveReviews(history, analyses));
+
+    expect(summary.white.bestMoves).toBe(1);
+    expect(summary.black.bestMoves).toBe(0);
+  });
+
+  it('reports zeroes for a side with no moves', () => {
+    const analyses = [analysis(0, 0), analysis(1, 0)];
+    const summary = summarizeReviews(buildMoveReviews([move(1, 'e2e4', 'e4')], analyses));
+
+    expect(summary.black).toEqual({ moves: 0, averageCpl: 0, bestMoves: 0 });
+  });
+});
+
+describe('worstMoves', () => {
+  const history = [
+    move(1, 'e2e4', 'e4'),
+    move(2, 'e7e5', 'e5'),
+    move(3, 'g1f3', 'Nf3'),
+    move(4, 'b8c6', 'Nc6'),
+  ];
+  // CPL: ply 1 = 0, ply 2 = 300, ply 3 = 150, ply 4 = 0.
+  const analyses = [
+    analysis(0, 0),
+    analysis(1, 0),
+    analysis(2, 300),
+    analysis(3, 150),
+    analysis(4, 150),
+  ];
+
+  it('orders by loss, worst first', () => {
+    const worst = worstMoves(buildMoveReviews(history, analyses), 2);
+    expect(worst.map((review) => review.ply)).toEqual([2, 3]);
+  });
+
+  it('never includes moves with no loss', () => {
+    const worst = worstMoves(buildMoveReviews(history, analyses), 10);
+    expect(worst.every((review) => review.cpl > 0)).toBe(true);
+  });
+
+  it('is empty for a flawless game', () => {
+    const flawless = [analysis(0, 0), analysis(1, 0), analysis(2, 0)];
+    const reviews = buildMoveReviews(history.slice(0, 2), flawless);
+    expect(worstMoves(reviews, 3)).toEqual([]);
+  });
+});
+
+describe('graphGeometry', () => {
+  it('puts an equal position on the zero line', () => {
+    const geometry = graphGeometry([analysis(0, 0), analysis(1, 0)], 100, 40);
+    expect(geometry.zeroY).toBe(20);
+    expect(geometry.points.map((point) => point.y)).toEqual([20, 20]);
+  });
+
+  it('draws a white advantage above the zero line', () => {
+    const geometry = graphGeometry([analysis(0, 1_000)], 100, 40);
+    expect(geometry.points[0]?.y).toBe(0);
+  });
+
+  it('draws a black advantage below the zero line', () => {
+    const geometry = graphGeometry([analysis(0, -1_000)], 100, 40);
+    expect(geometry.points[0]?.y).toBe(40);
+  });
+
+  it('clamps extremes to the edge instead of flattening the rest of the curve', () => {
+    const geometry = graphGeometry(
+      [analysis(0, MATE_SCORE_CP), analysis(1, 500)],
+      100,
+      40,
+    );
+    expect(geometry.points[0]?.y).toBe(0);
+    expect(geometry.points[1]?.y).toBe(10);
+  });
+
+  it('spreads the positions evenly across the width', () => {
+    const geometry = graphGeometry(
+      [analysis(0, 0), analysis(1, 0), analysis(2, 0)],
+      100,
+      40,
+    );
+    expect(geometry.points.map((point) => point.x)).toEqual([0, 50, 100]);
+  });
+
+  it('emits a polyline attribute matching the points', () => {
+    const geometry = graphGeometry([analysis(0, 0), analysis(1, 1_000)], 100, 40);
+    expect(geometry.polyline).toBe('0,20 100,0');
+  });
+
+  it('handles an empty analysis without dividing by zero', () => {
+    expect(graphGeometry([], 100, 40)).toEqual({ points: [], zeroY: 20, polyline: '' });
+  });
+
+  it('keeps a single position at the left edge', () => {
+    const geometry = graphGeometry([analysis(0, 0)], 100, 40);
+    expect(geometry.points[0]?.x).toBe(0);
+  });
+});
+
+describe('formatEvaluation', () => {
+  it('formats a white advantage with a plus sign', () => {
+    expect(formatEvaluation(140)).toBe('+1.4');
+  });
+
+  it('formats a black advantage with a minus sign', () => {
+    expect(formatEvaluation(-35)).toBe('-0.3');
+  });
+
+  it('formats an equal position without a sign', () => {
+    expect(formatEvaluation(0)).toBe('0.0');
+  });
+
+  it('formats mate for white', () => {
+    expect(formatEvaluation(MATE_SCORE_CP - 3)).toBe('M3');
+  });
+
+  it('formats mate against white', () => {
+    expect(formatEvaluation(-(MATE_SCORE_CP - 3))).toBe('-M3');
+  });
+
+  it('formats a mate already on the board', () => {
+    expect(formatEvaluation(-MATE_SCORE_CP)).toBe('#');
+  });
+
+  it('does not mistake a huge material advantage for mate', () => {
+    expect(formatEvaluation(1_000)).toBe('+10.0');
+  });
+});

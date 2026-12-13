@@ -215,6 +215,16 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   dela ou excluí-la — inclusive a partida em andamento, com confirmação na
   própria linha. Excluir a partida em andamento devolve o tabuleiro a uma
   partida nova. A navegação é por hash, sem dependência de router (ADR-015).
+- **Review da partida**: o botão "Analisar partida" avalia a partida inteira
+  com o Stockfish em força máxima, em profundidade fixa, e mostra o gráfico de
+  avaliação (vantagem das brancas para cima), a perda média em centipeões de
+  cada lado, quantos lances coincidiram com o melhor da engine e os três
+  piores lances — clicar em qualquer um deles navega até aquele ply.
+
+  A análise roda **no próprio navegador** e não é salva (ADR-018): recarregar a
+  página ou jogar um lance novo descarta o resultado, e reanalisar leva alguns
+  segundos. Passar isso para um worker no servidor é a M6.
+
 - **Preferências** de modo, lado e nível ficam gravadas no navegador e valem
   para a próxima partida.
 
@@ -238,7 +248,8 @@ be-chess/
 │       │   ├── styles.css
 │       │   └── features/
 │       │       ├── engine/   # useEngine, useEngineOpponent
-│       │       └── game/     # BoardPanel, GameControls, MoveList, PgnPanel, etc.
+│       │       ├── game/     # BoardPanel, GameControls, MoveList, PgnPanel, etc.
+│       │       └── review/   # Avaliacao, CPL e grafico (puros) + painel de review
 │       └── package.json
 ├── packages/
 │   ├── chess-core/           # Regras de xadrez (wrapper de chess.js), consumido como TS puro

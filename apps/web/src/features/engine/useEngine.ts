@@ -12,8 +12,12 @@ import { useEffect, useRef, useState } from 'react';
 import { createWasmChessEngine } from '@chesslab/chess-engine/wasm';
 import type { ChessEngine, StrengthLevel } from '@chesslab/chess-engine';
 
-/** Caminho publico onde `scripts/copy-engine-assets.mjs` deixa o worker. */
-const ENGINE_WORKER_URL = '/engine/stockfish-19-lite-single.js';
+/**
+ * Caminho publico onde `scripts/copy-engine-assets.mjs` deixa o worker.
+ * Exportado porque o review (`useGameReview.ts`) cria a sua propria
+ * instancia, com forca maxima, sem passar por este hook.
+ */
+export const ENGINE_WORKER_URL = '/engine/stockfish-19-lite-single.js';
 
 export type EngineStatus = 'idle' | 'loading' | 'ready' | 'failed';
 

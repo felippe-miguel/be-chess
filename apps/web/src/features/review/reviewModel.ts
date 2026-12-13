@@ -1,0 +1,228 @@
+/**
+ * Modelo do review de uma partida: quais posicoes analisar, como montar a
+ * avaliacao de cada lance a partir dessas analises, e a geometria do grafico.
+ *
+ * Puro e testavel em Node (ADR-008). Quem executa a engine e
+ * `useGameReview.ts`; este modulo so recebe o resultado pronto.
+ */
+import type { AppliedMove, Color, Fen, Uci } from '@chesslab/chess-core';
+
+import { centipawnLoss, clampCp, EVAL_CLAMP_CP, MATE_SCORE_CP } from './evaluation.js';
+
+/** Analise de uma unica posicao, ja na convencao das brancas (ADR-005). */
+export interface PositionAnalysis {
+  /** Ply que **produziu** esta posicao; 0 e a posicao inicial. */
+  readonly ply: number;
+  readonly fen: Fen;
+  readonly cpWhitePov: number;
+  /** Melhor lance segundo a engine, ou null em posicao terminal. */
+  readonly bestMove: Uci | null;
+  readonly depth: number;
+}
+
+/** Avaliacao de um lance jogado, derivada de duas posicoes consecutivas. */
+export interface MoveReview {
+  readonly ply: number;
+  readonly san: string;
+  readonly uci: Uci;
+  readonly color: Color;
+  /** Avaliacao antes e depois do lance, ponto de vista das brancas. */
+  readonly cpBefore: number;
+  readonly cpAfter: number;
+  /** Perda em centipeoes, do ponto de vista de quem jogou. */
+  readonly cpl: number;
+  /** Melhor lance na posicao anterior; null se a engine nao apontou nenhum. */
+  readonly bestMove: Uci | null;
+  /** `true` quando o lance jogado foi o que a engine apontou. */
+  readonly playedBest: boolean;
+}
+
+/** Media de CPL de um lado. */
+export interface SideSummary {
+  readonly moves: number;
+  readonly averageCpl: number;
+  readonly bestMoves: number;
+}
+
+export interface ReviewSummary {
+  readonly white: SideSummary;
+  readonly black: SideSummary;
+}
+
+/**
+ * As N+1 posicoes a analisar para N lances (ADR-006): a posicao anterior ao
+ * primeiro lance mais a posicao resultante de cada lance. A posicao
+ * resultante do ply N e a anterior do ply N+1 — analisar as duas seria
+ * trabalho duplicado.
+ *
+ * `fenBefore` do primeiro lance tem prioridade sobre `initialFen` porque e o
+ * mesmo dado vindo da fonte mais proxima do lance; `initialFen` cobre a
+ * partida ainda sem lances.
+ */
+export function positionsToAnalyze(
+  initialFen: Fen,
+  history: readonly AppliedMove[],
+): readonly { ply: number; fen: Fen; mateDelivered: boolean }[] {
+  const first = history[0];
+  const positions = [
+    {
+      ply: 0,
+      fen: first === undefined ? initialFen : first.fenBefore,
+      mateDelivered: false,
+    },
+  ];
+  for (const move of history) {
+    positions.push({
+      ply: move.ply,
+      fen: move.fenAfter,
+      mateDelivered: move.isCheckmate,
+    });
+  }
+  return positions;
+}
+
+/**
+ * Cruza o historico com as analises para produzir a avaliacao de cada lance.
+ * Lances sem as duas pontas analisadas (analise interrompida no meio) ficam
+ * de fora, em vez de entrar com numero inventado.
+ */
+export function buildMoveReviews(
+  history: readonly AppliedMove[],
+  analyses: readonly PositionAnalysis[],
+): readonly MoveReview[] {
+  const byPly = new Map(analyses.map((analysis) => [analysis.ply, analysis]));
+
+  const reviews: MoveReview[] = [];
+  for (const move of history) {
+    const before = byPly.get(move.ply - 1);
+    const after = byPly.get(move.ply);
+    if (before === undefined || after === undefined) {
+      continue;
+    }
+    reviews.push({
+      ply: move.ply,
+      san: move.san,
+      uci: move.uci,
+      color: move.color,
+      cpBefore: before.cpWhitePov,
+      cpAfter: after.cpWhitePov,
+      cpl: centipawnLoss(before.cpWhitePov, after.cpWhitePov, move.color),
+      bestMove: before.bestMove,
+      playedBest: before.bestMove === move.uci,
+    });
+  }
+  return reviews;
+}
+
+/** Media de CPL e contagem de melhores lances por lado. */
+export function summarizeReviews(reviews: readonly MoveReview[]): ReviewSummary {
+  return { white: summarizeSide(reviews, 'w'), black: summarizeSide(reviews, 'b') };
+}
+
+function summarizeSide(reviews: readonly MoveReview[], color: Color): SideSummary {
+  const ofColor = reviews.filter((review) => review.color === color);
+  if (ofColor.length === 0) {
+    return { moves: 0, averageCpl: 0, bestMoves: 0 };
+  }
+  const total = ofColor.reduce((sum, review) => sum + review.cpl, 0);
+  return {
+    moves: ofColor.length,
+    averageCpl: Math.round(total / ofColor.length),
+    bestMoves: ofColor.filter((review) => review.playedBest).length,
+  };
+}
+
+/** Os `count` lances de maior CPL, do pior para o melhor. Empate decide pelo ply. */
+export function worstMoves(
+  reviews: readonly MoveReview[],
+  count: number,
+): readonly MoveReview[] {
+  return [...reviews]
+    .sort((a, b) => (b.cpl === a.cpl ? a.ply - b.ply : b.cpl - a.cpl))
+    .slice(0, Math.max(0, count))
+    .filter((review) => review.cpl > 0);
+}
+
+/** Um ponto do grafico de avaliacao, em coordenadas de tela. */
+export interface GraphPoint {
+  readonly ply: number;
+  readonly x: number;
+  readonly y: number;
+  readonly cp: number;
+}
+
+export interface GraphGeometry {
+  readonly points: readonly GraphPoint[];
+  /** Altura da linha do zero — onde a partida esta equilibrada. */
+  readonly zeroY: number;
+  /** `points` no formato do atributo `points` de um `<polyline>` do SVG. */
+  readonly polyline: string;
+}
+
+/**
+ * Converte as analises em coordenadas de um grafico de `width` x `height`,
+ * com vantagem das brancas para cima. Avaliacoes acima de `EVAL_CLAMP_CP`
+ * encostam na borda em vez de achatar o resto da curva.
+ */
+export function graphGeometry(
+  analyses: readonly PositionAnalysis[],
+  width: number,
+  height: number,
+): GraphGeometry {
+  const zeroY = height / 2;
+  if (analyses.length === 0) {
+    return { points: [], zeroY, polyline: '' };
+  }
+
+  const lastIndex = Math.max(1, analyses.length - 1);
+  const points = analyses.map((analysis, index) => {
+    const ratio = clampCp(analysis.cpWhitePov) / EVAL_CLAMP_CP;
+    return {
+      ply: analysis.ply,
+      x: (index / lastIndex) * width,
+      y: zeroY - ratio * zeroY,
+      cp: analysis.cpWhitePov,
+    };
+  });
+
+  return {
+    points,
+    zeroY,
+    polyline: points.map((point) => `${point.x},${point.y}`).join(' '),
+  };
+}
+
+/** Texto curto de uma avaliacao: "+1.4", "-0.3", "M3", "0.0". */
+export function formatEvaluation(cpWhitePov: number): string {
+  const mateDistance = mateInFromCp(cpWhitePov);
+  if (mateDistance !== null) {
+    // Distancia 0 e o mate ja consumado no tabuleiro, nao "mate em 0".
+    if (mateDistance === 0) {
+      return '#';
+    }
+    return mateDistance > 0 ? `M${mateDistance}` : `-M${Math.abs(mateDistance)}`;
+  }
+  const pawns = cpWhitePov / 100;
+  const formatted = Math.abs(pawns).toFixed(1);
+  if (pawns > 0) {
+    return `+${formatted}`;
+  }
+  if (pawns < 0) {
+    return `-${formatted}`;
+  }
+  return '0.0';
+}
+
+/**
+ * Distancia do mate embutida numa avaliacao vinda de `toWhitePovCp`, ou null
+ * quando a avaliacao nao e de mate. Positivo = brancas dao mate.
+ */
+function mateInFromCp(cpWhitePov: number): number | null {
+  // Qualquer coisa a menos de 1000 centipeoes do valor de mate so pode ter
+  // vindo de um `mate N` — vantagem material nao chega perto disso.
+  if (Math.abs(cpWhitePov) < MATE_SCORE_CP - EVAL_CLAMP_CP) {
+    return null;
+  }
+  const distance = MATE_SCORE_CP - Math.abs(cpWhitePov);
+  return cpWhitePov > 0 ? distance : -distance;
+}

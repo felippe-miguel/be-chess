@@ -127,7 +127,10 @@ número — o que torna a análise auditável e recomputável. Normalizando por
 jogador, o sinal alterna a cada ply e qualquer comparação cruzada passa a exigir
 raciocínio sobre paridade.
 
-**Status.** Decidido, ainda não implementado (Fase 3).
+**Status.** Implementado na M5 em `apps/web/src/features/review/evaluation.ts`
+(`toWhitePovCp` exige o lado que joga como parâmetro, em vez de deduzi-lo da
+paridade do ply). A normalização para a perspectiva do jogador acontece só no
+cálculo de CPL e na apresentação.
 
 ---
 
@@ -144,7 +147,10 @@ duplicado. A melhor jogada, a segunda e a terceira melhores — necessárias par
 **Consequências.** Reduz o tempo de análise de uma partida em aproximadamente
 metade, sem perda de informação.
 
-**Status.** Decidido, ainda não implementado (Fase 3).
+**Status.** As N+1 posições estão implementadas na M5
+(`reviewModel.positionsToAnalyze`). O `MultiPV 3` não: o review do navegador
+pede uma linha só, e a segunda e a terceira chegam com a engine nativa na M6
+(ver ADR-018).
 
 ---
 
@@ -459,16 +465,57 @@ exatamente o rumo da Fase 6.
 
 ---
 
+## ADR-018 — O review nasce no navegador; o servidor vem depois
+
+**Contexto.** O plano original punha a engine nativa e o Analysis Worker (fila,
+tabelas, processo próprio) **antes** do Game Review. Essa ordem entrega várias
+semanas de infraestrutura sem nada na tela, e define o formato da tabela
+`move_analysis` por antecipação — antes de existir uma única tela que consuma
+avaliação de lance.
+
+**Decisão.** Inverter as duas milestones. O review nasce **no navegador**, com o
+Stockfish WASM que já existe desde a M2, sem persistência, sem endpoint e sem
+migration: os módulos puros (normalização para o ponto de vista das brancas,
+Centipawn Loss, geometria do gráfico) ficam em `apps/web/src/features/review/`,
+testados em Node. A ida para o servidor — adaptador nativo via stdio, worker,
+`pg-boss` e tabelas — é a milestone seguinte, e começa movendo esses módulos
+para `packages/game-review`.
+
+**Justificativa.** As decisões que realmente importam no review são de
+**cálculo**, não de infraestrutura: convenção de sinal (ADR-005), N+1 posições
+(ADR-006), o que fazer com mate forçado e com avaliação extrema. Todas elas se
+decidem e se testam sem fila nenhuma. Rodando no navegador, o formato do dado é
+validado jogando; quando a tabela finalmente nascer, ela registra um formato já
+usado, em vez de um formato imaginado. Vale também a régua do ADR-007, agora
+aplicada a features e não só a pacotes: feature que pede migration **mais**
+endpoint **mais** processo novo para um ganho que o front resolve sozinho espera
+a sua vez.
+
+**Consequências.** A análise vive só enquanto a aba está aberta — recarregar
+descarta, e partida longa no celular sofre. O review usa `MultiPV 1`, então
+`Great` e `Brilliant` (que precisam da segunda e terceira linha) continuam fora
+de alcance. Os dois limites são conhecidos e estão registrados no `PLAN.md` §3;
+nenhum deles impede validar CPL, gráfico e navegação.
+
+**Descartado.** Criar `packages/game-review` já na primeira fatia: o único
+consumidor é o front, e um pacote sem segundo consumidor é só uma pasta a mais
+no caminho (ADR-007). Também descartado persistir a análise "só para não perder
+no F5" — seria a tabela nascendo antes do formato estar validado, que é
+exatamente o que esta inversão evita.
+
+---
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.
 
-### Engine nativa (M5)
+### Engine nativa (M6)
 
 Decidido e entregue: adaptador **WASM no navegador** (M2) e enfraquecimento por
 `UCI_LimitStrength` + `UCI_Elo` com limites lidos da própria engine (ADR-016).
 
-Pendente: o adaptador de **processo nativo via stdio** para o Analysis Worker,
+Pendente: o adaptador de **processo nativo via stdio** para o Analysis Worker
+(agora na M6, ver ADR-018),
 onde desempenho importa. O parser UCI puro já é compartilhado e testado, então
 o adaptador novo não reescreve essa parte. A imagem Docker usa `node:24-slim`
 (Debian) em vez de Alpine justamente para evitar problemas de musl quando o

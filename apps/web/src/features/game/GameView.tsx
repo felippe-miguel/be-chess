@@ -36,6 +36,8 @@ import { isHumanColor, resolveHumanColor } from './gameMode.js';
 import type { PersistenceStatus } from './useGamePersistence.js';
 import { useGamePersistence } from './useGamePersistence.js';
 import { useGameClock } from './useGameClock.js';
+import { ReviewPanel } from '../review/ReviewPanel.js';
+import { useGameReview } from '../review/useGameReview.js';
 import { MoveList } from './MoveList.js';
 import { PgnPanel } from './PgnPanel.js';
 import { PromotionDialog } from './PromotionDialog.js';
@@ -278,6 +280,13 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     return confirmed;
   }
 
+  // Review da partida (M5): roda no navegador, sob demanda, e e descartado
+  // quando o historico muda. Passar para o servidor e a M6.
+  const review = useGameReview({
+    initialFen: game.initialFen,
+    history: game.history,
+  });
+
   const remoteClock = persistence.remoteGame?.clock ?? null;
   const { displayed: clockDisplayed } = useGameClock({
     clock: remoteClock,
@@ -499,6 +508,19 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
           last={game.last}
         />
         <MoveList history={game.history} viewPly={game.viewPly} goToPly={game.goToPly} />
+        <ReviewPanel
+          status={review.status}
+          analyses={review.analyses}
+          reviews={review.reviews}
+          summary={review.summary}
+          progress={review.progress}
+          errorMessage={review.errorMessage}
+          historyLength={game.history.length}
+          viewPly={game.viewPly}
+          goToPly={game.goToPly}
+          start={review.start}
+          cancel={review.cancel}
+        />
         <PgnPanel exportPgn={game.exportPgn} importPgn={game.importPgn} />
         <footer className="api-status">
           <button type="button" className="history-link" onClick={onOpenHistory}>

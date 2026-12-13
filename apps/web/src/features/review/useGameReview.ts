@@ -1,0 +1,196 @@
+/**
+ * Executa o review da partida no proprio navegador (M5): uma instancia
+ * dedicada do Stockfish WASM, forca maxima, percorrendo as N+1 posicoes da
+ * partida em sequencia (ADR-006).
+ *
+ * Este hook so orquestra — o calculo de avaliacao, CPL e grafico vive em
+ * `evaluation.ts` e `reviewModel.ts`, puros e testados em Node (ADR-008).
+ *
+ * A analise nao e persistida: o resultado vive enquanto a aba estiver aberta.
+ * Passar isso para o servidor (fila, worker e tabela) e a M6; ate la,
+ * reanalisar custa alguns segundos e nenhuma migration.
+ */
+import { useEffect, useRef, useState } from 'react';
+
+import type { AppliedMove, Fen } from '@chesslab/chess-core';
+import { createWasmChessEngine } from '@chesslab/chess-engine/wasm';
+import type { StrengthLevel } from '@chesslab/chess-engine';
+
+import { ENGINE_WORKER_URL } from '../engine/useEngine.js';
+import { sideToMoveFromFen, terminalScore, toWhitePovCp } from './evaluation.js';
+import {
+  buildMoveReviews,
+  positionsToAnalyze,
+  summarizeReviews,
+  type MoveReview,
+  type PositionAnalysis,
+  type ReviewSummary,
+} from './reviewModel.js';
+
+/**
+ * Profundidade fixa da analise. Review nao e partida: o que importa e que
+ * todas as posicoes sejam medidas com a mesma regua, senao o CPL compara
+ * numeros produzidos com esforcos diferentes. 12 mantem uma partida de 40
+ * lances na casa de poucos segundos no WASM.
+ */
+export const ANALYSIS_DEPTH = 12;
+
+/**
+ * Forca maxima: analisar com uma engine propositalmente enfraquecida daria um
+ * "melhor lance" que nao e o melhor. `movetimeMs` so existe para satisfazer o
+ * tipo — a busca aqui e sempre limitada por profundidade.
+ */
+const ANALYSIS_LEVEL: StrengthLevel = {
+  id: 'analysis',
+  label: 'Analise (forca total)',
+  elo: 3200,
+  movetimeMs: 1_000,
+  unlimited: true,
+};
+
+export type ReviewStatus = 'idle' | 'running' | 'done' | 'failed';
+
+export interface UseGameReviewResult {
+  status: ReviewStatus;
+  /** Avaliacao por posicao, na ordem do tabuleiro (ply 0 primeiro). */
+  analyses: readonly PositionAnalysis[];
+  /** Avaliacao por lance jogado. Vazio enquanto nao ha duas posicoes prontas. */
+  reviews: readonly MoveReview[];
+  /** Medias por lado; null enquanto nao ha nenhum lance avaliado. */
+  summary: ReviewSummary | null;
+  progress: { done: number; total: number };
+  errorMessage: string | null;
+  /** Comeca (ou recomeca) a analise da partida atual. */
+  start: () => void;
+  /** Interrompe a analise mantendo o que ja foi avaliado. */
+  cancel: () => void;
+}
+
+const FAILURE_MESSAGE =
+  'Nao foi possivel analisar a partida: o motor de xadrez nao respondeu.';
+
+export interface UseGameReviewOptions {
+  initialFen: Fen;
+  history: readonly AppliedMove[];
+}
+
+export function useGameReview({
+  initialFen,
+  history,
+}: UseGameReviewOptions): UseGameReviewResult {
+  const [status, setStatus] = useState<ReviewStatus>('idle');
+  const [analyses, setAnalyses] = useState<readonly PositionAnalysis[]>([]);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Identifica a execucao corrente: `cancel()`, um lance novo ou o desmonte
+  // incrementam o contador, e a execucao em andamento se reconhece como
+  // obsoleta no proximo passo do laco em vez de continuar gastando CPU.
+  const runIdRef = useRef(0);
+
+  // Lidos dentro do laco sem entrar nas deps de nada: a analise sempre usa a
+  // partida como ela estava quando `start()` foi chamado.
+  const initialFenRef = useRef(initialFen);
+  initialFenRef.current = initialFen;
+  const historyRef = useRef(history);
+  historyRef.current = history;
+
+  // Historico mudou (lance novo, desfazer, partida nova): a analise anterior
+  // descreve outra partida. Descartar e mais honesto que exibir numeros de
+  // uma posicao que nao esta mais no tabuleiro.
+  useEffect(() => {
+    runIdRef.current += 1;
+    setStatus('idle');
+    setAnalyses([]);
+    setProgress({ done: 0, total: 0 });
+    setErrorMessage(null);
+  }, [history]);
+
+  // Desmonte: invalida a execucao em andamento para o laco nao escrever
+  // estado em um componente que ja saiu da tela.
+  useEffect(() => {
+    return () => {
+      runIdRef.current += 1;
+    };
+  }, []);
+
+  function cancel(): void {
+    runIdRef.current += 1;
+    setStatus((current) => (current === 'running' ? 'done' : current));
+  }
+
+  function start(): void {
+    runIdRef.current += 1;
+    const runId = runIdRef.current;
+
+    const positions = positionsToAnalyze(initialFenRef.current, historyRef.current);
+    setStatus('running');
+    setAnalyses([]);
+    setErrorMessage(null);
+    setProgress({ done: 0, total: positions.length });
+
+    const engine = createWasmChessEngine({ workerUrl: ENGINE_WORKER_URL });
+
+    void (async () => {
+      try {
+        await engine.init();
+        await engine.setStrength(ANALYSIS_LEVEL);
+
+        for (const position of positions) {
+          if (runIdRef.current !== runId) {
+            return;
+          }
+
+          const result = await engine.bestMove({
+            fen: position.fen,
+            depth: ANALYSIS_DEPTH,
+          });
+          if (runIdRef.current !== runId) {
+            return;
+          }
+
+          const best = result.lines[0];
+          // Posicao terminal: a engine responde `bestmove (none)` e nenhuma
+          // linha. Quem joga nao tem lance, e a avaliacao vem da regra, nao
+          // da busca.
+          const score = best?.score ?? terminalScore(position.mateDelivered);
+
+          const analysis: PositionAnalysis = {
+            ply: position.ply,
+            fen: position.fen,
+            cpWhitePov: toWhitePovCp(score, sideToMoveFromFen(position.fen)),
+            bestMove: result.bestMove,
+            depth: best?.depth ?? ANALYSIS_DEPTH,
+          };
+
+          setAnalyses((current) => [...current, analysis]);
+          setProgress((current) => ({ ...current, done: current.done + 1 }));
+        }
+
+        if (runIdRef.current === runId) {
+          setStatus('done');
+        }
+      } catch {
+        if (runIdRef.current === runId) {
+          setStatus('failed');
+          setErrorMessage(FAILURE_MESSAGE);
+        }
+      } finally {
+        engine.dispose();
+      }
+    })();
+  }
+
+  const reviews = buildMoveReviews(history, analyses);
+
+  return {
+    status,
+    analyses,
+    reviews,
+    summary: reviews.length === 0 ? null : summarizeReviews(reviews),
+    progress,
+    errorMessage,
+    start,
+    cancel,
+  };
+}
