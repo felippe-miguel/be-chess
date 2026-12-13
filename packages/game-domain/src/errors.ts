@@ -11,7 +11,10 @@ export type DomainErrorCode =
   | 'ILLEGAL_MOVE'
   | 'MOVE_SEQUENCE_CORRUPTED'
   | 'INVALID_PGN'
-  | 'INVALID_PLY';
+  | 'INVALID_PLY'
+  | 'INVALID_TIME_CONTROL'
+  | 'GAME_TIMED_OUT'
+  | 'NO_FLAG_FALL';
 
 /** Erro do dominio, com mensagem em portugues voltada para quem le na API. */
 export interface DomainError {

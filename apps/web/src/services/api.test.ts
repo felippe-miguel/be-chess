@@ -12,6 +12,8 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
+const SERVER_NOW = '2026-01-01T00:00:00.000Z';
+
 function makeGame(overrides: Partial<GameDto> = {}): GameDto {
   return {
     id: 'game-1',
@@ -24,6 +26,8 @@ function makeGame(overrides: Partial<GameDto> = {}): GameDto {
     status: 'in_progress',
     result: null,
     resultReason: null,
+    timeControl: null,
+    clock: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
@@ -33,7 +37,7 @@ function makeGame(overrides: Partial<GameDto> = {}): GameDto {
 describe('createApiClient', () => {
   it('sends x-player-id and content-type headers on a request with a body', async () => {
     const game = makeGame();
-    const body: GameWithMoves = { game, moves: [] };
+    const body: GameWithMoves = { game, moves: [], serverNow: SERVER_NOW };
     const fetchImpl = vi.fn(async () => jsonResponse(201, body));
     const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
 
@@ -75,8 +79,17 @@ describe('createApiClient', () => {
 
   it('appendMove posts uci and expectedPly', async () => {
     const game = makeGame();
-    const move = { ply: 1, uci: 'e2e4', san: 'e4', fenBefore: 'a', fenAfter: 'b' };
-    const fetchImpl = vi.fn(async () => jsonResponse(201, { move, game }));
+    const move = {
+      ply: 1,
+      uci: 'e2e4',
+      san: 'e4',
+      fenBefore: 'a',
+      fenAfter: 'b',
+      clockRemainingMs: null,
+    };
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(201, { move, game, serverNow: SERVER_NOW }),
+    );
     const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
 
     const result = await client.appendMove('game-1', { uci: 'e2e4', expectedPly: 1 });
@@ -90,7 +103,9 @@ describe('createApiClient', () => {
 
   it('truncateMoves issues a DELETE with fromPly as a query param', async () => {
     const game = makeGame();
-    const fetchImpl = vi.fn(async () => jsonResponse(200, { game, moves: [] }));
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(200, { game, moves: [], serverNow: SERVER_NOW }),
+    );
     const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
 
     await client.truncateMoves('game-1', 3);
@@ -111,7 +126,9 @@ describe('createApiClient', () => {
 
   it('importPgn posts the pgn body', async () => {
     const game = makeGame();
-    const fetchImpl = vi.fn(async () => jsonResponse(201, { game, moves: [] }));
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(201, { game, moves: [], serverNow: SERVER_NOW }),
+    );
     const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
 
     await client.importPgn({ pgn: '1. e4 e5' });
@@ -210,5 +227,42 @@ describe('createApiClient', () => {
     const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
 
     await expect(client.listGames()).rejects.toBe(networkError);
+  });
+
+  it('claimTimeout posts to /timeout and returns the updated game on success', async () => {
+    const game = makeGame({ status: 'finished', resultReason: 'timeout' });
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(200, { game, moves: [], serverNow: SERVER_NOW }),
+    );
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    const result = await client.claimTimeout('game-1');
+
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/v1/games/game-1/timeout');
+    expect(init.method).toBe('POST');
+    expect(result).toEqual({ game, moves: [], serverNow: SERVER_NOW });
+  });
+
+  it('claimTimeout translates a 409 NO_FLAG_FALL into null', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(409, {
+        error: { code: 'NO_FLAG_FALL', message: 'Ainda havia tempo.' },
+      }),
+    );
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    const result = await client.claimTimeout('game-1');
+
+    expect(result).toBeNull();
+  });
+
+  it('claimTimeout still throws for other error codes', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(500, { error: { code: 'INTERNAL', message: 'Erro interno.' } }),
+    );
+    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+
+    await expect(client.claimTimeout('game-1')).rejects.toBeInstanceOf(ApiError);
   });
 });

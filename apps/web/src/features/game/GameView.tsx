@@ -14,20 +14,28 @@ import type { Color } from '@chesslab/chess-core';
 import { findLevel, STRENGTH_LEVELS } from '@chesslab/chess-engine';
 import type { StrengthLevel } from '@chesslab/chess-engine';
 
-import type { ApiClient, CreateGameBody } from '../../services/api.js';
+import type { ApiClient, CreateGameBody, PlayerColor } from '../../services/api.js';
 import { readPreferences, writePreferences } from '../../services/preferences.js';
 import { useEngine } from '../engine/useEngine.js';
 import { useEngineOpponent } from '../engine/useEngineOpponent.js';
 import { BoardPanel } from './BoardPanel.js';
 import type { ApiStatus } from './bootPersistence.js';
 import { decideBoot } from './bootPersistence.js';
+import { ClockPanel } from './ClockPanel.js';
+import {
+  acceptsMoveNow,
+  describeTimeout,
+  flaggedColorFromResult,
+} from './clockDisplay.js';
 import { GameControls } from './GameControls.js';
-import { GameSetupPanel } from './GameSetupPanel.js';
+import { GameSetupPanel, TIME_CONTROL_PRESETS } from './GameSetupPanel.js';
+import type { TimeControlPresetId } from './GameSetupPanel.js';
 import { GameStatus } from './GameStatus.js';
 import type { GameMode, HumanSide } from './gameMode.js';
 import { isHumanColor, resolveHumanColor } from './gameMode.js';
 import type { PersistenceStatus } from './useGamePersistence.js';
 import { useGamePersistence } from './useGamePersistence.js';
+import { useGameClock } from './useGameClock.js';
 import { MoveList } from './MoveList.js';
 import { PgnPanel } from './PgnPanel.js';
 import { PromotionDialog } from './PromotionDialog.js';
@@ -120,9 +128,11 @@ function buildCreateGameBody(
   gameMode: GameMode,
   humanColor: Color,
   level: StrengthLevel,
+  timeControlPresetId: TimeControlPresetId,
 ): CreateGameBody {
+  const timeControl = TIME_CONTROL_PRESETS[timeControlPresetId].timeControl;
   if (gameMode !== 'vs-engine') {
-    return { opponentType: 'human' };
+    return { opponentType: 'human', timeControl };
   }
   return {
     opponentType: 'engine',
@@ -132,7 +142,29 @@ function buildCreateGameBody(
       elo: level.unlimited === true ? null : level.elo,
       level: level.id,
     },
+    timeControl,
   };
+}
+
+/**
+ * Preset cujo `timeControl` bate exatamente com o da partida retomada, para
+ * a selecao do `GameSetupPanel` refletir o que o servidor diz - ou `'none'`
+ * quando nao ha relogio ou o controle de tempo nao corresponde a nenhum dos
+ * quatro presets (nao ha tempo customizado nesta milestone; se isso
+ * acontecer e porque a partida veio de outro caminho, ex. import de PGN).
+ */
+function presetIdForTimeControl(
+  timeControl: CreateGameBody['timeControl'],
+): TimeControlPresetId {
+  if (timeControl === null || timeControl === undefined) {
+    return 'none';
+  }
+  const match = Object.entries(TIME_CONTROL_PRESETS).find(
+    ([, preset]) =>
+      preset.timeControl?.initialMs === timeControl.initialMs &&
+      preset.timeControl?.incrementMs === timeControl.incrementMs,
+  );
+  return (match?.[0] as TimeControlPresetId | undefined) ?? 'none';
 }
 
 export interface GameViewProps {
@@ -161,6 +193,15 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   const [levelId, setLevelId] = useState<string>(
     initialPreferences?.levelId ?? DEFAULT_LEVEL_ID,
   );
+  // "Sem relogio" e o default desta milestone - nao ha preferencia gravada
+  // para controle de tempo (ver `GameSetupPanel.tsx`).
+  const [timeControlPresetId, setTimeControlPresetId] =
+    useState<TimeControlPresetId>('none');
+  // Cor que ficou sem tempo, confirmada pelo servidor (`POST
+  // .../timeout`). So preenchido pelo fim de partida por tempo - um fim por
+  // xeque-mate/afogamento continua vindo do `snapshot` local de sempre (ver
+  // `GameStatus.tsx`).
+  const [timedOutColor, setTimedOutColor] = useState<PlayerColor | null>(null);
   // Incrementado em toda operacao que invalida uma busca em andamento, para
   // que o resultado de uma busca superada nunca seja aplicado por engano
   // (ver comentario em `useEngineOpponent`).
@@ -189,10 +230,6 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     errorMessage: engineError,
   } = useEngine(engineEnabled, level);
 
-  // Se a engine falhou ao carregar, a interacao se comporta como hot-seat
-  // em vez de travar o tabuleiro - ver requisito de robustez do milestone.
-  const effectiveMode: GameMode = engineStatus === 'failed' ? 'hotseat' : mode;
-
   const persistence = useGamePersistence({
     game,
     client,
@@ -200,6 +237,19 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   });
   const persistenceRef = useRef(persistence);
   persistenceRef.current = persistence;
+
+  // Verdadeiro tambem ao retomar (F5) uma partida que ja tinha acabado por
+  // tempo antes do boot - nao so na queda de bandeira vivida nesta sessao.
+  const remotelyFinishedByTimeout =
+    persistence.remoteGame?.status === 'finished' &&
+    persistence.remoteGame.resultReason === 'timeout';
+
+  // Se a engine falhou ao carregar, ou a partida acabou por tempo, a
+  // interacao se comporta como hot-seat (tabuleiro nao trava, mas tambem
+  // nao joga mais nada) em vez de travar - mesmo mecanismo de robustez para
+  // os dois casos.
+  const effectiveMode: GameMode =
+    engineStatus === 'failed' || remotelyFinishedByTimeout ? 'hotseat' : mode;
 
   // Enquanto a retomada esta em curso, a engine fica desligada (modo
   // hot-seat efetivo) para nao pensar nem jogar sobre uma posicao que ainda
@@ -213,6 +263,26 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     level,
     game,
     generation,
+  });
+  // Referencia "ao vivo" para `stopSearch`, lida por `handleClockFlag` sem
+  // precisar reordenar os hooks (mesmo padrao de `persistenceRef` acima).
+  const stopSearchRef = useRef(stopSearch);
+  stopSearchRef.current = stopSearch;
+
+  async function handleClockFlag(flaggedColor: PlayerColor): Promise<boolean> {
+    const confirmed = await persistenceRef.current.claimTimeout();
+    if (confirmed) {
+      stopSearchRef.current();
+      setTimedOutColor(flaggedColor);
+    }
+    return confirmed;
+  }
+
+  const remoteClock = persistence.remoteGame?.clock ?? null;
+  const { displayed: clockDisplayed } = useGameClock({
+    clock: remoteClock,
+    serverNow: persistence.serverNow,
+    onClaimTimeout: handleClockFlag,
   });
 
   // Tenta retomar a partida ativa uma unica vez, quando a API fica online.
@@ -253,7 +323,7 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
         const nextHumanColor = resolveHumanColor(humanSide);
         setHumanColor(nextHumanColor);
         void persistenceRef.current.startGame(
-          buildCreateGameBody(mode, nextHumanColor, level),
+          buildCreateGameBody(mode, nextHumanColor, level, timeControlPresetId),
         );
       } else {
         const resumedMode: GameMode =
@@ -269,13 +339,18 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
             setLevelId(resumedLevel.id);
           }
         }
+        setTimeControlPresetId(presetIdForTimeControl(resumed.game.timeControl));
       }
       setResuming(false);
       setGeneration((value) => value + 1);
     })();
   }, [apiStatus]);
 
-  function startNewGame(nextMode: GameMode, nextSide: HumanSide): void {
+  function startNewGame(
+    nextMode: GameMode,
+    nextSide: HumanSide,
+    nextTimeControlPresetId: TimeControlPresetId,
+  ): void {
     bootHandledRef.current = true;
     userStartedRef.current = true;
     setResuming(false);
@@ -283,24 +358,28 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     game.reset();
     setMode(nextMode);
     setHumanSide(nextSide);
+    setTimeControlPresetId(nextTimeControlPresetId);
+    setTimedOutColor(null);
     const nextHumanColor = resolveHumanColor(nextSide);
     setHumanColor(nextHumanColor);
     setGeneration((value) => value + 1);
     // Preferencia gravada: o LADO escolhido ('random' incluso), nunca a cor
-    // sorteada - ver doc-comment de `resolveHumanColor`.
+    // sorteada - ver doc-comment de `resolveHumanColor`. O controle de
+    // tempo nao e gravado como preferencia: "sem relogio" e o default desta
+    // milestone e cada partida nova escolhe de novo.
     writePreferences({ mode: nextMode, humanSide: nextSide, levelId });
 
     void persistenceRef.current.startGame(
-      buildCreateGameBody(nextMode, nextHumanColor, level),
+      buildCreateGameBody(nextMode, nextHumanColor, level, nextTimeControlPresetId),
     );
   }
 
   function handleModeChange(nextMode: GameMode): void {
-    startNewGame(nextMode, humanSide);
+    startNewGame(nextMode, humanSide, timeControlPresetId);
   }
 
   function handleSideChange(nextSide: HumanSide): void {
-    startNewGame(mode, nextSide);
+    startNewGame(mode, nextSide, timeControlPresetId);
   }
 
   function handleLevelChange(nextLevelId: string): void {
@@ -310,8 +389,15 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     writePreferences({ mode, humanSide, levelId: nextLevelId });
   }
 
+  function handleTimeControlChange(nextTimeControlPresetId: TimeControlPresetId): void {
+    // Controle de tempo so pode ser escolhido no inicio de uma partida nova
+    // - trocar no meio do jogo invalidaria o relogio que o servidor ja
+    // mantem, entao isto reinicia a partida como "Novo jogo" faria.
+    startNewGame(mode, humanSide, nextTimeControlPresetId);
+  }
+
   function handleNewGame(): void {
-    startNewGame(mode, humanSide);
+    startNewGame(mode, humanSide, timeControlPresetId);
   }
 
   function handleUndo(): void {
@@ -328,6 +414,17 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     if (resuming) {
       return false;
     }
+    // Fim por tempo e autoridade do servidor: mesmo que o tabuleiro local
+    // nao ache a partida terminada (sem xeque-mate/afogamento), nenhum
+    // lance novo e aceito depois que o servidor confirmou a bandeira.
+    if (timedOutColor !== null || remotelyFinishedByTimeout) {
+      return false;
+    }
+    // Partida cronometrada nao joga offline nem adiantada: ver
+    // `acceptsMoveNow`.
+    if (!acceptsMoveNow(remoteClock !== null, persistence.status)) {
+      return false;
+    }
     if (!isHumanColor(effectiveMode, humanColor, color)) {
       return false;
     }
@@ -337,6 +434,22 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     return true;
   }
 
+  // `describeTimeout` precisa de uma cor concreta. Na queda vivida nesta
+  // sessao ela vem de `handleClockFlag`; ao retomar (F5) uma partida ja
+  // encerrada por tempo, vem do `result` que o servidor persistiu.
+  const flaggedColor =
+    timedOutColor ??
+    (remotelyFinishedByTimeout
+      ? flaggedColorFromResult(persistence.remoteGame?.result ?? null)
+      : null);
+
+  const timeoutOutcome =
+    flaggedColor !== null
+      ? describeTimeout(flaggedColor)
+      : remotelyFinishedByTimeout
+        ? 'Tempo esgotado! Partida encerrada por tempo.'
+        : null;
+
   return (
     <div className="game-view">
       <BoardPanel game={game} canHumanMove={canHumanMove} />
@@ -345,9 +458,11 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
           mode={mode}
           humanSide={humanSide}
           levelId={levelId}
+          timeControlPresetId={timeControlPresetId}
           onModeChange={handleModeChange}
           onSideChange={handleSideChange}
           onLevelChange={handleLevelChange}
+          onTimeControlChange={handleTimeControlChange}
         />
         {engineEnabled ? (
           <EngineBanner
@@ -356,12 +471,20 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
             errorMessage={engineError}
           />
         ) : null}
+        {remoteClock !== null && clockDisplayed !== null ? (
+          <ClockPanel
+            whiteMs={clockDisplayed.whiteMs}
+            blackMs={clockDisplayed.blackMs}
+            running={remoteClock.running}
+          />
+        ) : null}
         <GameStatus
           snapshot={game.snapshot}
           viewPly={game.viewPly}
           historyLength={game.history.length}
           isLive={game.isLive}
           goToLive={game.last}
+          timeoutOutcome={timeoutOutcome}
         />
         <GameControls
           isLive={game.isLive}

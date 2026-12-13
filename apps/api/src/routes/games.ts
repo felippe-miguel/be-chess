@@ -9,6 +9,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   appendMove,
+  claimTimeout,
   exportPgn,
   importPgn,
   prepareGame,
@@ -16,12 +17,13 @@ import {
   type DomainError,
   type DomainErrorCode,
   type EngineMetadata,
+  type GameEndReason,
   type GameRecord,
   type GameStatus,
   type MoveRecord,
   type OpponentType,
 } from '@chesslab/game-domain';
-import type { Color, GameOutcome, GameOverReason } from '@chesslab/chess-core';
+import type { Color, GameOutcome } from '@chesslab/chess-core';
 import type { GameRepository } from '@chesslab/database';
 import { HttpError } from '../http-error.js';
 
@@ -30,6 +32,19 @@ export interface GameRoutesOptions {
 }
 
 // --- DTOs de resposta (camelCase, datas como string ISO 8601) -------------
+
+interface TimeControlDto {
+  initialMs: number;
+  incrementMs: number;
+}
+
+interface ClockDto {
+  whiteMs: number;
+  blackMs: number;
+  running: Color | null;
+  /** ISO 8601, ou null quando o relogio esta parado. */
+  runningSince: string | null;
+}
 
 interface GameDto {
   id: string;
@@ -41,7 +56,9 @@ interface GameDto {
   currentFen: string;
   status: GameStatus;
   result: GameOutcome | null;
-  resultReason: GameOverReason | null;
+  resultReason: GameEndReason | null;
+  timeControl: TimeControlDto | null;
+  clock: ClockDto | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -52,6 +69,7 @@ interface MoveDto {
   san: string;
   fenBefore: string;
   fenAfter: string;
+  clockRemainingMs: number | null;
 }
 
 /** Unico lugar que converte `GameRecord` em `GameDto` (nenhuma rota monta isso na mao). */
@@ -67,6 +85,16 @@ function toGameDto(game: GameRecord): GameDto {
     status: game.status,
     result: game.result,
     resultReason: game.resultReason,
+    timeControl: game.timeControl,
+    clock:
+      game.clock === null
+        ? null
+        : {
+            whiteMs: game.clock.whiteMs,
+            blackMs: game.clock.blackMs,
+            running: game.clock.running,
+            runningSince: game.clock.runningSince?.toISOString() ?? null,
+          },
     createdAt: game.createdAt.toISOString(),
     updatedAt: game.updatedAt.toISOString(),
   };
@@ -79,6 +107,7 @@ function toMoveDto(move: MoveRecord): MoveDto {
     san: move.san,
     fenBefore: move.fenBefore,
     fenAfter: move.fenAfter,
+    clockRemainingMs: move.clockRemainingMs,
   };
 }
 
@@ -115,6 +144,9 @@ const DOMAIN_ERROR_STATUS: Record<DomainErrorCode, number> = {
   GAME_NOT_IN_PROGRESS: 409,
   INVALID_PLY: 400,
   MOVE_SEQUENCE_CORRUPTED: 500,
+  INVALID_TIME_CONTROL: 422,
+  GAME_TIMED_OUT: 409,
+  NO_FLAG_FALL: 409,
 };
 
 /**
@@ -151,11 +183,17 @@ const engineMetadataSchema = z.object({
   level: z.string().min(1),
 });
 
+const timeControlSchema = z.object({
+  initialMs: z.number().int().positive(),
+  incrementMs: z.number().int().min(0),
+});
+
 const createGameBodySchema = z.object({
   opponentType: z.enum(['human', 'engine']),
   playerColor: z.enum(['w', 'b']).nullable().default(null),
   engine: engineMetadataSchema.nullable().default(null),
   initialFen: z.string().min(1).optional(),
+  timeControl: timeControlSchema.nullable().default(null),
 });
 
 const listGamesQuerySchema = z.object({
@@ -193,6 +231,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
   const { repository } = opts;
 
   fastify.post('/games', async (request, reply) => {
+    const now = new Date();
     const playerId = getPlayerId(request);
     const body = parseOrThrow(createGameBodySchema, request.body);
 
@@ -200,6 +239,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
       opponentType: body.opponentType,
       playerColor: body.playerColor,
       engine: body.engine,
+      timeControl: body.timeControl,
       ...(body.initialFen !== undefined ? { initialFen: body.initialFen } : {}),
     });
     if (!prepared.ok) {
@@ -210,7 +250,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
     const game = await repository.createGame(playerId, prepared.value);
 
     reply.status(201);
-    return { game: toGameDto(game), moves: [] };
+    return { game: toGameDto(game), moves: [], serverNow: now.toISOString() };
   });
 
   fastify.get('/games', async (request) => {
@@ -226,6 +266,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
   });
 
   fastify.get<{ Params: GameIdParams }>('/games/:id', async (request, reply) => {
+    const now = new Date();
     const playerId = getPlayerId(request);
     const found = await repository.findGame(playerId, request.params.id);
     if (found === null) {
@@ -233,10 +274,15 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
     }
 
     reply.status(200);
-    return { game: toGameDto(found.game), moves: found.moves.map(toMoveDto) };
+    return {
+      game: toGameDto(found.game),
+      moves: found.moves.map(toMoveDto),
+      serverNow: now.toISOString(),
+    };
   });
 
   fastify.post<{ Params: GameIdParams }>('/games/:id/moves', async (request, reply) => {
+    const now = new Date();
     const playerId = getPlayerId(request);
     const body = parseOrThrow(appendMoveBodySchema, request.body);
 
@@ -254,8 +300,46 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
       );
     }
 
-    const appended = appendMove(game, moves, body.uci);
+    const appended = appendMove(game, moves, body.uci, { now });
     if (!appended.ok) {
+      // GAME_TIMED_OUT: o lance chegou depois da bandeira cair. O servidor
+      // acabou de descobrir que a partida terminou, entao nao basta devolver
+      // o erro — ele precisa encerra-la de fato (claimTimeout + persistir) e
+      // devolver o estado atualizado no mesmo corpo, para o cliente
+      // reconciliar sem uma segunda requisicao. Por isso respondemos direto
+      // aqui, sem passar por `throwDomainError`/pelo handler global de erro,
+      // que so sabe anexar `{ code, message }` ao envelope.
+      if (appended.error.code === 'GAME_TIMED_OUT') {
+        const claimed = claimTimeout(game, now);
+        if (!claimed.ok) {
+          // Dominio e rota discordando sobre a bandeira: bug nosso, nao erro
+          // do cliente. Loga e cai no fallback sem o estado atualizado.
+          request.log.error(
+            {
+              domainErrorCode: claimed.error.code,
+              domainErrorMessage: claimed.error.message,
+            },
+            'appendMove viu GAME_TIMED_OUT mas claimTimeout nao confirmou a queda de bandeira.',
+          );
+          reply.status(409);
+          return { error: { code: 'GAME_TIMED_OUT', message: appended.error.message } };
+        }
+
+        await repository.updateState(game.id, claimed.value);
+        const refreshedAfterTimeout = await repository.findGame(playerId, game.id);
+        if (refreshedAfterTimeout === null) {
+          throw new Error('games route: partida desapareceu depois de claimTimeout.');
+        }
+
+        reply.status(409);
+        return {
+          error: { code: 'GAME_TIMED_OUT', message: appended.error.message },
+          game: toGameDto(refreshedAfterTimeout.game),
+          moves: refreshedAfterTimeout.moves.map(toMoveDto),
+          serverNow: now.toISOString(),
+        };
+      }
+
       throwDomainError(request, appended.error);
     }
 
@@ -279,10 +363,15 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
     }
 
     reply.status(201);
-    return { move: toMoveDto(persisted.move), game: toGameDto(refreshed.game) };
+    return {
+      move: toMoveDto(persisted.move),
+      game: toGameDto(refreshed.game),
+      serverNow: now.toISOString(),
+    };
   });
 
   fastify.delete<{ Params: GameIdParams }>('/games/:id/moves', async (request, reply) => {
+    const now = new Date();
     const playerId = getPlayerId(request);
     const query = parseOrThrow(truncateMovesQuerySchema, request.query);
 
@@ -306,7 +395,11 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
     }
 
     reply.status(200);
-    return { game: toGameDto(refreshed.game), moves: refreshed.moves.map(toMoveDto) };
+    return {
+      game: toGameDto(refreshed.game),
+      moves: refreshed.moves.map(toMoveDto),
+      serverNow: now.toISOString(),
+    };
   });
 
   // Sem corpo de resposta: a exclusao nao devolve estado nenhum, 204 e o
@@ -325,6 +418,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
   });
 
   fastify.post('/games/import', async (request, reply) => {
+    const now = new Date();
     const playerId = getPlayerId(request);
     const body = parseOrThrow(importGameBodySchema, request.body);
 
@@ -345,7 +439,45 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
     );
 
     reply.status(201);
-    return { game: toGameDto(game), moves: moves.map(toMoveDto) };
+    return {
+      game: toGameDto(game),
+      moves: moves.map(toMoveDto),
+      serverNow: now.toISOString(),
+    };
+  });
+
+  // Reivindicacao de queda de bandeira (ADR-017): sem corpo de requisicao, o
+  // cliente so avisa que o relogio dele zerou. Quem decide se a bandeira
+  // realmente caiu e o servidor, via `claimTimeout`. Idempotente: uma
+  // segunda reivindicacao cai em GAME_NOT_IN_PROGRESS porque a primeira ja
+  // deixou o status `finished`.
+  fastify.post<{ Params: GameIdParams }>('/games/:id/timeout', async (request, reply) => {
+    const now = new Date();
+    const playerId = getPlayerId(request);
+
+    const found = await repository.findGame(playerId, request.params.id);
+    if (found === null) {
+      throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
+    }
+    const { game } = found;
+
+    const claimed = claimTimeout(game, now);
+    if (!claimed.ok) {
+      throwDomainError(request, claimed.error);
+    }
+
+    await repository.updateState(game.id, claimed.value);
+    const refreshed = await repository.findGame(playerId, game.id);
+    if (refreshed === null) {
+      throw new Error('games route: partida desapareceu depois de claimTimeout.');
+    }
+
+    reply.status(200);
+    return {
+      game: toGameDto(refreshed.game),
+      moves: refreshed.moves.map(toMoveDto),
+      serverNow: now.toISOString(),
+    };
   });
 
   fastify.get<{ Params: GameIdParams }>('/games/:id/pgn', async (request, reply) => {

@@ -74,6 +74,13 @@ export interface GameRepository {
   truncateMoves(id: GameId, fromPly: number, state: GameStateFields): Promise<void>;
 
   /**
+   * Atualiza apenas os campos de estado da partida, sem tocar nos lances.
+   * E o caminho do encerramento por tempo (ADR-017), em que nenhum lance novo
+   * e registrado, mas status, resultado e relogio mudam.
+   */
+  updateState(id: GameId, state: GameStateFields): Promise<void>;
+
+  /**
    * Remove a partida e todos os seus lances. Escopado por `playerId`, igual
    * a `findGame`: uma partida de outro jogador se comporta como inexistente
    * e devolve `false` — nunca apaga. `false` tambem para id desconhecido,

@@ -7,9 +7,21 @@ import { randomUUID } from 'node:crypto';
 
 import { InMemoryGameRepository } from '@chesslab/database';
 import type { FastifyInstance } from 'fastify';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildApp } from '../app.js';
+
+interface TimeControlDto {
+  initialMs: number;
+  incrementMs: number;
+}
+
+interface ClockDto {
+  whiteMs: number;
+  blackMs: number;
+  running: string | null;
+  runningSince: string | null;
+}
 
 interface GameDto {
   id: string;
@@ -22,6 +34,8 @@ interface GameDto {
   status: string;
   result: string | null;
   resultReason: string | null;
+  timeControl: TimeControlDto | null;
+  clock: ClockDto | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -32,10 +46,17 @@ interface MoveDto {
   san: string;
   fenBefore: string;
   fenAfter: string;
+  clockRemainingMs: number | null;
 }
 
 interface ErrorEnvelope {
   error: { code: string; message: string };
+}
+
+interface GameWithServerNow {
+  game: GameDto;
+  moves: MoveDto[];
+  serverNow: string;
 }
 
 describe('games routes', () => {
@@ -490,5 +511,307 @@ describe('games routes', () => {
     });
     expect(tooMany.statusCode).toBe(400);
     expect((tooMany.json() as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
+// --- relogio de xadrez (M4, fatia C) -------------------------------------
+//
+// A rota chama `new Date()` internamente para capturar o `now` de cada
+// requisicao, entao esses testes precisam controlar a passagem do tempo sem
+// depender de `sleep()` real. Usamos fake timers do vitest, mas so para
+// `Date` (`toFake: ['Date']`): assim `vi.setSystemTime` controla o relogio
+// que a rota le, sem mexer em setTimeout/setImmediate/microtasks, que o
+// Fastify usa internamente em `app.inject()` — fakear tambem os timers
+// trava a resolucao das promises do inject.
+describe('games routes — relogio de xadrez', () => {
+  let app: FastifyInstance;
+  let playerId: string;
+
+  const T0 = new Date('2026-01-01T00:00:00.000Z');
+
+  beforeEach(async () => {
+    app = await buildApp({ repository: new InMemoryGameRepository() });
+    playerId = randomUUID();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(T0);
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    await app.close();
+  });
+
+  function headers(id: string = playerId): Record<string, string> {
+    return { 'x-player-id': id };
+  }
+
+  async function createGameWithTimeControl(
+    timeControl: TimeControlDto | null,
+  ): Promise<GameDto> {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/games',
+      headers: headers(),
+      payload: { opponentType: 'human', timeControl },
+    });
+    expect(response.statusCode).toBe(201);
+    return (response.json() as GameWithServerNow).game;
+  }
+
+  async function postMove(gameId: string, uci: string) {
+    return app.inject({
+      method: 'POST',
+      url: `/api/v1/games/${gameId}/moves`,
+      headers: headers(),
+      payload: { uci },
+    });
+  }
+
+  it('cria partida com timeControl: clock nasce com os dois lados em initialMs e parado', async () => {
+    const game = await createGameWithTimeControl({
+      initialMs: 60_000,
+      incrementMs: 2_000,
+    });
+    expect(game.timeControl).toEqual({ initialMs: 60_000, incrementMs: 2_000 });
+    expect(game.clock).toEqual({
+      whiteMs: 60_000,
+      blackMs: 60_000,
+      running: null,
+      runningSince: null,
+    });
+  });
+
+  it('cria partida sem timeControl: timeControl e clock null, resto funciona como antes (regressao)', async () => {
+    const game = await createGameWithTimeControl(null);
+    expect(game.timeControl).toBeNull();
+    expect(game.clock).toBeNull();
+
+    const moveResponse = await postMove(game.id, 'e2e4');
+    expect(moveResponse.statusCode).toBe(201);
+    const body = moveResponse.json() as {
+      move: MoveDto;
+      game: GameDto;
+      serverNow: string;
+    };
+    expect(body.move.clockRemainingMs).toBeNull();
+    expect(body.game.clock).toBeNull();
+  });
+
+  it('timeControl invalido (initialMs 0, incrementMs negativo, nao inteiro) devolve 400 VALIDATION_ERROR', async () => {
+    const zero = await app.inject({
+      method: 'POST',
+      url: '/api/v1/games',
+      headers: headers(),
+      payload: { opponentType: 'human', timeControl: { initialMs: 0, incrementMs: 0 } },
+    });
+    expect(zero.statusCode).toBe(400);
+    expect((zero.json() as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+
+    const negativeIncrement = await app.inject({
+      method: 'POST',
+      url: '/api/v1/games',
+      headers: headers(),
+      payload: {
+        opponentType: 'human',
+        timeControl: { initialMs: 60_000, incrementMs: -1 },
+      },
+    });
+    expect(negativeIncrement.statusCode).toBe(400);
+    expect((negativeIncrement.json() as ErrorEnvelope).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+
+    const notInteger = await app.inject({
+      method: 'POST',
+      url: '/api/v1/games',
+      headers: headers(),
+      payload: {
+        opponentType: 'human',
+        timeControl: { initialMs: 60_000.5, incrementMs: 0 },
+      },
+    });
+    expect(notInteger.statusCode).toBe(400);
+    expect((notInteger.json() as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('primeiro lance nao debita ninguem e passa o relogio ao adversario', async () => {
+    const game = await createGameWithTimeControl({ initialMs: 60_000, incrementMs: 0 });
+
+    vi.setSystemTime(new Date(T0.getTime() + 5_000));
+    const response = await postMove(game.id, 'e2e4');
+    expect(response.statusCode).toBe(201);
+    const body = response.json() as { move: MoveDto; game: GameDto; serverNow: string };
+
+    expect(body.game.clock?.whiteMs).toBe(60_000);
+    expect(body.game.clock?.blackMs).toBe(60_000);
+    expect(body.game.clock?.running).toBe('b');
+    // Ninguem foi debitado no primeiro lance: clockRemainingMs reflete o
+    // initialMs intacto de quem jogou.
+    expect(body.move.clockRemainingMs).toBe(60_000);
+  });
+
+  it('segundo lance debita o adversario e soma o incremento', async () => {
+    const game = await createGameWithTimeControl({
+      initialMs: 60_000,
+      incrementMs: 2_000,
+    });
+
+    vi.setSystemTime(new Date(T0.getTime() + 1_000));
+    const first = await postMove(game.id, 'e2e4');
+    expect(first.statusCode).toBe(201);
+
+    vi.setSystemTime(new Date(T0.getTime() + 1_000 + 4_000));
+    const second = await postMove(game.id, 'e7e5');
+    expect(second.statusCode).toBe(201);
+    const body = second.json() as { move: MoveDto; game: GameDto; serverNow: string };
+
+    // Pretas correram 4s desde o primeiro lance e ganharam 2s de incremento.
+    expect(body.move.clockRemainingMs).toBe(60_000 - 4_000 + 2_000);
+    expect(body.game.clock?.blackMs).toBe(60_000 - 4_000 + 2_000);
+    expect(body.game.clock?.whiteMs).toBe(60_000);
+    expect(body.game.clock?.running).toBe('w');
+  });
+
+  it('serverNow esta presente e e uma data valida em todas as respostas que incluem game', async () => {
+    const game = await createGameWithTimeControl({ initialMs: 60_000, incrementMs: 0 });
+
+    const createResponse = await app.inject({
+      method: 'GET',
+      url: `/api/v1/games/${game.id}`,
+      headers: headers(),
+    });
+    const getBody = createResponse.json() as GameWithServerNow;
+    expect(Number.isNaN(Date.parse(getBody.serverNow))).toBe(false);
+
+    const moveResponse = await postMove(game.id, 'e2e4');
+    const moveBody = moveResponse.json() as { serverNow: string };
+    expect(Number.isNaN(Date.parse(moveBody.serverNow))).toBe(false);
+  });
+
+  // --- POST /:id/timeout --------------------------------------------------
+
+  it('POST /:id/timeout sem queda de bandeira devolve 409 NO_FLAG_FALL e a partida continua in_progress', async () => {
+    const game = await createGameWithTimeControl({ initialMs: 60_000, incrementMs: 0 });
+    await postMove(game.id, 'e2e4');
+
+    vi.setSystemTime(new Date(T0.getTime() + 5_000));
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/games/${game.id}/timeout`,
+      headers: headers(),
+    });
+    expect(response.statusCode).toBe(409);
+    expect((response.json() as ErrorEnvelope).error.code).toBe('NO_FLAG_FALL');
+
+    const getResponse = await app.inject({
+      method: 'GET',
+      url: `/api/v1/games/${game.id}`,
+      headers: headers(),
+    });
+    expect((getResponse.json() as GameWithServerNow).game.status).toBe('in_progress');
+  });
+
+  it('POST /:id/timeout em partida de outro jogador devolve 404 GAME_NOT_FOUND', async () => {
+    const game = await createGameWithTimeControl({ initialMs: 60_000, incrementMs: 0 });
+    const otherPlayerId = randomUUID();
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/games/${game.id}/timeout`,
+      headers: headers(otherPlayerId),
+    });
+    expect(response.statusCode).toBe(404);
+    expect((response.json() as ErrorEnvelope).error.code).toBe('GAME_NOT_FOUND');
+  });
+
+  it('POST /:id/timeout com bandeira caida devolve 200, finished, resultado e relogio parado', async () => {
+    const game = await createGameWithTimeControl({ initialMs: 1_000, incrementMs: 0 });
+    // Primeiro lance das brancas poe o relogio das pretas correndo.
+    const moveResponse = await postMove(game.id, 'e2e4');
+    expect(moveResponse.statusCode).toBe(201);
+
+    // Pretas (quem esta correndo) estouram o 1s de initialMs.
+    vi.setSystemTime(new Date(T0.getTime() + 2_000));
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/games/${game.id}/timeout`,
+      headers: headers(),
+    });
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as GameWithServerNow;
+    expect(body.game.status).toBe('finished');
+    // Pretas caidas de bandeira ⇒ brancas vencem.
+    expect(body.game.result).toBe('1-0');
+    expect(body.game.resultReason).toBe('timeout');
+    expect(body.game.clock?.running).toBeNull();
+    expect(body.game.clock?.runningSince).toBeNull();
+    expect(body.game.clock?.blackMs).toBe(0);
+  });
+
+  it('reivindicacao repetida devolve 409 na segunda chamada, sem corromper o estado', async () => {
+    const game = await createGameWithTimeControl({ initialMs: 1_000, incrementMs: 0 });
+    await postMove(game.id, 'e2e4');
+
+    vi.setSystemTime(new Date(T0.getTime() + 2_000));
+    const first = await app.inject({
+      method: 'POST',
+      url: `/api/v1/games/${game.id}/timeout`,
+      headers: headers(),
+    });
+    expect(first.statusCode).toBe(200);
+    const firstBody = first.json() as GameWithServerNow;
+
+    const second = await app.inject({
+      method: 'POST',
+      url: `/api/v1/games/${game.id}/timeout`,
+      headers: headers(),
+    });
+    expect(second.statusCode).toBe(409);
+    expect((second.json() as ErrorEnvelope).error.code).toBe('GAME_NOT_IN_PROGRESS');
+
+    const getResponse = await app.inject({
+      method: 'GET',
+      url: `/api/v1/games/${game.id}`,
+      headers: headers(),
+    });
+    const getBody = getResponse.json() as GameWithServerNow;
+    expect(getBody.game.status).toBe('finished');
+    expect(getBody.game.result).toBe(firstBody.game.result);
+    expect(getBody.game.clock).toEqual(firstBody.game.clock);
+  });
+
+  // --- lance depois da bandeira --------------------------------------------
+
+  it('lance depois da bandeira cair devolve 409 GAME_TIMED_OUT com a partida ja encerrada no corpo', async () => {
+    const game = await createGameWithTimeControl({ initialMs: 1_000, incrementMs: 0 });
+    await postMove(game.id, 'e2e4'); // relogio das pretas comeca a correr
+
+    // Pretas estouram o 1s antes de conseguir jogar.
+    vi.setSystemTime(new Date(T0.getTime() + 2_000));
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/games/${game.id}/moves`,
+      headers: headers(),
+      payload: { uci: 'e7e5' },
+    });
+    expect(response.statusCode).toBe(409);
+    const body = response.json() as {
+      error: { code: string; message: string };
+      game: GameDto;
+      moves: MoveDto[];
+      serverNow: string;
+    };
+    expect(body.error.code).toBe('GAME_TIMED_OUT');
+    expect(body.game.status).toBe('finished');
+    expect(body.game.resultReason).toBe('timeout');
+    expect(body.game.result).toBe('1-0');
+    expect(body.moves).toHaveLength(1);
+
+    const getResponse = await app.inject({
+      method: 'GET',
+      url: `/api/v1/games/${game.id}`,
+      headers: headers(),
+    });
+    expect((getResponse.json() as GameWithServerNow).game.status).toBe('finished');
   });
 });

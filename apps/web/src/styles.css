@@ -143,6 +143,51 @@ h3 {
   }
 }
 
+/* Clock panel */
+
+.clock-panel {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.clock-side {
+  flex: 1 1 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0.6rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.clock-side-label {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.clock-side-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-side-running {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent) inset;
+}
+
+.clock-side-low .clock-side-value {
+  color: var(--color-danger);
+}
+
+.clock-side-running.clock-side-low {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 1px var(--color-danger) inset;
+}
+
 /* Game status */
 
 .game-status {

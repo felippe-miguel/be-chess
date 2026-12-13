@@ -17,6 +17,14 @@ import {
   type Uci,
 } from '@chesslab/chess-core';
 
+import {
+  applyMoveToClock,
+  flaggedColor,
+  initialClock,
+  stopClock,
+  type ClockState,
+  type TimeControl,
+} from './clock.js';
 import { fail, ok, type DomainResult } from './errors.js';
 import type {
   CreateGameInput,
@@ -26,6 +34,37 @@ import type {
   GameStateFields,
   MoveRecord,
 } from './types.js';
+
+/**
+ * Valida o controle de tempo informado. `undefined` normaliza para `null`
+ * (sem relogio). `initialMs` precisa ser > 0, `incrementMs` >= 0, e ambos
+ * inteiros finitos.
+ */
+function normalizeTimeControl(
+  timeControl: TimeControl | null | undefined,
+): DomainResult<TimeControl | null> {
+  if (timeControl === undefined || timeControl === null) {
+    return ok(null);
+  }
+
+  const { initialMs, incrementMs } = timeControl;
+  const valid =
+    Number.isFinite(initialMs) &&
+    Number.isInteger(initialMs) &&
+    initialMs > 0 &&
+    Number.isFinite(incrementMs) &&
+    Number.isInteger(incrementMs) &&
+    incrementMs >= 0;
+
+  if (!valid) {
+    return fail(
+      'INVALID_TIME_CONTROL',
+      'Controle de tempo invalido: initialMs deve ser inteiro positivo e incrementMs, inteiro nao negativo.',
+    );
+  }
+
+  return ok(timeControl);
+}
 
 /** Metadado de oponente ja normalizado e validado contra o ADR-013. */
 interface OpponentMetadata {
@@ -81,13 +120,20 @@ export function prepareGame(
     return metadata;
   }
 
-  const state = deriveState(rules.createGame({ fen: initialFen }));
+  const timeControl = normalizeTimeControl(input.timeControl);
+  if (!timeControl.ok) {
+    return timeControl;
+  }
+
+  const clock = timeControl.value === null ? null : initialClock(timeControl.value);
+  const state = deriveState(rules.createGame({ fen: initialFen }), clock);
 
   return ok({
     opponentType: input.opponentType,
     playerColor: metadata.value.playerColor,
     engine: metadata.value.engine,
     initialFen,
+    timeControl: timeControl.value,
     ...state,
   });
 }
@@ -139,22 +185,37 @@ function toMoveInput(input: Uci | MoveInput): MoveInput | null {
   return parseUci(input);
 }
 
+/** Opcoes de `appendMove`. `now` default e o instante real, so usado na borda. */
+export interface AppendMoveOptions {
+  now?: Date;
+}
+
 /**
  * Aplica um lance novo a uma partida ja existente. E aqui que mora a
  * autoridade do ADR-012: o lance so e aceito se for legal na posicao
  * reconstruida a partir do historico persistido.
+ *
+ * Com relogio, o lance tambem e recusado se a bandeira de quem deveria jogar
+ * ja caiu em `now` — quem chama encerra a partida via `claimTimeout`.
  */
 export function appendMove(
   game: GameRecord,
   moves: readonly MoveRecord[],
   input: Uci | MoveInput,
+  options: AppendMoveOptions = {},
   rules: ChessRules = chessRules,
 ): DomainResult<{ move: MoveRecord; state: GameStateFields }> {
+  const now = options.now ?? new Date();
+
   if (game.status !== 'in_progress') {
     return fail(
       'GAME_NOT_IN_PROGRESS',
       'A partida ja terminou e nao aceita novos lances.',
     );
+  }
+
+  if (game.clock !== null && flaggedColor(game.clock, now) !== null) {
+    return fail('GAME_TIMED_OUT', 'A bandeira ja caiu; o lance nao pode ser aplicado.');
   }
 
   const rebuilt = rebuildGame(game.initialFen, moves, rules);
@@ -174,15 +235,30 @@ export function appendMove(
     return fail('ILLEGAL_MOVE', `Lance ilegal no ply ${nextPly}.`);
   }
 
+  let nextClock: ClockState | null = null;
+  let clockRemainingMs: number | null = null;
+
+  if (game.clock !== null && game.timeControl !== null) {
+    nextClock = applyMoveToClock(game.clock, game.timeControl, applied.color, now);
+    clockRemainingMs = applied.color === 'w' ? nextClock.whiteMs : nextClock.blackMs;
+  }
+
+  const state = deriveState(chessGame, nextClock);
+
+  if (state.status === 'finished' && state.clock !== null) {
+    state.clock = stopClock(state.clock, now);
+  }
+
   const moveRecord: MoveRecord = {
     ply: nextPly,
     uci: applied.uci,
     san: applied.san,
     fenBefore: applied.fenBefore,
     fenAfter: applied.fenAfter,
+    clockRemainingMs,
   };
 
-  return ok({ move: moveRecord, state: deriveState(chessGame) });
+  return ok({ move: moveRecord, state });
 }
 
 /**
@@ -211,15 +287,49 @@ export function truncateMoves(
     return rebuilt;
   }
 
-  return ok({ keptMoves, state: deriveState(rebuilt.value) });
+  const clock = truncatedClock(game.timeControl, keptMoves);
+
+  return ok({ keptMoves, state: deriveState(rebuilt.value, clock) });
 }
 
 /**
- * Deriva os campos de estado a partir do snapshot corrente da partida.
- * Nunca devolve `abandoned`: esse status so existe por acao explicita do
- * usuario, nunca derivado da posicao.
+ * Reconstroi o relogio apos um "desfazer", a partir do `clockRemainingMs`
+ * dos lances mantidos: o ultimo lance de ply impar da o tempo das brancas, o
+ * ultimo de ply par da o das pretas. Faltando um deles (ou valor null), usa
+ * `timeControl.initialMs` daquele lado. O relogio volta sempre parado — ele
+ * retoma no proximo lance.
  */
-export function deriveState(game: ChessGame): GameStateFields {
+function truncatedClock(
+  timeControl: TimeControl | null,
+  keptMoves: readonly MoveRecord[],
+): ClockState | null {
+  if (timeControl === null) {
+    return null;
+  }
+
+  let whiteMs = timeControl.initialMs;
+  let blackMs = timeControl.initialMs;
+
+  for (const move of keptMoves) {
+    if (move.clockRemainingMs === null) {
+      continue;
+    }
+    if (move.ply % 2 === 1) {
+      whiteMs = move.clockRemainingMs;
+    } else {
+      blackMs = move.clockRemainingMs;
+    }
+  }
+
+  return { whiteMs, blackMs, running: null, runningSince: null };
+}
+
+/**
+ * Deriva os campos de estado a partir do snapshot corrente da partida e do
+ * relogio (explicito, nao recalculado aqui). Nunca devolve `abandoned`: esse
+ * status so existe por acao explicita do usuario, nunca derivado da posicao.
+ */
+export function deriveState(game: ChessGame, clock: ClockState | null): GameStateFields {
   const snapshot = game.snapshot();
   if (!snapshot.isGameOver) {
     return {
@@ -227,6 +337,7 @@ export function deriveState(game: ChessGame): GameStateFields {
       status: 'in_progress',
       result: null,
       resultReason: null,
+      clock,
     };
   }
   return {
@@ -234,6 +345,7 @@ export function deriveState(game: ChessGame): GameStateFields {
     status: 'finished',
     result: snapshot.outcome,
     resultReason: snapshot.reason,
+    clock,
   };
 }
 
@@ -278,18 +390,51 @@ export function importPgn(
     san: move.san,
     fenBefore: move.fenBefore,
     fenAfter: move.fenAfter,
+    clockRemainingMs: null,
   }));
 
   const initialFen = history[0]?.fenBefore ?? STARTING_FEN;
-  const state = deriveState(game);
+  // PGN importado nao traz relogio: partida nasce sem controle de tempo.
+  const state = deriveState(game, null);
 
   const seed: GameSeed = {
     opponentType: input.opponentType,
     playerColor: metadata.value.playerColor,
     engine: metadata.value.engine,
     initialFen,
+    timeControl: null,
     ...state,
   };
 
   return ok({ seed, moves });
+}
+
+/**
+ * Encerra a partida por queda de bandeira, se de fato houve queda em `now`.
+ * O cliente avisa que a bandeira caiu; quem decide que caiu e esta funcao.
+ */
+export function claimTimeout(game: GameRecord, now: Date): DomainResult<GameStateFields> {
+  if (game.status !== 'in_progress') {
+    return fail(
+      'GAME_NOT_IN_PROGRESS',
+      'A partida ja terminou e nao aceita reivindicacao de queda de bandeira.',
+    );
+  }
+
+  if (game.clock === null) {
+    return fail('NO_FLAG_FALL', 'Partida sem relogio nao tem queda de bandeira.');
+  }
+
+  const flagged = flaggedColor(game.clock, now);
+  if (flagged === null) {
+    return fail('NO_FLAG_FALL', 'Nenhuma bandeira caiu ate o momento informado.');
+  }
+
+  return ok({
+    currentFen: game.currentFen,
+    status: 'finished',
+    result: flagged === 'w' ? '0-1' : '1-0',
+    resultReason: 'timeout',
+    clock: stopClock(game.clock, now),
+  });
 }

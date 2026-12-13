@@ -13,6 +13,13 @@ interface GameStatusProps {
   historyLength: number;
   isLive: boolean;
   goToLive: () => void;
+  /**
+   * Mensagem de fim de partida por tempo, confirmada pelo servidor - tem
+   * prioridade sobre o desfecho local (`describeOutcome`), porque uma
+   * partida pode acabar por tempo sem que o tabuleiro local saiba de
+   * xeque-mate/afogamento. `null`/`undefined` = sem fim por tempo.
+   */
+  timeoutOutcome?: string | null;
 }
 
 export function GameStatus({
@@ -21,8 +28,9 @@ export function GameStatus({
   historyLength,
   isLive,
   goToLive,
+  timeoutOutcome,
 }: GameStatusProps) {
-  const outcome = describeOutcome(snapshot);
+  const outcome = timeoutOutcome ?? describeOutcome(snapshot);
   const turnText = snapshot.turn === 'w' ? 'Vez das brancas' : 'Vez das pretas';
 
   return (

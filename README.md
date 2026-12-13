@@ -6,15 +6,18 @@ Plataforma de xadrez com foco em **análise de partidas, aprendizado e evoluçã
 
 ## Status
 
-✅ **Milestone 3 entregue** — além do jogo totalmente jogável no front-end
+✅ **Milestone 4 entregue** — além do jogo totalmente jogável no front-end
 ("hot-seat" e **contra o computador**, com Stockfish em WASM e nível de
-dificuldade selecionável), as partidas agora são **persistidas no
-PostgreSQL**: a partida em andamento é retomada ao recarregar a página e há
-uma tela de histórico com as partidas anteriores. Ainda não há análise de
-partidas nem classificação de lances — isso é a Fase 3.
+dificuldade selecionável) e das partidas **persistidas no PostgreSQL** (a
+partida em andamento é retomada ao recarregar a página, e há uma tela de
+histórico), agora existe **relógio de xadrez** com bullet 1+0, blitz 3+2 e
+rápida 10+0. Ainda não há análise de partidas nem classificação de lances —
+isso é a Fase 3.
 
 O tabuleiro **continua jogável com a API desligada**; nesse caso o rodapé
-mostra "Sem salvar (offline)" e o jogo segue funcionando (ADR-004).
+mostra "Sem salvar (offline)" e o jogo segue funcionando (ADR-004). A exceção
+é a partida **com relógio**: o servidor é a autoridade sobre o tempo
+(ADR-017), então ela exige a API no ar.
 
 O estado detalhado de cada feature, o que está pendente e os próximos passos
 estão em [`PLAN.md`](./PLAN.md). A visão completa e o escopo funcional estão em
@@ -91,6 +94,8 @@ corepack pnpm --filter @chesslab/web dev
 | `pnpm --filter @chesslab/web build` | Build de produção do front-end (Vite)           |
 | `pnpm db:generate`                  | Gera migration a partir do schema Drizzle       |
 | `pnpm db:migrate`                   | Aplica as migrations no banco de `DATABASE_URL` |
+| `pnpm e2e`                          | Suíte e2e (Playwright, Chromium)                |
+| `pnpm e2e:ui`                       | Suíte e2e com o Playwright UI mode              |
 
 ### Docker
 
@@ -101,10 +106,10 @@ docker compose up --build
 O `docker-compose.yml` é só a **base**: ela não publica porta nem fala com
 proxy. Quem acrescenta isso é um overlay, e são dois:
 
-| Arquivo | Deploy | O que acrescenta |
-| --- | --- | --- |
-| `docker-compose.override.yml` | desenvolvimento aqui | as três portas no host, volume nomeado |
-| `compose.homelab.yml` | servidor ASUS K45A | Traefik por labels, bind mount, zero porta publicada |
+| Arquivo                       | Deploy               | O que acrescenta                                     |
+| ----------------------------- | -------------------- | ---------------------------------------------------- |
+| `docker-compose.override.yml` | desenvolvimento aqui | as três portas no host, volume nomeado               |
+| `compose.homelab.yml`         | servidor ASUS K45A   | Traefik por labels, bind mount, zero porta publicada |
 
 O do desktop se chama `override` porque o Compose carrega
 `docker-compose.yml` + `docker-compose.override.yml` **automaticamente** — o
@@ -189,6 +194,18 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   captura imediata e não ver a resposta. Os Elos desses dois são aproximações
   não calibradas.
 
+- **Relógio**: no painel de setup, escolher o controle de tempo — "sem
+  relógio" (padrão), bullet 1+0, blitz 3+2 ou rápida 10+0. Os dois relógios
+  aparecem ao lado do tabuleiro, com destaque em quem está correndo, e o
+  incremento é somado a quem acabou de jogar.
+
+  O relógio **só começa a contar no primeiro lance** — montar o tabuleiro não
+  consome o tempo das brancas. Quem é a autoridade sobre o tempo é o servidor
+  (ADR-017): a tela interpola localmente só para exibir e, quando o relógio
+  zera, pede ao servidor o encerramento, que ele confirma pela própria conta.
+  Por isso partida cronometrada **exige a API no ar** — sem ela, o tabuleiro
+  não aceita lances novos até a sincronização voltar.
+
 - **Partida salva automaticamente**: cada lance é sincronizado com a API. O
   rodapé mostra "Partida salva" / "Salvando..." / "Sem salvar (offline)".
   Recarregar a página retoma a partida no mesmo ponto, com modo, lado e
@@ -255,10 +272,10 @@ Há uma instância rodando 24/7 no servidor doméstico (ASUS K45A), em
 `/mnt/storage/docker/bechess/`, atrás do Traefik. É um deploy de **vitrine**:
 o desenvolvimento continua aqui no desktop.
 
-| URL | De onde funciona |
-| --- | --- |
-| `http://chess.home.arpa` | de onde o nome resolve (hoje, o `hosts` do desktop) |
-| `http://192.168.31.105:8081` | qualquer aparelho da LAN, inclusive celular |
+| URL                          | De onde funciona                                    |
+| ---------------------------- | --------------------------------------------------- |
+| `http://chess.home.arpa`     | de onde o nome resolve (hoje, o `hosts` do desktop) |
+| `http://192.168.31.105:8081` | qualquer aparelho da LAN, inclusive celular         |
 
 A porta é 8081 e não 8080 porque no servidor a 8080 já é do dashboard do
 Traefik.

@@ -8,6 +8,7 @@
  * `DrizzleGameRepository` e bug deste duble.
  */
 import type {
+  ClockState,
   GameId,
   GameRecord,
   GameSeed,
@@ -21,6 +22,21 @@ import type { AppendMoveResult, GameRepository } from './repository.js';
 interface StoredGame {
   game: GameRecord;
   moves: MoveRecord[];
+}
+
+/** Copia defensiva de um `ClockState`: e um objeto, guardar referencia vazaria mutacao do chamador para o "banco". */
+function cloneClock(clock: ClockState | null): ClockState | null {
+  return clock === null ? null : { ...clock };
+}
+
+/**
+ * Copia defensiva de um `GameRecord`. `{ ...game }` por si so nao basta: e
+ * raso, e deixaria `clock` compartilhado por referencia entre o "banco" e
+ * quem chama — o Drizzle nunca teria esse problema (cada leitura monta um
+ * objeto novo a partir da linha), entao o duble precisa simular a copia.
+ */
+function cloneGame(game: GameRecord): GameRecord {
+  return { ...game, timeControl: game.timeControl, clock: cloneClock(game.clock) };
 }
 
 export class InMemoryGameRepository implements GameRepository {
@@ -53,11 +69,13 @@ export class InMemoryGameRepository implements GameRepository {
       status: seed.status,
       result: seed.result,
       resultReason: seed.resultReason,
+      timeControl: seed.timeControl,
+      clock: cloneClock(seed.clock),
       createdAt: now,
       updatedAt: now,
     };
     this.games.set(game.id, { game, moves: [] });
-    return { ...game };
+    return cloneGame(game);
   }
 
   async importGame(
@@ -73,7 +91,7 @@ export class InMemoryGameRepository implements GameRepository {
       );
     }
     stored.moves = moves.map((move) => ({ ...move }));
-    return { game: { ...game }, moves: stored.moves.map((move) => ({ ...move })) };
+    return { game: cloneGame(game), moves: stored.moves.map((move) => ({ ...move })) };
   }
 
   async listGames(
@@ -87,7 +105,7 @@ export class InMemoryGameRepository implements GameRepository {
     // identico — sem isso o duble divergiria do banco em teste rapido.
     const matching = [...this.games.values()]
       .filter((stored) => stored.game.playerId === playerId)
-      .map((stored) => ({ ...stored.game }))
+      .map((stored) => cloneGame(stored.game))
       .reverse()
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     const sliced = matching.slice(offset);
@@ -103,7 +121,7 @@ export class InMemoryGameRepository implements GameRepository {
       return null;
     }
     return {
-      game: { ...stored.game },
+      game: cloneGame(stored.game),
       moves: stored.moves.map((move) => ({ ...move })),
     };
   }
@@ -122,7 +140,12 @@ export class InMemoryGameRepository implements GameRepository {
       return { ok: false, reason: 'ply_conflict' };
     }
     stored.moves.push({ ...move });
-    stored.game = { ...stored.game, ...state, updatedAt: new Date() };
+    stored.game = {
+      ...stored.game,
+      ...state,
+      clock: cloneClock(state.clock),
+      updatedAt: new Date(),
+    };
     return { ok: true, move: { ...move } };
   }
 
@@ -138,7 +161,27 @@ export class InMemoryGameRepository implements GameRepository {
       );
     }
     stored.moves = stored.moves.filter((move) => move.ply < fromPly);
-    stored.game = { ...stored.game, ...state, updatedAt: new Date() };
+    stored.game = {
+      ...stored.game,
+      ...state,
+      clock: cloneClock(state.clock),
+      updatedAt: new Date(),
+    };
+  }
+
+  async updateState(id: GameId, state: GameStateFields): Promise<void> {
+    const stored = this.games.get(id);
+    if (stored === undefined) {
+      throw new Error(
+        `InMemoryGameRepository.updateState: partida nao encontrada: ${id}`,
+      );
+    }
+    stored.game = {
+      ...stored.game,
+      ...state,
+      clock: cloneClock(state.clock),
+      updatedAt: new Date(),
+    };
   }
 
   async deleteGame(playerId: PlayerId, id: GameId): Promise<boolean> {

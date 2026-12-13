@@ -14,6 +14,15 @@ import type {
   Uci,
 } from '@chesslab/chess-core';
 
+import type { ClockState, TimeControl } from './clock.js';
+
+/**
+ * Razao de fim de partida, incluindo queda de bandeira. `timeout` nasce aqui
+ * (nao no `chess-core`) porque fim por tempo nao e uma regra de xadrez: e
+ * decisao da camada de aplicacao, que e a autoridade sobre o relogio.
+ */
+export type GameEndReason = GameOverReason | 'timeout';
+
 /** Identificador de jogador, um UUID gerado no cliente (ADR-011). */
 export type PlayerId = string;
 
@@ -44,7 +53,15 @@ export interface GameRecord {
   currentFen: Fen;
   status: GameStatus;
   result: GameOutcome | null;
-  resultReason: GameOverReason | null;
+  resultReason: GameEndReason | null;
+  timeControl: TimeControl | null;
+  /**
+   * Estado do relogio (ADR-017). Null em partida sem controle de tempo. Fica
+   * no `GameRecord`, e nao so no `GameStateFields`, porque `appendMove` e
+   * `claimTimeout` precisam do relogio corrente para decidir sobre a bandeira
+   * antes de produzir o estado novo.
+   */
+  clock: ClockState | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -56,6 +73,11 @@ export interface MoveRecord {
   san: San;
   fenBefore: Fen;
   fenAfter: Fen;
+  /**
+   * Tempo que sobrou para quem fez esse lance, ja com o incremento somado.
+   * Null em partida sem relogio.
+   */
+  clockRemainingMs: number | null;
 }
 
 /** Campos derivados do estado corrente da partida, recalculados a cada mutacao. */
@@ -63,7 +85,8 @@ export interface GameStateFields {
   currentFen: Fen;
   status: GameStatus;
   result: GameOutcome | null;
-  resultReason: GameOverReason | null;
+  resultReason: GameEndReason | null;
+  clock: ClockState | null;
 }
 
 /** O que o dominio entrega para a persistencia criar uma partida. */
@@ -72,6 +95,7 @@ export interface GameSeed extends GameStateFields {
   playerColor: Color | null;
   engine: EngineMetadata | null;
   initialFen: Fen;
+  timeControl: TimeControl | null;
 }
 
 /** Entrada do usuario para iniciar uma partida nova. */
@@ -80,4 +104,5 @@ export interface CreateGameInput {
   playerColor?: Color | null;
   engine?: EngineMetadata | null;
   initialFen?: Fen;
+  timeControl?: TimeControl | null;
 }

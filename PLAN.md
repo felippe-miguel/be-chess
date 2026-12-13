@@ -1,7 +1,7 @@
 # ChessLab — Plano de Execução
 
-**Atualizado em:** 2026-11-27
-**Estado atual:** Milestone 3 concluída (jogo hot-seat, partida contra o computador e persistência de partidas)
+**Atualizado em:** 2026-12-03
+**Estado atual:** Milestone 4 concluída (jogo hot-seat, partida contra o computador, persistência de partidas e relógio de xadrez)
 
 Este documento é o **mapa de execução**: o que já está pronto, o que está
 pendente e qual é o próximo passo, feature por feature.
@@ -27,8 +27,8 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 | **M1** | Jogo hot-seat no navegador      | 1 + parte da 2      | ✅ concluída |
 | **M2** | Partida contra o computador     | 6 (antecipada)      | ✅ concluída |
 | **M3** | Persistência de partidas        | 2                   | ✅ concluída |
-| **M4** | Relógio de xadrez               | 2                   | ⬜ pendente  |
-| **M5** | Engine nativa + Analysis Worker | 3                   | ⬜ pendente  |
+| **M4** | Relógio de xadrez               | 2                   | ✅ concluída |
+| **M5** | Engine nativa + Analysis Worker | 3                   | ⬜ próxima   |
 | **M6** | Game Review + Centipawn Loss    | 3                   | ⬜ pendente  |
 | **M7** | Classificação de lances         | 4                   | ⬜ pendente  |
 | **M8** | Chess Coach (explicações)       | 4                   | ⬜ pendente  |
@@ -39,8 +39,8 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 (`game-review`, `move-classification`, `chess-coach`, `shared`) nascem junto com
 o código que os justifica (ADR-007).
 
-**Sinal de saúde atual:** `pnpm test` → 19 arquivos / 269 testes passando, mais
-10 pulados (a suíte de contrato do repositório Drizzle, que só roda com
+**Sinal de saúde atual:** `pnpm test` → 22 arquivos / 361 testes passando, mais
+19 pulados (a suíte de contrato do repositório Drizzle, que só roda com
 `DATABASE_TEST_URL` definida — ADR-014). `pnpm typecheck`, `pnpm lint`,
 `pnpm format:check` e `pnpm --filter @chesslab/web build` fazem parte do ciclo.
 
@@ -51,11 +51,12 @@ o código que os justifica (ADR-007).
 O detalhe de **o que** foi escrito está no código e no `git log`; aqui fica só
 o mapa, para localizar a origem de cada parte.
 
-| Milestone                             | Commits                                           | O que entrou                                                                                                                                                                                                                       | ADRs             |
-| ------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| **M1** Fundação e jogo hot-seat ✅    | `6d6eddb` `01aa142` `1dd0097` `de4da01` `2a174c8` | Monorepo pnpm, TS 6.x, ESLint/Prettier/Vitest, Compose `api`+`web`; `chess-core` (tipos puros, `ChessJsRules`, UCI, PGN); API Fastify com `/health`; tabuleiro interativo completo no `web`                                        | 001–004, 008–010 |
-| **M2** Partida contra o computador ✅ | `312f1b1` `bd0b45f`                               | `chess-engine` (interface agnóstica, parser UCI puro, ladder de força em Elo, adaptador WASM) + Stockfish 19 lite; setup de modo/lado/nível e turno da engine no `web`                                                             | 005, 006, 016    |
-| **M3** Persistência de partidas ✅    | `792242d`                                         | Postgres no Compose; `packages/database` (schema Drizzle + `GameRepository`); `packages/game-domain` (entidades e transições puras); endpoints de partida com revalidação no servidor; sync, retomada no boot e histórico no `web` | 011–015          |
+| Milestone                             | Commits                                           | O que entrou                                                                                                                                                                                                                                                                | ADRs             |
+| ------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| **M1** Fundação e jogo hot-seat ✅    | `6d6eddb` `01aa142` `1dd0097` `de4da01` `2a174c8` | Monorepo pnpm, TS 6.x, ESLint/Prettier/Vitest, Compose `api`+`web`; `chess-core` (tipos puros, `ChessJsRules`, UCI, PGN); API Fastify com `/health`; tabuleiro interativo completo no `web`                                                                                 | 001–004, 008–010 |
+| **M2** Partida contra o computador ✅ | `312f1b1` `bd0b45f`                               | `chess-engine` (interface agnóstica, parser UCI puro, ladder de força em Elo, adaptador WASM) + Stockfish 19 lite; setup de modo/lado/nível e turno da engine no `web`                                                                                                      | 005, 006, 016    |
+| **M3** Persistência de partidas ✅    | `792242d`                                         | Postgres no Compose; `packages/database` (schema Drizzle + `GameRepository`); `packages/game-domain` (entidades e transições puras); endpoints de partida com revalidação no servidor; sync, retomada no boot e histórico no `web`                                          | 011–015          |
+| **M4** Relógio de xadrez ✅           | _este commit_                                     | Modelo puro de relógio em `game-domain` (incremento, bandeira, `claimTimeout`); `time_control`/`clock` em `games` e `clock_remaining_ms` em `game_moves`; `POST /games/:id/timeout` e `serverNow` nas respostas; presets 1+0 / 3+2 / 10+0 e relógio dos dois lados no `web` | 017              |
 
 **Critério da M3 atingido:** criar partida → mover peças → recarregar a página →
 a partida volta no mesmo ponto, com modo, lado e nível restaurados.
@@ -80,16 +81,18 @@ Postgres real e os endpoints de partida respondem. O build do `web` estava
 quebrado por `tsconfig.base.json` ausente nas imagens — corrigido nos dois
 Dockerfiles (ver ADR-010).
 
-| Item                                                                                                                        | Onde                                    | Quando resolver                                  |
-| --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------ |
-| Imagem Docker da API roda TS via `tsx` com devDependencies (~795 MB)                                                        | ADR-001 / ADR-010                       | antes de deploy remoto                           |
-| Proxy `/api` do `vite.config.ts` vale só em `vite dev`                                                                      | ADR-010                                 | antes de deploy remoto                           |
-| Nenhum teste de renderização; Playwright ainda não entrou — já existe fluxo multi-tela (jogo + histórico) para justificá-lo | ADR-008                                 | M4                                               |
-| `x-player-id` identifica mas não autentica: um cliente pode enviar o id de outro e ler as partidas dele                     | ADR-011                                 | junto com autenticação (Fase 6)                  |
-| Elo dos degraus `novice` e `easy` é aproximação **não calibrada** — nenhuma partida de teste mediu rating real              | `packages/chess-engine/src/strength.ts` | quando houver partidas suficientes para calibrar |
-| Base de aberturas para a classificação `Book` é dependência de dados ainda não escolhida                                    | ARCHITECTURE § pendentes                | M7                                               |
-| Check de `games.result_reason` só aceita os `GameOverReason` do `chess-core` — fim por tempo exige novo valor e migration   | `packages/database/src/schema.ts`       | M4 (relógio)                                     |
-| TypeScript travado em 6.x porque `typescript-eslint` recusa a 7.x                                                           | ARCHITECTURE § pendentes                | revisar quando houver suporte                    |
+| Item                                                                                                                                                        | Onde                                         | Quando resolver                                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------ |
+| Imagem Docker da API roda TS via `tsx` com devDependencies (~795 MB)                                                                                        | ADR-001 / ADR-010                            | antes de deploy remoto                           |
+| Proxy `/api` do `vite.config.ts` vale só em `vite dev`                                                                                                      | ADR-010                                      | antes de deploy remoto                           |
+| Nenhum teste de renderização nem e2e, e **não haverá** por nossa mão: teste de interação com a tela é verificação manual do Felippe, não trabalho de agente | ADR-008                                      | não se aplica (decidido na M4)                   |
+| `x-player-id` identifica mas não autentica: um cliente pode enviar o id de outro e ler as partidas dele                                                     | ADR-011                                      | junto com autenticação (Fase 6)                  |
+| Elo dos degraus `novice` e `easy` é aproximação **não calibrada** — nenhuma partida de teste mediu rating real                                              | `packages/chess-engine/src/strength.ts`      | quando houver partidas suficientes para calibrar |
+| Base de aberturas para a classificação `Book` é dependência de dados ainda não escolhida                                                                    | ARCHITECTURE § pendentes                     | M7                                               |
+| Partida cronometrada não joga offline: sem API não há relógio autoritativo, e o tabuleiro trava até a sincronização voltar (ADR-017)                        | `apps/web/src/features/game/clockDisplay.ts` | se incomodar no uso real                         |
+| Bandeira caída com material insuficiente para dar mate deveria ser empate, não derrota — hoje é sempre derrota de quem caiu                                 | `packages/game-domain/src/game.ts`           | quando alguém reclamar                           |
+| Partida contra a engine: se a bandeira do Stockfish cai, ninguém reivindica o fim (ADR-017)                                                                 | ADR-017                                      | Fase 6 (multiplayer)                             |
+| TypeScript travado em 6.x porque `typescript-eslint` recusa a 7.x                                                                                           | ARCHITECTURE § pendentes                     | revisar quando houver suporte                    |
 
 ---
 
@@ -106,17 +109,28 @@ foi removido depois da conclusão: o contrato real vive no schema
 e nas transições (`packages/game-domain/src/game.ts`), que são a fonte de
 verdade a partir de agora.
 
-## 4.2. M4 — Relógio de xadrez ⬅ **próxima milestone**
+## 4.2. M4 — Relógio de xadrez ✅ **concluída**
 
-**Objetivo.** Controle de tempo real, previsto no `review.md` §2.1 e ainda não iniciado.
+**Objetivo.** Controle de tempo real, previsto no `review.md` §2.1.
 
-1. [ ] Modelo puro de relógio (incremento, queda de bandeira), testável em Node
-2. [ ] Controles de tempo: bullet / blitz / rápida / sem relógio
-3. [ ] Encerrar partida por tempo, com `result` correto
-4. [ ] Persistir `time_control` na partida e `clock_remaining` por lance
-5. [ ] UI de relógio para os dois lados, indicando qual está correndo
+1. [x] Modelo puro de relógio (incremento, queda de bandeira), testável em Node
+2. [x] Controles de tempo: bullet 1+0 / blitz 3+2 / rápida 10+0 / sem relógio
+3. [x] Encerrar partida por tempo, com `result` correto
+4. [x] Persistir `time_control` na partida e `clock_remaining_ms` por lance
+5. [x] UI de relógio para os dois lados, indicando qual está correndo
 
-## 4.3. M5 — Engine nativa + Analysis Worker
+**A decisão que organizou a milestone** está no ADR-017: o servidor é a
+autoridade sobre o tempo, e a bandeira cai por reivindicação verificada
+(`POST /games/:id/timeout`), sem timer no servidor. O cliente interpola o
+relógio apenas para exibir, calibrado pelo `serverNow` de cada resposta.
+
+**Verificação por fazer (manual, do Felippe).** O relógio na tela — correndo,
+trocando de lado, incremento, bandeira — não tem cobertura automatizada: é
+teste de interação, feito à mão no navegador. O que está coberto por teste é o
+código: 361 testes, incluindo o modelo puro de relógio, a ida e volta no
+repositório e os endpoints via `inject()`.
+
+## 4.3. M5 — Engine nativa + Analysis Worker ⬅ **próxima milestone**
 
 **Objetivo.** Rodar Stockfish fora do navegador e consumir análises de uma fila.
 
