@@ -503,6 +503,45 @@ no caminho (ADR-007). Também descartado persistir a análise "só para não per
 no F5" — seria a tabela nascendo antes do formato estar validado, que é
 exatamente o que esta inversão evita.
 
+## ADR-019 — A barra lateral é agrupada em abas, e cada bloco comprime com `<details>`
+
+**Contexto.** A barra lateral acumulou sete blocos soltos numa coluna só
+(configuração, engine, relógio, status, controles, lances, review, PGN). Com o
+review da M5 ela passou a exigir rolagem para chegar ao PGN, e blocos que só
+interessam em um momento da sessão — configurar partida nova, analisar a
+partida terminada — disputavam espaço com os que interessam a cada lance.
+
+**Decisão.** Agrupar os blocos em três abas (`sideTabsModel.ts`): **Partida**
+(default: relógio, controles, lances, PGN), **Review** (review, navegação,
+lances) e **Novo jogo** (configuração, ações). Cada bloco virou um acordeão
+`SidePanelSection`, implementado com `<details>/<summary>` nativo. Status da
+partida, banner da engine e rodapé de API ficam **fora** das abas, sempre
+visíveis. Um bloco pode aparecer em mais de uma aba — lances e navegação
+aparecem em duas —, porque todo o estado do jogo vive no `GameView` e o bloco
+é só renderização.
+
+**Justificativa.** `<details>` nativo entrega expandir/recolher, foco e teclado
+sem um único `useState` nem `aria-expanded` escrito à mão; o estado de aberto/
+fechado é do DOM. A aba ativa é o único estado novo em React, e não é
+persistido — persistir custaria um campo novo no schema de preferências por um
+ganho que ninguém pediu (mesma régua do ADR-007 aplicada a feature). O status
+sair das abas é o ponto que não é estético: esconder "vez das brancas" ou
+"xeque" atrás da aba errada seria perder informação do jogo em curso.
+
+**Consequências.** Os atalhos de teclado da navegação saíram do componente de
+botões para `useHistoryKeys`, montado uma vez pelo `GameView`: com abas, o
+bloco de navegação pode não estar na tela, e as setas precisam funcionar de
+qualquer jeito. O `GameControls` ficou só com as ações (novo jogo, desfazer,
+girar) e a navegação virou `MoveNavigation`. A moldura dos blocos antigos é
+neutralizada dentro de `.panel-section-body`, para não empilhar duas bordas.
+
+**Descartado.** Acordeão em React com estado próprio e persistência em
+`localStorage` — mais código e um schema novo para recriar o que o `<details>`
+já faz. Também descartado deixar o status dentro da aba "Partida": economiza um
+bloco e esconde o estado do jogo.
+
+---
+
 ---
 
 ## Decisões pendentes

@@ -4,7 +4,9 @@ import type { AppliedMove, Fen, Uci } from '@chesslab/chess-core';
 
 import { MATE_SCORE_CP } from './evaluation.js';
 import {
+  analysisAtPly,
   buildMoveReviews,
+  evalBarWhiteShare,
   formatEvaluation,
   graphGeometry,
   positionsToAnalyze,
@@ -302,5 +304,56 @@ describe('formatEvaluation', () => {
 
   it('does not mistake a huge material advantage for mate', () => {
     expect(formatEvaluation(1_000)).toBe('+10.0');
+  });
+});
+
+describe('evalBarWhiteShare', () => {
+  it('coloca o equilibrio no meio da barra', () => {
+    expect(evalBarWhiteShare(0)).toBe(0.5);
+  });
+
+  it('encosta nas pontas no limite da escala, e nao passa dela', () => {
+    expect(evalBarWhiteShare(1_000)).toBe(1);
+    expect(evalBarWhiteShare(-1_000)).toBe(0);
+    // Mate usa o mesmo teto do grafico: encosta, nao estoura.
+    expect(evalBarWhiteShare(MATE_SCORE_CP)).toBe(1);
+    expect(evalBarWhiteShare(-MATE_SCORE_CP)).toBe(0);
+  });
+
+  it('e simetrica e monotonica', () => {
+    expect(evalBarWhiteShare(500)).toBe(0.75);
+    expect(evalBarWhiteShare(-500)).toBe(0.25);
+    expect(evalBarWhiteShare(200)).toBeGreaterThan(evalBarWhiteShare(100));
+  });
+
+  it('concorda com o grafico na mesma avaliacao', () => {
+    // A barra e a leitura do grafico no ply exibido: a fatia das brancas tem
+    // de ser a mesma coisa que a altura do ponto, so invertida (no SVG o eixo
+    // Y cresce para baixo).
+    const height = 100;
+    const analyses: PositionAnalysis[] = [
+      { ply: 0, fen: 'x' as Fen, cpWhitePov: 300, bestMove: null, depth: 12 },
+    ];
+    const { points } = graphGeometry(analyses, 10, height);
+    const point = points[0];
+
+    expect(point).toBeDefined();
+    expect(1 - (point?.y ?? 0) / height).toBeCloseTo(evalBarWhiteShare(300), 10);
+  });
+});
+
+describe('analysisAtPly', () => {
+  const analyses: PositionAnalysis[] = [
+    { ply: 0, fen: 'a' as Fen, cpWhitePov: 10, bestMove: null, depth: 12 },
+    { ply: 2, fen: 'b' as Fen, cpWhitePov: -20, bestMove: null, depth: 12 },
+  ];
+
+  it('acha pelo ply, nao pela posicao na lista', () => {
+    expect(analysisAtPly(analyses, 2)?.cpWhitePov).toBe(-20);
+  });
+
+  it('devolve undefined para ply ainda nao analisado', () => {
+    expect(analysisAtPly(analyses, 1)).toBeUndefined();
+    expect(analysisAtPly([], 0)).toBeUndefined();
   });
 });

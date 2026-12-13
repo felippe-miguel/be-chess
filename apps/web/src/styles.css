@@ -18,6 +18,12 @@
   --radius-lg: 14px;
 
   --font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+
+  /* Altura util para o tabuleiro: a viewport menos o padding vertical do
+     `.game-view` (1.5rem em cima e embaixo). `dvh` e nao `vh` porque no
+     celular a barra do navegador entra na conta de `vh` e o tabuleiro
+     passava da tela. Mantenha em sincronia com aquele padding. */
+  --board-max-size: calc(100dvh - 3rem);
 }
 
 * {
@@ -106,15 +112,96 @@ h3 {
   margin: 0 auto;
 }
 
-.board-container {
-  width: min(72vh, 640px);
+/* A conta de largura mora na COLUNA (barra de vantagem + tabuleiro), nao no
+   tabuleiro: e a coluna que e filha da linha do `.game-view`, entao e o
+   tamanho dela que tem de caber na tela. O tabuleiro ocupa o que sobra dela
+   e continua quadrado via `aspect-ratio`. */
+.board-column {
+  /* `flex: 0 1 auto` e deliberado: com `flex-grow: 1` a coluna esticava para
+     toda a largura livre da linha — a largura do flex vence a `width`
+     declarada — e o `aspect-ratio: 1` do tabuleiro transformava essa largura
+     extra em altura, deixando a pagina mais alta que a tela em monitor
+     largo. */
+  flex: 0 1 auto;
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  /* O teto de 880px quase nunca manda: em tela normal quem decide e a altura
+     disponivel (`--board-max-size`). Ele existe so para monitor muito alto,
+     onde um tabuleiro de 1200px seria desconfortavel. */
+  width: min(var(--board-max-size), 880px);
   min-width: 320px;
-  max-width: 100%;
+  /* Reserva a largura minima da barra lateral (300px) mais o gap (1.5rem).
+     Sem isto, numa janela estreita e alta o tabuleiro ficaria largo demais
+     para a linha, a barra lateral quebraria para baixo dele e a rolagem
+     voltaria — pelo caminho oposto ao que o `--board-max-size` evita. */
+  max-width: calc(100% - 324px);
+}
+
+.board-container {
+  flex: 1 1 auto;
+  min-width: 0;
   aspect-ratio: 1;
   border-radius: var(--radius-lg);
   overflow: hidden;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  flex: 1 1 420px;
+}
+
+/* Barra de vantagem: a altura vem do `align-items: stretch` da coluna, ou
+   seja, acompanha o tabuleiro sem nenhuma conta repetida. */
+.eval-bar {
+  position: relative;
+  flex: 0 0 22px;
+  /* O fundo e a fatia das pretas; a das brancas e desenhada por cima. */
+  background: #1d232c;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.eval-bar-empty {
+  background: var(--color-surface);
+}
+
+.eval-bar-white {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: #e8ecf1;
+  transition: height 180ms ease;
+}
+
+.eval-bar-flipped .eval-bar-white {
+  top: 0;
+  bottom: auto;
+}
+
+.eval-bar-value {
+  position: absolute;
+  right: 0;
+  left: 0;
+  text-align: center;
+  font-size: 0.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.eval-bar-value-bottom {
+  bottom: 0.2rem;
+}
+
+.eval-bar-value-top {
+  top: 0.2rem;
+}
+
+.eval-bar-value-on-white {
+  color: #11161c;
+}
+
+.eval-bar-value-on-black {
+  color: var(--color-text);
 }
 
 .side-panel {
@@ -133,14 +220,128 @@ h3 {
     padding: 1rem;
   }
 
-  .board-container {
-    width: min(90vw, 90vh);
+  .board-column {
+    /* Em coluna, o tabuleiro e a barra lateral empilham e a pagina rola de
+       qualquer jeito; aqui manda a largura — e nao ha barra lateral ao lado
+       para reservar espaco. */
+    width: min(90vw, 90dvh);
+    max-width: 100%;
   }
 
   .side-panel {
     width: 100%;
     max-width: 640px;
   }
+}
+
+/* Abas e blocos comprimiveis da barra lateral */
+
+.side-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.side-tab {
+  flex: 1 1 0;
+  padding: 0.45rem 0.5rem;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.side-tab-active {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border-color: var(--color-border);
+}
+
+.side-tab-active:hover:not(:disabled) {
+  background: var(--color-surface-raised);
+  border-color: var(--color-border);
+}
+
+.panel-section {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.panel-section-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.9rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  user-select: none;
+}
+
+/* Esconde o triangulo nativo nos dois motores e desenha o nosso. */
+.panel-section-summary::-webkit-details-marker {
+  display: none;
+}
+
+.panel-section-summary::before {
+  content: '';
+  width: 0;
+  height: 0;
+  border-left: 5px solid currentColor;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 120ms ease;
+}
+
+.panel-section[open] > .panel-section-summary::before {
+  transform: rotate(90deg);
+}
+
+.panel-section-summary:hover {
+  color: var(--color-text);
+}
+
+.panel-section-title {
+  flex: 1 1 auto;
+}
+
+.panel-section-hint {
+  font-size: 0.75rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.panel-section-body {
+  padding: 0 0.9rem 0.9rem;
+}
+
+/* Cada bloco tinha a propria moldura quando era solto na barra lateral;
+   dentro de um acordeao a moldura e do `<details>`, entao a interna sai para
+   nao empilhar duas bordas. As regras originais continuam valendo onde o
+   bloco for usado fora de uma secao. */
+.panel-section-body > .game-setup,
+.panel-section-body > .game-controls,
+.panel-section-body > .move-list,
+.panel-section-body > .pgn-panel,
+.panel-section-body > .review-panel {
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+}
+
+.panel-section-note {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--color-text-muted);
 }
 
 /* Clock panel */
@@ -599,13 +800,8 @@ h3 {
 .review-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 0.6rem;
-}
-
-.review-header h3 {
-  margin: 0;
-  font-size: 0.95rem;
 }
 
 .review-hint,

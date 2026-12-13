@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ClockDto } from '../../services/api.js';
 import {
   acceptsMoveNow,
+  describeMissingClock,
   describeTimeout,
   flaggedColorAt,
   flaggedColorFromResult,
@@ -213,5 +214,22 @@ describe('acceptsMoveNow', () => {
   it('partida cronometrada aceita lance com a sincronizacao em dia', () => {
     expect(acceptsMoveNow(true, 'synced')).toBe(true);
     expect(acceptsMoveNow(true, 'idle')).toBe(true);
+  });
+});
+
+describe('describeMissingClock', () => {
+  it('explica a partida sem controle de tempo antes de falar da API', () => {
+    // Mesmo com a API no ar, uma partida sem controle de tempo nunca teria
+    // relogio: essa causa vem primeiro.
+    expect(describeMissingClock(false, true)).toContain('nao tem relogio');
+    expect(describeMissingClock(false, false)).toContain('nao tem relogio');
+  });
+
+  it('aponta a API quando a partida tem controle de tempo mas o servidor nao responde', () => {
+    expect(describeMissingClock(true, false)).toContain('API');
+  });
+
+  it('fala de sincronizacao quando ha controle de tempo e a API esta online', () => {
+    expect(describeMissingClock(true, true)).toContain('Sincronizando');
   });
 });

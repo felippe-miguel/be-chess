@@ -50,8 +50,9 @@ export function ReviewPanel({
 
   return (
     <section className="review-panel">
+      {/* O titulo do bloco e do acordeao que envolve este painel (ver
+          `SidePanelSection` em `GameView.tsx`); aqui fica so a acao. */}
       <header className="review-header">
-        <h3>Review da partida</h3>
         {isRunning ? (
           <button type="button" onClick={cancel}>
             Interromper
