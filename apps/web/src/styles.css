@@ -583,3 +583,164 @@ h3 {
   color: var(--color-danger);
   border-color: var(--color-danger);
 }
+
+/* Review panel */
+
+.review-panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.review-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.review-header h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.review-hint,
+.review-progress {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.review-error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-danger);
+}
+
+.eval-graph {
+  width: 100%;
+  height: 80px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  display: block;
+}
+
+.eval-graph-white {
+  fill: #e8ecf1;
+  opacity: 0.12;
+}
+
+.eval-graph-black {
+  fill: #000;
+  opacity: 0.25;
+}
+
+.eval-graph-zero {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.eval-graph-line {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.eval-graph-cursor {
+  stroke: var(--color-warning);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.eval-graph-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.review-current {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.review-current-eval {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: 1rem;
+}
+
+.review-current-detail {
+  color: var(--color-text-muted);
+}
+
+.review-summary {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.review-summary th,
+.review-summary td {
+  text-align: left;
+  padding: 0.2rem 0.3rem;
+}
+
+.review-summary thead th {
+  color: var(--color-text-muted);
+  font-weight: 500;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.review-summary tbody td {
+  font-variant-numeric: tabular-nums;
+}
+
+.review-worst h4 {
+  margin: 0 0 0.3rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.review-worst ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.review-worst-move {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  padding: 0.3rem 0.5rem;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.review-worst-move:hover {
+  border-color: var(--color-accent);
+}
+
+.review-worst-cpl {
+  color: var(--color-danger);
+  font-variant-numeric: tabular-nums;
+}

@@ -1,7 +1,7 @@
 # ChessLab — Plano de Execução
 
-**Atualizado em:** 2026-12-03
-**Estado atual:** Milestone 4 concluída (jogo hot-seat, partida contra o computador, persistência de partidas e relógio de xadrez)
+**Atualizado em:** 2026-12-13
+**Estado atual:** Milestone 5 implementada (jogo hot-seat, partida contra o computador, persistência de partidas, relógio de xadrez e review da partida no navegador), aguardando verificação manual
 
 Este documento é o **mapa de execução**: o que já está pronto, o que está
 pendente e qual é o próximo passo, feature por feature.
@@ -22,24 +22,24 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 
 # 1. Panorama
 
-| #      | Milestone                       | Fase do `review.md` | Status       |
-| ------ | ------------------------------- | ------------------- | ------------ |
-| **M1** | Jogo hot-seat no navegador      | 1 + parte da 2      | ✅ concluída |
-| **M2** | Partida contra o computador     | 6 (antecipada)      | ✅ concluída |
-| **M3** | Persistência de partidas        | 2                   | ✅ concluída |
-| **M4** | Relógio de xadrez               | 2                   | ✅ concluída |
-| **M5** | Engine nativa + Analysis Worker | 3                   | ⬜ próxima   |
-| **M6** | Game Review + Centipawn Loss    | 3                   | ⬜ pendente  |
-| **M7** | Classificação de lances         | 4                   | ⬜ pendente  |
-| **M8** | Chess Coach (explicações)       | 4                   | ⬜ pendente  |
-| **M9** | Player Analytics                | 5                   | ⬜ pendente  |
+| #      | Milestone                   | Fase do `review.md` | Status       |
+| ------ | --------------------------- | ------------------- | ------------ |
+| **M1** | Jogo hot-seat no navegador  | 1 + parte da 2      | ✅ concluída |
+| **M2** | Partida contra o computador | 6 (antecipada)      | ✅ concluída |
+| **M3** | Persistência de partidas    | 2                   | ✅ concluída |
+| **M4** | Relógio de xadrez           | 2                   | ✅ concluída |
+| **M5** | Review no navegador         | 3                   | ✅ concluída |
+| **M6** | Análise no servidor         | 3                   | ⬜ próxima   |
+| **M7** | Classificação de lances     | 4                   | ⬜ pendente  |
+| **M8** | Chess Coach (explicações)   | 4                   | ⬜ pendente  |
+| **M9** | Player Analytics            | 5                   | ⬜ pendente  |
 
 **Pacotes:** de oito previstos no `review.md`, **quatro existem** —
 `chess-core`, `chess-engine`, `game-domain` e `database`. Os demais
 (`game-review`, `move-classification`, `chess-coach`, `shared`) nascem junto com
 o código que os justifica (ADR-007).
 
-**Sinal de saúde atual:** `pnpm test` → 22 arquivos / 361 testes passando, mais
+**Sinal de saúde atual:** `pnpm test` → 24 arquivos / 415 testes passando, mais
 19 pulados (a suíte de contrato do repositório Drizzle, que só roda com
 `DATABASE_TEST_URL` definida — ADR-014). `pnpm typecheck`, `pnpm lint`,
 `pnpm format:check` e `pnpm --filter @chesslab/web build` fazem parte do ciclo.
@@ -81,18 +81,20 @@ Postgres real e os endpoints de partida respondem. O build do `web` estava
 quebrado por `tsconfig.base.json` ausente nas imagens — corrigido nos dois
 Dockerfiles (ver ADR-010).
 
-| Item                                                                                                                                                        | Onde                                         | Quando resolver                                  |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------ |
-| Imagem Docker da API roda TS via `tsx` com devDependencies (~795 MB)                                                                                        | ADR-001 / ADR-010                            | antes de deploy remoto                           |
-| Proxy `/api` do `vite.config.ts` vale só em `vite dev`                                                                                                      | ADR-010                                      | antes de deploy remoto                           |
-| Nenhum teste de renderização nem e2e, e **não haverá** por nossa mão: teste de interação com a tela é verificação manual do Felippe, não trabalho de agente | ADR-008                                      | não se aplica (decidido na M4)                   |
-| `x-player-id` identifica mas não autentica: um cliente pode enviar o id de outro e ler as partidas dele                                                     | ADR-011                                      | junto com autenticação (Fase 6)                  |
-| Elo dos degraus `novice` e `easy` é aproximação **não calibrada** — nenhuma partida de teste mediu rating real                                              | `packages/chess-engine/src/strength.ts`      | quando houver partidas suficientes para calibrar |
-| Base de aberturas para a classificação `Book` é dependência de dados ainda não escolhida                                                                    | ARCHITECTURE § pendentes                     | M7                                               |
-| Partida cronometrada não joga offline: sem API não há relógio autoritativo, e o tabuleiro trava até a sincronização voltar (ADR-017)                        | `apps/web/src/features/game/clockDisplay.ts` | se incomodar no uso real                         |
-| Bandeira caída com material insuficiente para dar mate deveria ser empate, não derrota — hoje é sempre derrota de quem caiu                                 | `packages/game-domain/src/game.ts`           | quando alguém reclamar                           |
-| Partida contra a engine: se a bandeira do Stockfish cai, ninguém reivindica o fim (ADR-017)                                                                 | ADR-017                                      | Fase 6 (multiplayer)                             |
-| TypeScript travado em 6.x porque `typescript-eslint` recusa a 7.x                                                                                           | ARCHITECTURE § pendentes                     | revisar quando houver suporte                    |
+| Item                                                                                                                                                        | Onde                                            | Quando resolver                                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------ |
+| Imagem Docker da API roda TS via `tsx` com devDependencies (~795 MB)                                                                                        | ADR-001 / ADR-010                               | antes de deploy remoto                           |
+| Proxy `/api` do `vite.config.ts` vale só em `vite dev`                                                                                                      | ADR-010                                         | antes de deploy remoto                           |
+| Nenhum teste de renderização nem e2e, e **não haverá** por nossa mão: teste de interação com a tela é verificação manual do Felippe, não trabalho de agente | ADR-008                                         | não se aplica (decidido na M4)                   |
+| `x-player-id` identifica mas não autentica: um cliente pode enviar o id de outro e ler as partidas dele                                                     | ADR-011                                         | junto com autenticação (Fase 6)                  |
+| Elo dos degraus `novice` e `easy` é aproximação **não calibrada** — nenhuma partida de teste mediu rating real                                              | `packages/chess-engine/src/strength.ts`         | quando houver partidas suficientes para calibrar |
+| Base de aberturas para a classificação `Book` é dependência de dados ainda não escolhida                                                                    | ARCHITECTURE § pendentes                        | M7                                               |
+| Partida cronometrada não joga offline: sem API não há relógio autoritativo, e o tabuleiro trava até a sincronização voltar (ADR-017)                        | `apps/web/src/features/game/clockDisplay.ts`    | se incomodar no uso real                         |
+| Bandeira caída com material insuficiente para dar mate deveria ser empate, não derrota — hoje é sempre derrota de quem caiu                                 | `packages/game-domain/src/game.ts`              | quando alguém reclamar                           |
+| Partida contra a engine: se a bandeira do Stockfish cai, ninguém reivindica o fim (ADR-017)                                                                 | ADR-017                                         | Fase 6 (multiplayer)                             |
+| TypeScript travado em 6.x porque `typescript-eslint` recusa a 7.x                                                                                           | ARCHITECTURE § pendentes                        | revisar quando houver suporte                    |
+| Review roda na aba e não é persistido: recarregar a página descarta a análise, e partida longa no celular sofre                                             | `apps/web/src/features/review/useGameReview.ts` | M6 (análise no servidor)                         |
+| Review usa `MultiPV 1`, então não há segunda nem terceira linha — `Great` e `Brilliant` dependem disso                                                      | `apps/web/src/features/review/useGameReview.ts` | M6, junto com a engine nativa                    |
 
 ---
 
@@ -130,35 +132,54 @@ teste de interação, feito à mão no navegador. O que está coberto por teste 
 código: 361 testes, incluindo o modelo puro de relógio, a ida e volta no
 repositório e os endpoints via `inject()`.
 
-## 4.3. M5 — Engine nativa + Analysis Worker ⬅ **próxima milestone**
+## 4.3. M5 — Review no navegador ✅ **implementada, aguardando verificação**
 
-**Objetivo.** Rodar Stockfish fora do navegador e consumir análises de uma fila.
+**Objetivo.** Avaliar os lances de uma partida e mostrar isso na tela, com o
+mínimo de infraestrutura — é a fatia que valida se o review serve para alguma
+coisa antes de pagar por worker, fila e tabela.
 
-1. [ ] Adaptador nativo via stdio reaproveitando **o mesmo parser UCI** já testado
-2. [ ] Stockfish nativo na imagem Docker (`node:24-slim` foi escolhido justamente para evitar musl)
-3. [ ] `MultiPV 3` configurável — necessário para `Best`/`Great`/`Brilliant` (ADR-006)
+1. [x] Normalização de avaliação para **centipawns do ponto de vista das brancas** (ADR-005)
+2. [x] Análise de **N+1 posições** para N lances, não 2N (ADR-006)
+3. [x] Cálculo de Centipawn Loss, com testes dedicados
+4. [x] Casos especiais cobertos: mate forçado, mate já no tabuleiro, empate, inversão de vantagem, avaliação extrema (teto de ±1000 cp)
+5. [x] Execução no navegador com o Stockfish WASM que já existe, em profundidade fixa, com progresso e interrupção
+6. [x] UI: gráfico de avaliação navegável, médias por lado e piores lances
+
+**A decisão que organizou a milestone** está no ADR-018: a M5 e a M6 trocaram
+de lugar. O review roda no navegador, sem persistência, e os módulos puros
+vivem em `apps/web/src/features/review/` até a M6 movê-los para um pacote.
+
+**O que esta milestone deliberadamente não faz:** a análise não sobrevive ao
+F5, não roda em lote nem fora da aba, e usa `MultiPV 1` — então `Great` e
+`Brilliant`, que precisam da segunda e terceira linha, seguem fora de alcance
+até a M7. Classificação de lances também não entra aqui.
+
+**Verificação por fazer (manual, do Felippe).** Rodar o review numa partida de
+verdade e conferir: o gráfico acompanha o que aconteceu na partida; clicar no
+gráfico e em "piores lances" navega para o ply certo; um lance ruim conhecido
+aparece com CPL alto; interromper no meio não trava a aba; jogar um lance novo
+descarta a análise anterior.
+
+## 4.4. M6 — Análise no servidor (engine nativa + worker) ⬅ **próxima milestone**
+
+**Objetivo.** Tirar a análise da aba do usuário: Stockfish nativo, fila e
+análise persistida. Só faz sentido depois que a M5 provou o formato do dado.
+
+1. [ ] Mover os módulos puros do review para `packages/game-review` (o código que justifica o pacote passa a existir — ADR-007)
+2. [ ] Adaptador nativo via stdio reaproveitando **o mesmo parser UCI** já testado
+3. [ ] Stockfish nativo na imagem Docker (`node:24-slim` foi escolhido justamente para evitar musl)
+4. [ ] `MultiPV 3` configurável — necessário para `Best`/`Great`/`Brilliant` (ADR-006)
        e também para a camada de **erro deliberado** dos níveis fracos: escolher
        ocasionalmente uma linha pior simula rating baixo de forma mais convincente
        que a profundidade limitada da ADR-016, se esta se mostrar forte demais
-4. [ ] Controle e **interrupção** de análise em andamento
-5. [ ] `apps/analysis-worker` como processo independente
-6. [ ] Fila com `pg-boss` (usa o Postgres já existente, sem Redis)
-7. [ ] Tabela `game_analysis` com estados `PENDING` → `PROCESSING` → `COMPLETED` / `FAILED` / `CANCELLED`
-8. [ ] Registrar `engine_name`, `engine_version`, `engine_depth`, `engine_config` — reprodutibilidade
-9. [ ] `POST /api/v1/games/:id/analyses` enfileira e **retorna imediatamente**; progresso por polling
-
-## 4.4. M6 — Game Review + Centipawn Loss
-
-**Objetivo.** Para uma partida salva, obter avaliação e melhor lance de cada ply.
-
-1. [ ] `packages/game-review`: orquestra `chess-core` + `chess-engine`, sem conhecer Stockfish
-2. [ ] Analisar **N+1 posições** para N lances, não 2N (ADR-006)
-3. [ ] Normalizar toda avaliação persistida para **centipawns do ponto de vista das brancas** (ADR-005)
-4. [ ] Cálculo de Centipawn Loss, com testes dedicados
-5. [ ] Tratar casos especiais: mate forçado, empate, avaliações extremas, inversão de vantagem, profundidades diferentes
-6. [ ] Tabela `move_analysis` (avaliação antes/depois, CPL, melhor lance, PV, profundidade)
-7. [ ] Progresso incremental, para a UI acompanhar
-8. [ ] UI: gráfico de avaliação e navegação com avaliação por lance
+5. [ ] Controle e **interrupção** de análise em andamento
+6. [ ] `apps/analysis-worker` como processo independente
+7. [ ] Fila com `pg-boss` (usa o Postgres já existente, sem Redis)
+8. [ ] Tabela `game_analysis` com estados `PENDING` → `PROCESSING` → `COMPLETED` / `FAILED` / `CANCELLED`
+9. [ ] Tabela `move_analysis` (avaliação antes/depois, CPL, melhor lance, PV, profundidade) — formato já conhecido pelo uso na M5
+10. [ ] Registrar `engine_name`, `engine_version`, `engine_depth`, `engine_config` — reprodutibilidade
+11. [ ] `POST /api/v1/games/:id/analyses` enfileira e **retorna imediatamente**; progresso por polling
+12. [ ] UI passa a consumir a análise salva, com o review do navegador como fallback offline
 
 ## 4.5. M7 — Classificação de lances
 
