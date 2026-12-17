@@ -2,20 +2,29 @@
  * Lista de lances em estilo PGN. Cada lance e um botao que navega para
  * aquele ply via `goToPly`; a celula correspondente ao `viewPly` atual e
  * destacada e rolada para a vista automaticamente.
+ *
+ * Quando o review ja classificou um lance, o simbolo da categoria aparece ao
+ * lado do SAN. Sem review, a lista continua exatamente como antes.
  */
 import { useEffect, useRef } from 'react';
 
 import type { AppliedMove } from '@chesslab/chess-core';
 
+import {
+  CLASSIFICATION_DISPLAY,
+  type MoveClassification,
+} from '../review/classification.js';
 import { groupMovesByTurn } from './moveResolution.js';
 
 interface MoveListProps {
   history: AppliedMove[];
   viewPly: number;
   goToPly: (ply: number) => void;
+  /** Classificacao por ply; vazio enquanto o review nao rodou. */
+  classifications?: ReadonlyMap<number, MoveClassification>;
 }
 
-export function MoveList({ history, viewPly, goToPly }: MoveListProps) {
+export function MoveList({ history, viewPly, goToPly, classifications }: MoveListProps) {
   const activeRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -34,6 +43,9 @@ export function MoveList({ history, viewPly, goToPly }: MoveListProps) {
 
   function renderMoveButton(move: AppliedMove) {
     const isActive = move.ply === viewPly;
+    const classification = classifications?.get(move.ply);
+    const display =
+      classification === undefined ? null : CLASSIFICATION_DISPLAY[classification];
     return (
       <button
         type="button"
@@ -44,6 +56,15 @@ export function MoveList({ history, viewPly, goToPly }: MoveListProps) {
         }}
       >
         {move.san}
+        {display !== null && classification !== undefined ? (
+          <span
+            className={`move-mark move-mark-${classification}`}
+            title={display.label}
+            aria-label={display.label}
+          >
+            {display.symbol}
+          </span>
+        ) : null}
       </button>
     );
   }

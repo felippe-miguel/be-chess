@@ -1,0 +1,233 @@
+/**
+ * Classificacao da qualidade de cada lance e precisao da partida.
+ *
+ * Puro e testavel em Node (ADR-008): recebe avaliacoes ja normalizadas para a
+ * convencao das brancas (ADR-005) e devolve rotulos. Nao conhece React,
+ * engine nem HTTP.
+ *
+ * Os limiares sao parametro, nunca constante hardcoded no meio da logica
+ * (`review.md` §2.5): calibrar "o que e um erro grave" e trabalho de olhar
+ * partida real, e isso vai mudar.
+ *
+ * **Esta fatia cobre apenas o que o CPL e o contexto da posicao revelam.**
+ * `Great` e `Brilliant` dependem da segunda e da terceira linha da engine
+ * (MultiPV) e `Book` depende de uma base de aberturas ainda nao escolhida —
+ * as tres ficam de fora por enquanto, e nao por esquecimento.
+ */
+import type { Color } from '@chesslab/chess-core';
+
+import { clampCp } from './evaluation.js';
+
+/**
+ * Rotulo de um lance. A ordem desta uniao e do melhor para o pior, e
+ * `CLASSIFICATION_ORDER` a reproduz para a UI.
+ */
+export type MoveClassification =
+  | 'best'
+  | 'excellent'
+  | 'good'
+  | 'inaccuracy'
+  | 'mistake'
+  | 'blunder'
+  | 'missed-win'
+  | 'forced';
+
+/**
+ * Limiares de Centipawn Loss, em centipeoes. Cada campo e o **teto** da
+ * categoria: um lance com CPL ate `excellentCpl` e `excellent`, e assim por
+ * diante. Acima de `mistakeCpl` o lance e `blunder`.
+ */
+export interface ClassificationThresholds {
+  readonly excellentCpl: number;
+  readonly goodCpl: number;
+  readonly inaccuracyCpl: number;
+  readonly mistakeCpl: number;
+  /**
+   * A partir de quantos centipeoes a posicao conta como **ganha**. Usado para
+   * detectar `missed-win`: quem estava acima disso e caiu abaixo nao cometeu
+   * um erro qualquer, jogou fora a partida.
+   */
+  readonly decisiveCp: number;
+}
+
+/**
+ * Ponto de partida, na faixa usada pelos sites de review. Nao foi calibrado
+ * contra partidas deste projeto — e exatamente por isso que e parametro.
+ */
+export const DEFAULT_THRESHOLDS: ClassificationThresholds = {
+  excellentCpl: 20,
+  goodCpl: 50,
+  inaccuracyCpl: 100,
+  mistakeCpl: 250,
+  decisiveCp: 500,
+};
+
+/** O que a classificacao precisa saber sobre um lance. */
+export interface ClassificationInput {
+  /** Perda em centipeoes, ja na perspectiva de quem jogou. */
+  readonly cpl: number;
+  /** `true` quando o lance jogado foi o que a engine apontou. */
+  readonly playedBest: boolean;
+  /** Avaliacao antes e depois do lance, convencao das brancas. */
+  readonly cpBefore: number;
+  readonly cpAfter: number;
+  /** Quem jogou — necessario para ler as avaliacoes na perspectiva certa. */
+  readonly color: Color;
+  /**
+   * `true` quando a posicao anterior tinha um unico lance legal. Nao ha
+   * merito nem culpa em jogar o unico lance disponivel.
+   */
+  readonly isOnlyLegalMove: boolean;
+}
+
+/**
+ * Classifica um lance.
+ *
+ * A ordem das regras e a propria definicao das categorias: `forced` ignora o
+ * CPL porque nao havia escolha; `best` vem da engine, nao de um limiar; e
+ * `missed-win` so entra na frente de `mistake`/`blunder`, nunca de um lance
+ * que manteve a vitoria.
+ */
+export function classifyMove(
+  input: ClassificationInput,
+  thresholds: ClassificationThresholds = DEFAULT_THRESHOLDS,
+): MoveClassification {
+  if (input.isOnlyLegalMove) {
+    return 'forced';
+  }
+  if (input.playedBest) {
+    return 'best';
+  }
+
+  const byLoss = classifyByCpl(input.cpl, thresholds);
+
+  // Chance perdida: a partida estava ganha e deixou de estar. So faz sentido
+  // onde ja havia erro relevante — cair de +520 para +480 e ruido, nao uma
+  // vitoria jogada fora.
+  if (
+    (byLoss === 'mistake' || byLoss === 'blunder') &&
+    isWinning(input.cpBefore, input.color, thresholds) &&
+    !isWinning(input.cpAfter, input.color, thresholds)
+  ) {
+    return 'missed-win';
+  }
+
+  return byLoss;
+}
+
+/** A categoria que o CPL sozinho determina. */
+function classifyByCpl(
+  cpl: number,
+  thresholds: ClassificationThresholds,
+): MoveClassification {
+  if (cpl <= thresholds.excellentCpl) {
+    return 'excellent';
+  }
+  if (cpl <= thresholds.goodCpl) {
+    return 'good';
+  }
+  if (cpl <= thresholds.inaccuracyCpl) {
+    return 'inaccuracy';
+  }
+  if (cpl <= thresholds.mistakeCpl) {
+    return 'mistake';
+  }
+  return 'blunder';
+}
+
+/** `true` se `cpWhitePov` representa posicao ganha para `color`. */
+function isWinning(
+  cpWhitePov: number,
+  color: Color,
+  thresholds: ClassificationThresholds,
+): boolean {
+  const fromMover = color === 'w' ? cpWhitePov : -cpWhitePov;
+  return fromMover >= thresholds.decisiveCp;
+}
+
+/* -------------------------------------------------------------------------
+ * Precisao
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Chance de vitoria, de 0 a 100, embutida numa avaliacao em centipeoes.
+ *
+ * A curva e a do Lichess. O que ela resolve e que centipeao nao e linear:
+ * perder 100 cp em posicao equilibrada muda muito a partida, e perder os
+ * mesmos 100 cp quando ja se esta com +900 nao muda quase nada. Medir
+ * precisao direto no CPL faria uma partida ganha de ponta a ponta parecer
+ * cheia de erros.
+ */
+export function winPercentFromCp(cpWhitePov: number): number {
+  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clampCp(cpWhitePov))) - 1);
+}
+
+/**
+ * Precisao de um lance, de 0 a 100: quanto da chance de vitoria quem jogou
+ * conservou. Lance que melhora a propria posicao vale 100, nao mais que isso.
+ */
+export function moveAccuracy(cpBefore: number, cpAfter: number, color: Color): number {
+  const before = winPercentFromCp(color === 'w' ? cpBefore : -cpBefore);
+  const after = winPercentFromCp(color === 'w' ? cpAfter : -cpAfter);
+  const drop = Math.max(0, before - after);
+  const accuracy = 103.1668 * Math.exp(-0.04354 * drop) - 3.1669;
+  return Math.min(100, Math.max(0, accuracy));
+}
+
+/* -------------------------------------------------------------------------
+ * Apresentacao
+ * ---------------------------------------------------------------------- */
+
+/** Como cada categoria aparece na tela. */
+export interface ClassificationDisplay {
+  /** Rotulo em portugues. */
+  readonly label: string;
+  /** Simbolo curto para a lista de lances. */
+  readonly symbol: string;
+  /** `true` para as categorias que indicam problema — a UI as destaca. */
+  readonly isMistake: boolean;
+}
+
+/**
+ * Rotulos e simbolos. Fica aqui, e nao no componente, porque e dado e nao
+ * markup: os testes conferem que toda categoria tem apresentacao.
+ */
+export const CLASSIFICATION_DISPLAY: Readonly<
+  Record<MoveClassification, ClassificationDisplay>
+> = {
+  best: { label: 'Melhor lance', symbol: '★', isMistake: false },
+  excellent: { label: 'Excelente', symbol: '!', isMistake: false },
+  good: { label: 'Bom', symbol: '✓', isMistake: false },
+  forced: { label: 'Forcado', symbol: '□', isMistake: false },
+  inaccuracy: { label: 'Imprecisao', symbol: '?!', isMistake: true },
+  mistake: { label: 'Erro', symbol: '?', isMistake: true },
+  'missed-win': { label: 'Chance perdida', symbol: '⨯', isMistake: true },
+  blunder: { label: 'Erro grave', symbol: '??', isMistake: true },
+};
+
+/** Ordem de exibicao, do melhor para o pior. */
+export const CLASSIFICATION_ORDER: readonly MoveClassification[] = [
+  'best',
+  'excellent',
+  'good',
+  'forced',
+  'inaccuracy',
+  'mistake',
+  'missed-win',
+  'blunder',
+];
+
+/** Quantos lances de cada categoria. Categoria ausente conta zero. */
+export type ClassificationCounts = Readonly<Record<MoveClassification, number>>;
+
+export function countClassifications(
+  classifications: readonly MoveClassification[],
+): ClassificationCounts {
+  const counts = Object.fromEntries(
+    CLASSIFICATION_ORDER.map((key) => [key, 0]),
+  ) as Record<MoveClassification, number>;
+  for (const classification of classifications) {
+    counts[classification] += 1;
+  }
+  return counts;
+}

@@ -4,6 +4,11 @@
  *
  * Nenhum calculo aqui — tudo vem pronto de `useGameReview` e `reviewModel`.
  */
+import {
+  CLASSIFICATION_DISPLAY,
+  CLASSIFICATION_ORDER,
+  type ClassificationCounts,
+} from './classification.js';
 import { EvalGraph } from './EvalGraph.js';
 import {
   formatEvaluation,
@@ -29,6 +34,9 @@ interface ReviewPanelProps {
   goToPly: (ply: number) => void;
   start: () => void;
   cancel: () => void;
+  /** Preview do melhor lance no tabuleiro. */
+  showBestMove: boolean;
+  onShowBestMoveChange: (showBestMove: boolean) => void;
 }
 
 export function ReviewPanel({
@@ -43,6 +51,8 @@ export function ReviewPanel({
   goToPly,
   start,
   cancel,
+  showBestMove,
+  onShowBestMoveChange,
 }: ReviewPanelProps) {
   const isRunning = status === 'running';
   const viewedReview = reviews.find((review) => review.ply === viewPly);
@@ -76,6 +86,19 @@ export function ReviewPanel({
 
       {errorMessage !== null ? <p className="review-error">{errorMessage}</p> : null}
 
+      {analyses.length > 0 ? (
+        <label className="review-toggle">
+          <input
+            type="checkbox"
+            checked={showBestMove}
+            onChange={(event) => {
+              onShowBestMoveChange(event.target.checked);
+            }}
+          />
+          Mostrar a seta do melhor lance no tabuleiro
+        </label>
+      ) : null}
+
       <EvalGraph analyses={analyses} viewPly={viewPly} goToPly={goToPly} />
 
       {viewedAnalysis !== undefined ? (
@@ -88,11 +111,15 @@ export function ReviewPanel({
           ) : (
             <span className="review-current-detail">
               {viewedReview.san}
-              {viewedReview.playedBest
-                ? ' — melhor lance'
-                : viewedReview.bestMove === null
-                  ? ''
-                  : ` — melhor era ${viewedReview.bestMove}`}
+              <span
+                className={`review-current-tag review-mark-${viewedReview.classification}`}
+              >
+                {CLASSIFICATION_DISPLAY[viewedReview.classification].symbol}{' '}
+                {CLASSIFICATION_DISPLAY[viewedReview.classification].label}
+              </span>
+              {viewedReview.playedBest || viewedReview.bestMove === null
+                ? ''
+                : ` — melhor era ${viewedReview.bestMove}`}
               {viewedReview.cpl > 0 ? ` (perdeu ${viewedReview.cpl} cp)` : ''}
             </span>
           )}
@@ -104,6 +131,7 @@ export function ReviewPanel({
           <thead>
             <tr>
               <th scope="col" />
+              <th scope="col">Precisao</th>
               <th scope="col">Perda media</th>
               <th scope="col">Melhor lance</th>
             </tr>
@@ -111,6 +139,7 @@ export function ReviewPanel({
           <tbody>
             <tr>
               <th scope="row">Brancas</th>
+              <td>{formatAccuracy(summary.white.accuracy)}</td>
               <td>{summary.white.averageCpl} cp</td>
               <td>
                 {summary.white.bestMoves}/{summary.white.moves}
@@ -118,6 +147,7 @@ export function ReviewPanel({
             </tr>
             <tr>
               <th scope="row">Pretas</th>
+              <td>{formatAccuracy(summary.black.accuracy)}</td>
               <td>{summary.black.averageCpl} cp</td>
               <td>
                 {summary.black.bestMoves}/{summary.black.moves}
@@ -127,8 +157,68 @@ export function ReviewPanel({
         </table>
       ) : null}
 
+      {summary !== null ? (
+        <ClassificationBreakdown
+          white={summary.white.counts}
+          black={summary.black.counts}
+        />
+      ) : null}
+
       <WorstMoves reviews={reviews} goToPly={goToPly} />
     </section>
+  );
+}
+
+/** "92.4%" — uma casa decimal basta para comparar os dois lados. */
+function formatAccuracy(accuracy: number): string {
+  return `${accuracy.toFixed(1)}%`;
+}
+
+/**
+ * Quantos lances de cada categoria, por lado. Categoria sem nenhum lance nos
+ * dois lados some da tabela: numa partida curta, metade das linhas seria zero.
+ */
+function ClassificationBreakdown({
+  white,
+  black,
+}: {
+  white: ClassificationCounts;
+  black: ClassificationCounts;
+}) {
+  const rows = CLASSIFICATION_ORDER.filter(
+    (classification) => white[classification] + black[classification] > 0,
+  );
+  if (rows.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="review-breakdown">
+      <h4>Lances por categoria</h4>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col" />
+            <th scope="col">Brancas</th>
+            <th scope="col">Pretas</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((classification) => (
+            <tr key={classification}>
+              <th scope="row">
+                <span className={`review-mark-${classification}`}>
+                  {CLASSIFICATION_DISPLAY[classification].symbol}
+                </span>{' '}
+                {CLASSIFICATION_DISPLAY[classification].label}
+              </th>
+              <td>{white[classification]}</td>
+              <td>{black[classification]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

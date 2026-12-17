@@ -112,6 +112,14 @@ h3 {
   margin: 0 auto;
 }
 
+/* Aba de review: cabe uma terceira coluna, entao o teto sobe para
+   880 (tabuleiro) + 420 + 420 (duas laterais) + 2 gaps. Em tela que nao
+   comporte isso, o `flex-wrap` do `.game-view` desce a coluna de review
+   sozinha — e o pior caso vira o layout de antes, nao um layout quebrado. */
+.game-view-wide {
+  max-width: 1792px;
+}
+
 /* A conta de largura mora na COLUNA (barra de vantagem + tabuleiro), nao no
    tabuleiro: e a coluna que e filha da linha do `.game-view`, entao e o
    tamanho dela que tem de caber na tela. O tabuleiro ocupa o que sobra dela
@@ -138,6 +146,20 @@ h3 {
   max-width: calc(100% - 324px);
 }
 
+/* Com duas colunas laterais a reserva dobra, senao o tabuleiro ocupa a
+   largura que a segunda coluna precisaria e ela quebra para baixo mesmo
+   havendo espaco. */
+.game-view-wide .board-column {
+  max-width: calc(100% - 648px);
+}
+
+/* A coluna do review nao tem o `flex-grow` da lateral comum: ela leva um
+   bloco so, e esticar faria o painel crescer enquanto a primeira coluna
+   encolhia. */
+.side-panel-review {
+  flex: 0 1 420px;
+}
+
 .board-container {
   flex: 1 1 auto;
   min-width: 0;
@@ -145,6 +167,17 @@ h3 {
   border-radius: var(--radius-lg);
   overflow: hidden;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+
+  /* Container de consulta para o selo da classificacao: e o que permite
+     dimensiona-lo em fracao da CASA (1 casa = 12.5cqw) em vez de um `rem`
+     fixo, que ficava minusculo no desktop e desproporcional no celular.
+
+     Contem so a dimensao inline: a largura ja vem do flex e nunca do
+     conteudo, e a altura continua saindo do `aspect-ratio`. O unico cuidado
+     real e que `contain` cria bloco de contencao para descendente
+     `position: fixed` — o dialogo de promocao fica FORA desta div (irmao do
+     `.board-column` no `GameView`), entao o backdrop dele nao e afetado. */
+  container-type: inline-size;
 }
 
 /* Barra de vantagem: a altura vem do `align-items: stretch` da coluna, ou
@@ -231,6 +264,12 @@ h3 {
   .side-panel {
     width: 100%;
     max-width: 640px;
+  }
+
+  /* Empilhado, o eixo principal e vertical: o `flex-basis: 420px` da coluna
+     de review viraria ALTURA minima do bloco. */
+  .side-panel-review {
+    flex: 0 1 auto;
   }
 }
 
@@ -939,4 +978,194 @@ h3 {
 .review-worst-cpl {
   color: var(--color-danger);
   font-variant-numeric: tabular-nums;
+}
+
+/* Classificacao de lances (M7)
+
+   Uma cor por categoria, declarada aqui e nao no TS: o modulo
+   `classification.ts` e puro e testado em Node, e cor de tela nao e dado de
+   dominio. `--class-*` existe para que a lista de lances, o rotulo do lance
+   atual e a tabela por categoria usem exatamente o mesmo tom. */
+
+:root {
+  --class-best: #7dd3fc;
+  --class-excellent: #4ade80;
+  --class-good: #a3a3a3;
+  --class-forced: #94a3b8;
+  --class-inaccuracy: #facc15;
+  --class-mistake: #fb923c;
+  --class-missed-win: #f472b6;
+  --class-blunder: #f87171;
+}
+
+.review-mark-best,
+.move-mark-best {
+  color: var(--class-best);
+}
+
+.review-mark-excellent,
+.move-mark-excellent {
+  color: var(--class-excellent);
+}
+
+.review-mark-good,
+.move-mark-good {
+  color: var(--class-good);
+}
+
+.review-mark-forced,
+.move-mark-forced {
+  color: var(--class-forced);
+}
+
+.review-mark-inaccuracy,
+.move-mark-inaccuracy {
+  color: var(--class-inaccuracy);
+}
+
+.review-mark-mistake,
+.move-mark-mistake {
+  color: var(--class-mistake);
+}
+
+.review-mark-missed-win,
+.move-mark-missed-win {
+  color: var(--class-missed-win);
+}
+
+.review-mark-blunder,
+.move-mark-blunder {
+  color: var(--class-blunder);
+}
+
+/* O simbolo acompanha o SAN na lista de lances sem empurrar a coluna. */
+.move-mark {
+  margin-left: 0.3rem;
+  font-weight: 700;
+  font-size: 0.8em;
+}
+
+/* Na celula ativa o fundo e claro: a cor da categoria sumiria, entao o
+   simbolo herda o texto escuro do botao. */
+.move-cell-active .move-mark {
+  color: inherit;
+}
+
+.review-current-tag {
+  margin-left: 0.4rem;
+  font-weight: 600;
+}
+
+.review-breakdown h4 {
+  margin: 0 0 0.3rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.review-breakdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.review-breakdown th,
+.review-breakdown td {
+  text-align: left;
+  padding: 0.15rem 0.3rem;
+  font-weight: 400;
+}
+
+.review-breakdown thead th {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.review-breakdown tbody td {
+  font-variant-numeric: tabular-nums;
+  width: 3.5rem;
+}
+
+/* Selo da classificacao sobre a casa do tabuleiro (M7)
+
+   O `squareRenderer` da react-chessboard substitui a casa inteira, entao este
+   wrapper refaz o que o default dela fazia (ocupar 100% e aplicar
+   `squareStyles`) e ainda ancora o selo. `pointer-events: none` no selo e
+   essencial: sem isso ele engoliria o clique e o arraste da peca que esta
+   embaixo. */
+
+.board-square {
+  position: relative;
+}
+
+.board-mark {
+  position: absolute;
+  top: 0;
+  right: 0;
+  transform: translate(28%, -28%);
+  z-index: 3;
+  pointer-events: none;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.15em;
+
+  /* Proporcional a casa (12.5cqw), com piso e teto em `rem` para o selo nao
+     sumir no celular nem virar um balao no monitor grande. ~5.2cqw dao pouco
+     mais de 40% da casa: visivel a distancia e ainda deixa a peca a mostra.
+     `min-width` em vez de `width` porque "??" e "?!" ocupam duas letras. */
+  height: clamp(1.1rem, 5.2cqw, 2rem);
+  min-width: clamp(1.1rem, 5.2cqw, 2rem);
+  font-size: clamp(0.7rem, 2.9cqw, 1.2rem);
+
+  background: #11161c;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.board-mark-best {
+  color: var(--class-best);
+}
+
+.board-mark-excellent {
+  color: var(--class-excellent);
+}
+
+.board-mark-good {
+  color: var(--class-good);
+}
+
+.board-mark-forced {
+  color: var(--class-forced);
+}
+
+.board-mark-inaccuracy {
+  color: var(--class-inaccuracy);
+}
+
+.board-mark-mistake {
+  color: var(--class-mistake);
+}
+
+.board-mark-missed-win {
+  color: var(--class-missed-win);
+}
+
+.board-mark-blunder {
+  color: var(--class-blunder);
+}
+
+.review-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  cursor: pointer;
 }

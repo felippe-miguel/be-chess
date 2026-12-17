@@ -29,8 +29,8 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 | **M3** | Persistência de partidas    | 2                   | ✅ concluída |
 | **M4** | Relógio de xadrez           | 2                   | ✅ concluída |
 | **M5** | Review no navegador         | 3                   | ✅ concluída |
-| **M6** | Análise no servidor         | 3                   | ⬜ próxima   |
-| **M7** | Classificação de lances     | 4                   | ⬜ pendente  |
+| **M6** | Análise no servidor         | 3                   | ⬜ adiada    |
+| **M7** | Classificação de lances     | 4                   | 🔶 em curso  |
 | **M8** | Chess Coach (explicações)   | 4                   | ⬜ pendente  |
 | **M9** | Player Analytics            | 5                   | ⬜ pendente  |
 
@@ -39,7 +39,7 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 (`game-review`, `move-classification`, `chess-coach`, `shared`) nascem junto com
 o código que os justifica (ADR-007).
 
-**Sinal de saúde atual:** `pnpm test` → 24 arquivos / 415 testes passando, mais
+**Sinal de saúde atual:** `pnpm test` → 26 arquivos / 463 testes passando, mais
 19 pulados (a suíte de contrato do repositório Drizzle, que só roda com
 `DATABASE_TEST_URL` definida — ADR-014). `pnpm typecheck`, `pnpm lint`,
 `pnpm format:check` e `pnpm --filter @chesslab/web build` fazem parte do ciclo.
@@ -81,20 +81,20 @@ Postgres real e os endpoints de partida respondem. O build do `web` estava
 quebrado por `tsconfig.base.json` ausente nas imagens — corrigido nos dois
 Dockerfiles (ver ADR-010).
 
-| Item                                                                                                                                                        | Onde                                            | Quando resolver                                  |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------ |
-| Imagem Docker da API roda TS via `tsx` com devDependencies (~795 MB)                                                                                        | ADR-001 / ADR-010                               | antes de deploy remoto                           |
-| Proxy `/api` do `vite.config.ts` vale só em `vite dev`                                                                                                      | ADR-010                                         | antes de deploy remoto                           |
-| Nenhum teste de renderização nem e2e, e **não haverá** por nossa mão: teste de interação com a tela é verificação manual do Felippe, não trabalho de agente | ADR-008                                         | não se aplica (decidido na M4)                   |
-| `x-player-id` identifica mas não autentica: um cliente pode enviar o id de outro e ler as partidas dele                                                     | ADR-011                                         | junto com autenticação (Fase 6)                  |
-| Elo dos degraus `novice` e `easy` é aproximação **não calibrada** — nenhuma partida de teste mediu rating real                                              | `packages/chess-engine/src/strength.ts`         | quando houver partidas suficientes para calibrar |
-| Base de aberturas para a classificação `Book` é dependência de dados ainda não escolhida                                                                    | ARCHITECTURE § pendentes                        | M7                                               |
-| Partida cronometrada não joga offline: sem API não há relógio autoritativo, e o tabuleiro trava até a sincronização voltar (ADR-017)                        | `apps/web/src/features/game/clockDisplay.ts`    | se incomodar no uso real                         |
-| Bandeira caída com material insuficiente para dar mate deveria ser empate, não derrota — hoje é sempre derrota de quem caiu                                 | `packages/game-domain/src/game.ts`              | quando alguém reclamar                           |
-| Partida contra a engine: se a bandeira do Stockfish cai, ninguém reivindica o fim (ADR-017)                                                                 | ADR-017                                         | Fase 6 (multiplayer)                             |
-| TypeScript travado em 6.x porque `typescript-eslint` recusa a 7.x                                                                                           | ARCHITECTURE § pendentes                        | revisar quando houver suporte                    |
-| Review roda na aba e não é persistido: recarregar a página descarta a análise, e partida longa no celular sofre                                             | `apps/web/src/features/review/useGameReview.ts` | M6 (análise no servidor)                         |
-| Review usa `MultiPV 1`, então não há segunda nem terceira linha — `Great` e `Brilliant` dependem disso                                                      | `apps/web/src/features/review/useGameReview.ts` | M6, junto com a engine nativa                    |
+| Item                                                                                                                                                                                        | Onde                                            | Quando resolver                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------ |
+| Imagem Docker da API roda TS via `tsx` com devDependencies (~795 MB)                                                                                                                        | ADR-001 / ADR-010                               | antes de deploy remoto                           |
+| Proxy `/api` do `vite.config.ts` vale só em `vite dev`                                                                                                                                      | ADR-010                                         | antes de deploy remoto                           |
+| Nenhum teste de renderização nem e2e, e **não haverá** por nossa mão: teste de interação com a tela é verificação manual do Felippe, não trabalho de agente                                 | ADR-008                                         | não se aplica (decidido na M4)                   |
+| `x-player-id` identifica mas não autentica: um cliente pode enviar o id de outro e ler as partidas dele                                                                                     | ADR-011                                         | junto com autenticação (Fase 6)                  |
+| Elo dos degraus `novice` e `easy` é aproximação **não calibrada** — nenhuma partida de teste mediu rating real                                                                              | `packages/chess-engine/src/strength.ts`         | quando houver partidas suficientes para calibrar |
+| Base de aberturas para a classificação `Book` é dependência de dados ainda não escolhida                                                                                                    | ARCHITECTURE § pendentes                        | M7                                               |
+| Partida cronometrada não joga offline: sem API não há relógio autoritativo, e o tabuleiro trava até a sincronização voltar (ADR-017)                                                        | `apps/web/src/features/game/clockDisplay.ts`    | se incomodar no uso real                         |
+| Bandeira caída com material insuficiente para dar mate deveria ser empate, não derrota — hoje é sempre derrota de quem caiu                                                                 | `packages/game-domain/src/game.ts`              | quando alguém reclamar                           |
+| Partida contra a engine: se a bandeira do Stockfish cai, ninguém reivindica o fim (ADR-017)                                                                                                 | ADR-017                                         | Fase 6 (multiplayer)                             |
+| TypeScript travado em 6.x porque `typescript-eslint` recusa a 7.x                                                                                                                           | ARCHITECTURE § pendentes                        | revisar quando houver suporte                    |
+| Review roda na aba e não é persistido: recarregar a página descarta a análise, e partida longa no celular sofre                                                                             | `apps/web/src/features/review/useGameReview.ts` | M6 (análise no servidor)                         |
+| Review usa `MultiPV 1`, então não há segunda nem terceira linha — `Great` e `Brilliant` dependem disso. **Não depende da M6:** `multiPv` já existe em `BestMoveRequest` e no adaptador WASM | `apps/web/src/features/review/useGameReview.ts` | M7, fatia B                                      |
 
 ---
 
@@ -160,7 +160,7 @@ gráfico e em "piores lances" navega para o ply certo; um lance ruim conhecido
 aparece com CPL alto; interromper no meio não trava a aba; jogar um lance novo
 descarta a análise anterior.
 
-## 4.4. M6 — Análise no servidor (engine nativa + worker) ⬅ **próxima milestone**
+## 4.4. M6 — Análise no servidor (engine nativa + worker) ⏸ **adiada a pedido**
 
 **Objetivo.** Tirar a análise da aba do usuário: Stockfish nativo, fila e
 análise persistida. Só faz sentido depois que a M5 provou o formato do dado.
@@ -181,17 +181,59 @@ análise persistida. Só faz sentido depois que a M5 provou o formato do dado.
 11. [ ] `POST /api/v1/games/:id/analyses` enfileira e **retorna imediatamente**; progresso por polling
 12. [ ] UI passa a consumir a análise salva, com o review do navegador como fallback offline
 
-## 4.5. M7 — Classificação de lances
+## 4.5. M7 — Classificação de lances ⬅ **milestone atual**
 
-1. [ ] `packages/move-classification` com limiares **configuráveis**, não hardcoded
-2. [ ] Camada baseada em CPL: `Best`, `Excellent`, `Good`, `Inaccuracy`, `Mistake`, `Blunder`
-3. [ ] `Forced` (lance praticamente obrigatório — poucas alternativas legais, ou todas as outras perdem)
-4. [ ] `Great` (lance decisivo: só uma linha mantém a vantagem) — usa o MultiPV
-5. [ ] `Brilliant` (sacrifício material são, com recurso tático) — heurística, não só CPL
-6. [ ] `Book` — **depende de escolher a base de aberturas** (ver §3)
-7. [ ] Normalizar para a perspectiva do jogador **apenas aqui**, nunca na persistência (ADR-005)
-8. [ ] Testes por categoria, com posições conhecidas
-9. [ ] UI: ícone/rótulo por lance e precisão da partida
+Adiantada na frente da M6 a pedido: o review já mede, faltava ler. Dividida em
+duas fatias porque `Great` e `Brilliant` precisam de MultiPV e o resto não
+(ADR-020).
+
+### Fatia A — CPL e contexto ✅ **implementada, aguardando verificação**
+
+1. [x] `classification.ts` em `apps/web/src/features/review/` com limiares **configuráveis**, não hardcoded — pacote só quando a M6 mover o review (ADR-020)
+2. [x] Camada baseada em CPL: `Best`, `Excellent`, `Good`, `Inaccuracy`, `Mistake`, `Blunder`
+3. [x] `Missed win` — posição ganha jogada fora, refinando `Mistake`/`Blunder`
+4. [x] `Forced` — posição anterior com um único lance legal
+5. [x] Normalizar para a perspectiva do jogador **apenas aqui**, nunca na persistência (ADR-005)
+6. [x] Precisão da partida pela curva de chance de vitória, não pelo CPL médio (ADR-020)
+7. [x] Testes por categoria e dos limites de cada limiar
+8. [x] UI: símbolo por lance na lista, rótulo do lance exibido, precisão por lado e contagem por categoria
+9. [x] Selo da categoria sobre a casa de destino do lance, no próprio tabuleiro (ADR-021)
+10. [x] Seta do melhor lance no tabuleiro, com checkbox para desligar (ADR-021)
+11. [x] Barra lateral em duas colunas na aba de review, para a navegação não cair abaixo da dobra (ADR-022)
+
+**Verificação por fazer (manual, do Felippe).** Rodar o review numa partida de
+verdade e conferir: um lance ruim conhecido recebe `?` ou `??`; a precisão dos
+dois lados faz sentido comparada ao que aconteceu na partida; uma vitória
+jogada fora aparece como "Chance perdida" e não como erro qualquer; lance de
+resposta única aparece como "Forçado" e não como erro grave; o símbolo continua
+legível na célula destacada da lista de lances.
+
+No tabuleiro: o selo aparece na casa de destino sem tapar a peça e sem bloquear
+o clique nem o arraste; os destaques de último lance, xeque e destinos legais
+continuam aparecendo com o selo na tela (o `squareRenderer` substitui a casa —
+ver ADR-021); a seta do melhor lance aponta um lance que faz sentido **naquela**
+posição; o checkbox liga e desliga a seta; o selo continua legível no tabuleiro
+girado e na largura do celular.
+
+No layout da aba de review: a navegação fica visível junto com o tabuleiro, sem
+rolar; a coluna de review não espreme o tabuleiro; estreitando a janela, a
+coluna de review desce inteira em vez de espremer as outras; as abas "Partida" e
+"Novo jogo" continuam com uma coluna só.
+
+**Limiares a calibrar.** `DEFAULT_THRESHOLDS` (20 / 50 / 100 / 250 cp, decisivo
+em 500) é o ponto de partida dos sites de review, não medição deste projeto.
+São parâmetro justamente para ajustar depois de olhar partida real.
+
+### Fatia B — MultiPV ⬜ pendente
+
+1. [ ] `multiPv: 3` no `bestMove()` do review e as linhas guardadas em `PositionAnalysis`
+2. [ ] `Great` (lance decisivo: só uma linha mantém a vantagem)
+3. [ ] `Brilliant` (sacrifício material são, com recurso tático) — heurística, não só CPL
+4. [ ] Medir quanto o MultiPV 3 atrasa a análise no WASM; se doer, é argumento para a M6
+
+### Fora das duas fatias
+
+- [ ] `Book` — **depende de escolher a base de aberturas** (ver §3)
 
 ## 4.6. M8 — Chess Coach
 
