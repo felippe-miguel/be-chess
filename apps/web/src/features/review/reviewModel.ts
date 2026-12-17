@@ -5,8 +5,18 @@
  * Puro e testavel em Node (ADR-008). Quem executa a engine e
  * `useGameReview.ts`; este modulo so recebe o resultado pronto.
  */
+import { chessRules } from '@chesslab/chess-core';
 import type { AppliedMove, Color, Fen, Uci } from '@chesslab/chess-core';
 
+import {
+  classifyMove,
+  countClassifications,
+  DEFAULT_THRESHOLDS,
+  moveAccuracy,
+  type ClassificationCounts,
+  type ClassificationThresholds,
+  type MoveClassification,
+} from './classification.js';
 import { centipawnLoss, clampCp, EVAL_CLAMP_CP, MATE_SCORE_CP } from './evaluation.js';
 
 /** Analise de uma unica posicao, ja na convencao das brancas (ADR-005). */
@@ -35,6 +45,10 @@ export interface MoveReview {
   readonly bestMove: Uci | null;
   /** `true` quando o lance jogado foi o que a engine apontou. */
   readonly playedBest: boolean;
+  /** Rotulo de qualidade do lance. */
+  readonly classification: MoveClassification;
+  /** Precisao deste lance, de 0 a 100. */
+  readonly accuracy: number;
 }
 
 /** Media de CPL de um lado. */
@@ -42,6 +56,9 @@ export interface SideSummary {
   readonly moves: number;
   readonly averageCpl: number;
   readonly bestMoves: number;
+  /** Media das precisoes dos lances, de 0 a 100. */
+  readonly accuracy: number;
+  readonly counts: ClassificationCounts;
 }
 
 export interface ReviewSummary {
@@ -82,6 +99,31 @@ export function positionsToAnalyze(
 }
 
 /**
+ * Os plies cuja posicao anterior tinha um unico lance legal — os lances
+ * `forced`.
+ *
+ * Fica separado de `buildMoveReviews` de proposito: depende so do historico,
+ * enquanto as avaliacoes chegam uma a uma durante a analise. Calcular junto
+ * refaria o trabalho a cada posicao avaliada.
+ */
+export function onlyLegalMovePlies(history: readonly AppliedMove[]): ReadonlySet<number> {
+  const plies = new Set<number>();
+  for (const move of history) {
+    const position = chessRules.createGame({ fen: move.fenBefore });
+    if (position.legalMoves().length === 1) {
+      plies.add(move.ply);
+    }
+  }
+  return plies;
+}
+
+export interface BuildMoveReviewsOptions {
+  /** Saida de `onlyLegalMovePlies`. Ausente, nenhum lance e `forced`. */
+  readonly forcedPlies?: ReadonlySet<number>;
+  readonly thresholds?: ClassificationThresholds;
+}
+
+/**
  * Cruza o historico com as analises para produzir a avaliacao de cada lance.
  * Lances sem as duas pontas analisadas (analise interrompida no meio) ficam
  * de fora, em vez de entrar com numero inventado.
@@ -89,8 +131,10 @@ export function positionsToAnalyze(
 export function buildMoveReviews(
   history: readonly AppliedMove[],
   analyses: readonly PositionAnalysis[],
+  options: BuildMoveReviewsOptions = {},
 ): readonly MoveReview[] {
   const byPly = new Map(analyses.map((analysis) => [analysis.ply, analysis]));
+  const thresholds = options.thresholds ?? DEFAULT_THRESHOLDS;
 
   const reviews: MoveReview[] = [];
   for (const move of history) {
@@ -99,6 +143,8 @@ export function buildMoveReviews(
     if (before === undefined || after === undefined) {
       continue;
     }
+    const cpl = centipawnLoss(before.cpWhitePov, after.cpWhitePov, move.color);
+    const playedBest = before.bestMove === move.uci;
     reviews.push({
       ply: move.ply,
       san: move.san,
@@ -106,9 +152,21 @@ export function buildMoveReviews(
       color: move.color,
       cpBefore: before.cpWhitePov,
       cpAfter: after.cpWhitePov,
-      cpl: centipawnLoss(before.cpWhitePov, after.cpWhitePov, move.color),
+      cpl,
       bestMove: before.bestMove,
-      playedBest: before.bestMove === move.uci,
+      playedBest,
+      classification: classifyMove(
+        {
+          cpl,
+          playedBest,
+          cpBefore: before.cpWhitePov,
+          cpAfter: after.cpWhitePov,
+          color: move.color,
+          isOnlyLegalMove: options.forcedPlies?.has(move.ply) ?? false,
+        },
+        thresholds,
+      ),
+      accuracy: moveAccuracy(before.cpWhitePov, after.cpWhitePov, move.color),
     });
   }
   return reviews;
@@ -122,13 +180,22 @@ export function summarizeReviews(reviews: readonly MoveReview[]): ReviewSummary 
 function summarizeSide(reviews: readonly MoveReview[], color: Color): SideSummary {
   const ofColor = reviews.filter((review) => review.color === color);
   if (ofColor.length === 0) {
-    return { moves: 0, averageCpl: 0, bestMoves: 0 };
+    return {
+      moves: 0,
+      averageCpl: 0,
+      bestMoves: 0,
+      accuracy: 0,
+      counts: countClassifications([]),
+    };
   }
   const total = ofColor.reduce((sum, review) => sum + review.cpl, 0);
+  const totalAccuracy = ofColor.reduce((sum, review) => sum + review.accuracy, 0);
   return {
     moves: ofColor.length,
     averageCpl: Math.round(total / ofColor.length),
     bestMoves: ofColor.filter((review) => review.playedBest).length,
+    accuracy: totalAccuracy / ofColor.length,
+    counts: countClassifications(ofColor.map((review) => review.classification)),
   };
 }
 

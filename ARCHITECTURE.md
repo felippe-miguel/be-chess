@@ -540,6 +540,123 @@ neutralizada dentro de `.panel-section-body`, para não empilhar duas bordas.
 já faz. Também descartado deixar o status dentro da aba "Partida": economiza um
 bloco e esconde o estado do jogo.
 
+## ADR-020 — A classificação de lances mora no `web` até o review virar pacote, e a precisão é medida em chance de vitória
+
+**Contexto.** A M5 deixou o review produzindo `MoveReview` com avaliação antes
+e depois, CPL e melhor lance da engine — número cru, sem leitura. O `PLAN.md`
+§4.5 item 1 previa um `packages/move-classification` para a camada de rótulos,
+e o `review.md` §2.5 lista dez categorias.
+
+**Decisão.** A classificação entra como `classification.ts` **dentro de**
+`apps/web/src/features/review/`, ao lado dos módulos puros que a M5 deixou
+ali, e não como pacote. Cobre o que o CPL e o contexto da posição revelam —
+`Best`, `Excellent`, `Good`, `Inaccuracy`, `Mistake`, `Blunder`, mais
+`Missed win` (posição ganha jogada fora) e `Forced` (um único lance legal). Os
+limiares são parâmetro com default exportado, nunca constante no meio da
+lógica. A **precisão** da partida não é derivada do CPL médio: converte cada
+avaliação em chance de vitória pela curva logística do Lichess e mede quanto
+dessa chance o lance conservou.
+
+**Justificativa.** Um `packages/move-classification` precisaria importar
+`MoveReview`, que hoje vive em `apps/web` — a fronteira ficaria invertida, um
+pacote dependendo de um app. O pacote nasce quando a M6 mover o review inteiro
+para `packages/game-review`, e aí os dois vão juntos; antes disso seria pacote
+para abrigar código que ainda não tem onde se apoiar (ADR-007). Sobre a
+precisão: centipeão não é linear. Perder 100 cp em posição equilibrada decide a
+partida; perder os mesmos 100 cp com +900 não muda nada. Medir precisão direto
+no CPL faria uma partida ganha de ponta a ponta parecer cheia de erros, que é
+exatamente o oposto do que o número deveria comunicar.
+
+**Consequências.** `MoveReview` ganhou `classification` e `accuracy`, e
+`SideSummary` ganhou `accuracy` e a contagem por categoria. `onlyLegalMovePlies`
+ficou separado de `buildMoveReviews` porque depende só do histórico, enquanto
+as avaliações chegam uma a uma durante a análise: calcular junto refaria o
+trabalho a cada posição avaliada, deixando a análise quadrática. Por isso
+`useGameReview` passou a memoizar os dois. As cores das categorias são
+variáveis CSS (`--class-*`), não dado do módulo puro.
+
+**Descartado.** `Great` e `Brilliant` ficam fora: as duas dependem da segunda e
+da terceira linha da engine, e o review ainda roda com `MultiPV 1` — o suporte
+existe no adaptador WASM (`multiPv` em `BestMoveRequest`), então é fatia
+própria e não depende da M6, como o `PLAN.md` §3 supunha. `Book` fica fora
+enquanto a base de aberturas não for escolhida (ver decisões pendentes).
+
+## ADR-021 — O review desenha no tabuleiro, e a seta descreve a posição exibida
+
+**Contexto.** Com a classificação pronta (ADR-020), ler o review ainda exigia
+olhar para a barra lateral enquanto se navega pelo tabuleiro. Faltava o selo da
+categoria sobre a peça jogada e a seta do melhor lance.
+
+**Decisão.** O selo e a seta saem de `boardOverlay.ts`, módulo puro ao lado dos
+outros do review, e o `BoardPanel` só renderiza. O selo vai na **casa de
+destino** do lance, ancorado no canto superior direito. A seta mostra o melhor
+lance **na posição que está na tela**, e não a alternativa ao lance que
+produziu essa posição. Uma cor só para a seta; as cores do selo continuam em
+CSS (`--class-*`).
+
+**Justificativa.** O ponto que não é óbvio é o da seta. Com o tabuleiro no ply
+N, as peças já são as de depois do lance N: desenhar ali a alternativa ao lance
+N apontaria casas que naquela posição não existem mais — a origem pode estar
+vazia, ocupada por outra peça, ou a peça que faria o lance pode ter sido
+capturada. A seta seria desenhável, e errada. Mostrando o melhor lance a partir
+da posição exibida, ela é sempre consistente com o que se vê, e "o que teria
+sido melhor no lugar do erro" se obtém voltando um lance — gesto que a
+navegação já faz e que coloca as peças no lugar certo. A cor única segue do
+mesmo raciocínio: a seta sempre significa a mesma coisa, enquanto o selo é que
+varia por categoria.
+
+**Consequências.** O `squareRenderer` da `react-chessboard` **substitui a casa
+inteira**, inclusive o `<div>` que aplica `squareStyles` — o renderer do
+`BoardPanel` reaplica esses estilos, senão último lance, xeque e destinos
+legais sumiriam quando houvesse selo. Por isso também ele é passado só quando
+há selo, e espalhado condicionalmente no objeto de opções: com
+`exactOptionalPropertyTypes` a lib não aceita `undefined` explícito. O selo leva
+`pointer-events: none`, ou engoliria o clique da peça embaixo. As setas
+controladas sobrevivem à troca de posição: a lib desenha
+`[...arrows, ...internalArrows]` e só limpa as internas, as do botão direito do
+usuário.
+
+**Descartado.** Uma cor de seta por categoria — obrigaria a duplicar as cores em
+TS, que o ADR-020 deixou em CSS de propósito. Também descartado desenhar a seta
+da alternativa sobre a posição posterior, pelo motivo acima: dado correto na
+posição errada é pior que dado nenhum.
+
+## ADR-022 — Na aba de review a barra lateral é duas colunas
+
+**Contexto.** O ADR-019 agrupou a barra lateral em abas para resolver o excesso
+de blocos numa coluna só. O review da M7 cresceu dentro dessa coluna — gráfico,
+precisão, contagem por categoria, piores lances — e reintroduziu o mesmo
+problema por outro caminho: na aba de review, a navegação ficava abaixo da
+dobra, e ou se via a navegação ou o tabuleiro. Enquanto isso sobrava largura dos
+dois lados em monitor normal.
+
+**Decisão.** Na aba de review (e só nela) a barra lateral vira **duas colunas**:
+a de sempre, com status, abas, navegação e lances, e uma segunda que leva
+apenas o bloco "Review da partida". O `.game-view` ganha `game-view-wide`, com
+teto de largura de 1792px (880 do tabuleiro + 420 + 420 das laterais + os dois
+gaps), e a reserva de largura do `.board-column` dobra de 324px para 648px.
+
+**Justificativa.** A largura lateral já estava lá, sem uso, enquanto a altura
+era o recurso escasso — mover o bloco mais alto para uma coluna própria troca o
+que falta pelo que sobra. Fazer isso só na aba de review, e não sempre, é o que
+mantém as outras abas como estão: nelas uma segunda coluna ficaria quase vazia.
+A reserva do `.board-column` precisa dobrar porque, sem ela, o tabuleiro ocupa
+justamente a largura de que a segunda coluna precisaria e ela quebra para baixo
+mesmo havendo espaço na tela.
+
+**Consequências.** A coluna de review usa `flex: 0 1 420px`, sem o `flex-grow`
+da lateral comum: com um bloco só, esticar faria o painel crescer enquanto a
+primeira coluna encolhia. Abaixo de 900px, onde o `.game-view` já empilha, essa
+base é neutralizada para `auto` — no eixo vertical o `flex-basis` viraria altura
+mínima do bloco. O degrau intermediário não precisa de media query própria: o
+`flex-wrap` desce a coluna de review sozinha quando não cabe, e o pior caso vira
+exatamente o layout anterior.
+
+**Descartado.** Duas colunas em todas as abas — encheria de vazio as abas
+"Partida" e "Novo jogo". Também descartado reduzir o review (mover o gráfico
+para baixo do tabuleiro, por exemplo): resolveria a altura tirando do review o
+que faz dele útil, quando havia largura sobrando ao lado.
+
 ---
 
 ---

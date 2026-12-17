@@ -6,6 +6,7 @@ import { MATE_SCORE_CP } from './evaluation.js';
 import {
   analysisAtPly,
   buildMoveReviews,
+  onlyLegalMovePlies,
   evalBarWhiteShare,
   formatEvaluation,
   graphGeometry,
@@ -189,7 +190,12 @@ describe('summarizeReviews', () => {
     const analyses = [analysis(0, 0), analysis(1, 0)];
     const summary = summarizeReviews(buildMoveReviews([move(1, 'e2e4', 'e4')], analyses));
 
-    expect(summary.black).toEqual({ moves: 0, averageCpl: 0, bestMoves: 0 });
+    expect(summary.black).toMatchObject({
+      moves: 0,
+      averageCpl: 0,
+      bestMoves: 0,
+      accuracy: 0,
+    });
   });
 });
 
@@ -355,5 +361,64 @@ describe('analysisAtPly', () => {
   it('devolve undefined para ply ainda nao analisado', () => {
     expect(analysisAtPly(analyses, 1)).toBeUndefined();
     expect(analysisAtPly([], 0)).toBeUndefined();
+  });
+});
+
+describe('onlyLegalMovePlies', () => {
+  // Rei branco em h1 sem nenhuma outra peca; a torre preta em g2 esta
+  // indefesa e cobre a coluna g e a segunda fileira, entao Kxg2 e o unico
+  // lance possivel.
+  const SINGLE_REPLY_FEN = 'k7/8/8/8/8/8/6r1/7K w - - 0 1' as Fen;
+
+  function moveFrom(ply: number, fenBefore: Fen): AppliedMove {
+    return { ...move(ply, 'h1g2', 'Kxg2'), fenBefore };
+  }
+
+  it('finds the ply whose previous position had a single legal move', () => {
+    const plies = onlyLegalMovePlies([moveFrom(1, SINGLE_REPLY_FEN)]);
+
+    expect([...plies]).toEqual([1]);
+  });
+
+  it('leaves out a position with several legal moves', () => {
+    const plies = onlyLegalMovePlies([moveFrom(1, STARTING_FEN)]);
+
+    expect(plies.size).toBe(0);
+  });
+});
+
+describe('buildMoveReviews classification', () => {
+  it('labels each move and feeds the forced plies through', () => {
+    const history = [move(1, 'e2e4', 'e4'), move(2, 'g8f6', 'Nf6')];
+    const analyses = [analysis(0, 0), analysis(1, 0, 'e2e4'), analysis(2, -600)];
+
+    const reviews = buildMoveReviews(history, analyses, {
+      forcedPlies: new Set([2]),
+    });
+
+    // Ply 1 jogou o lance que a engine apontou; ply 2 so tinha um lance
+    // legal, entao a perda de 600 cp nao vira erro.
+    expect(reviews.map((review) => review.classification)).toEqual(['best', 'forced']);
+  });
+
+  it('classifies without forced plies when none are given', () => {
+    const history = [move(1, 'e2e4', 'e4')];
+    const analyses = [analysis(0, 0, 'd2d4'), analysis(1, -400)];
+
+    const reviews = buildMoveReviews(history, analyses);
+
+    expect(reviews[0]?.classification).toBe('blunder');
+    expect(reviews[0]?.accuracy).toBeLessThan(100);
+  });
+
+  it('reports accuracy and counts per side', () => {
+    const history = [move(1, 'e2e4', 'e4'), move(2, 'g8f6', 'Nf6')];
+    const analyses = [analysis(0, 0, 'e2e4'), analysis(1, 0, 'g8f6'), analysis(2, 0)];
+
+    const summary = summarizeReviews(buildMoveReviews(history, analyses));
+
+    expect(summary.white.counts.best).toBe(1);
+    expect(summary.black.counts.best).toBe(1);
+    expect(summary.white.accuracy).toBeCloseTo(100, 3);
   });
 });

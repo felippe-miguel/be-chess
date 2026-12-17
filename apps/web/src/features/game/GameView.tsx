@@ -12,7 +12,7 @@
  * `useEngine`), e uma falha ao carrega-la rebaixa a interacao para hot-seat
  * sem travar o tabuleiro (ver `effectiveMode` abaixo).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Color } from '@chesslab/chess-core';
 import { findLevel, STRENGTH_LEVELS } from '@chesslab/chess-engine';
@@ -43,6 +43,7 @@ import { isHumanColor, resolveHumanColor } from './gameMode.js';
 import type { PersistenceStatus } from './useGamePersistence.js';
 import { useGamePersistence } from './useGamePersistence.js';
 import { useGameClock } from './useGameClock.js';
+import { boardOverlay } from '../review/boardOverlay.js';
 import { EvalBar } from '../review/EvalBar.js';
 import { ReviewPanel } from '../review/ReviewPanel.js';
 import { analysisAtPly } from '../review/reviewModel.js';
@@ -304,6 +305,22 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     history: game.history,
   });
 
+  // Preview do melhor lance no tabuleiro. Ligado por default: quem roda o
+  // review quer justamente ver a alternativa. O estado mora aqui porque o
+  // checkbox esta no painel de review e a seta, no tabuleiro.
+  const [showBestMove, setShowBestMove] = useState(true);
+
+  const overlay = useMemo(
+    () =>
+      boardOverlay({
+        reviews: review.reviews,
+        analyses: review.analyses,
+        viewPly: game.viewPly,
+        showBestMove,
+      }),
+    [review.reviews, review.analyses, game.viewPly, showBestMove],
+  );
+
   // Montado aqui, e nao no bloco de navegacao: as setas tem de funcionar com
   // qualquer aba da barra lateral aberta.
   useHistoryKeys({
@@ -492,11 +509,17 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   // esta na tela; `null` enquanto aquela posicao nao foi analisada.
   const viewedCp = analysisAtPly(review.analyses, game.viewPly)?.cpWhitePov ?? null;
 
+  // Na aba de review a barra lateral vira DUAS colunas: a de sempre, com
+  // status, navegacao e lances, e uma so para o review. Sem isso o bloco de
+  // review empurra a navegacao para baixo da dobra, e ou se ve uma ou o
+  // tabuleiro (ADR-022).
+  const hasReviewColumn = sideTab === 'review';
+
   return (
-    <div className="game-view">
+    <div className={hasReviewColumn ? 'game-view game-view-wide' : 'game-view'}>
       <div className="board-column">
         <EvalBar cpWhitePov={viewedCp} orientation={game.orientation} />
-        <BoardPanel game={game} canHumanMove={canHumanMove} />
+        <BoardPanel game={game} canHumanMove={canHumanMove} overlay={overlay} />
       </div>
       <div className="side-panel">
         <GameStatus
@@ -560,6 +583,7 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
                 history={game.history}
                 viewPly={game.viewPly}
                 goToPly={game.goToPly}
+                classifications={review.classificationByPly}
               />
             </SidePanelSection>
             <SidePanelSection title="PGN" defaultOpen={false}>
@@ -570,21 +594,6 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
 
         {sideTab === 'review' ? (
           <>
-            <SidePanelSection title="Review da partida">
-              <ReviewPanel
-                status={review.status}
-                analyses={review.analyses}
-                reviews={review.reviews}
-                summary={review.summary}
-                progress={review.progress}
-                errorMessage={review.errorMessage}
-                historyLength={game.history.length}
-                viewPly={game.viewPly}
-                goToPly={game.goToPly}
-                start={review.start}
-                cancel={review.cancel}
-              />
-            </SidePanelSection>
             <SidePanelSection title="Navegacao">
               <MoveNavigation
                 historyLength={game.history.length}
@@ -600,6 +609,7 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
                 history={game.history}
                 viewPly={game.viewPly}
                 goToPly={game.goToPly}
+                classifications={review.classificationByPly}
               />
             </SidePanelSection>
           </>
@@ -644,6 +654,27 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
           </span>
         </footer>
       </div>
+      {hasReviewColumn ? (
+        <div className="side-panel side-panel-review">
+          <SidePanelSection title="Review da partida">
+            <ReviewPanel
+              status={review.status}
+              analyses={review.analyses}
+              reviews={review.reviews}
+              summary={review.summary}
+              progress={review.progress}
+              errorMessage={review.errorMessage}
+              historyLength={game.history.length}
+              viewPly={game.viewPly}
+              goToPly={game.goToPly}
+              start={review.start}
+              cancel={review.cancel}
+              showBestMove={showBestMove}
+              onShowBestMoveChange={setShowBestMove}
+            />
+          </SidePanelSection>
+        </div>
+      ) : null}
       {game.pendingPromotion !== null ? (
         <PromotionDialog
           color={game.snapshot.turn}

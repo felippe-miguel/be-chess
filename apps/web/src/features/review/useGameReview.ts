@@ -10,16 +10,18 @@
  * Passar isso para o servidor (fila, worker e tabela) e a M6; ate la,
  * reanalisar custa alguns segundos e nenhuma migration.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { AppliedMove, Fen } from '@chesslab/chess-core';
 import { createWasmChessEngine } from '@chesslab/chess-engine/wasm';
 import type { StrengthLevel } from '@chesslab/chess-engine';
 
 import { ENGINE_WORKER_URL } from '../engine/useEngine.js';
+import type { MoveClassification } from './classification.js';
 import { sideToMoveFromFen, terminalScore, toWhitePovCp } from './evaluation.js';
 import {
   buildMoveReviews,
+  onlyLegalMovePlies,
   positionsToAnalyze,
   summarizeReviews,
   type MoveReview,
@@ -56,6 +58,8 @@ export interface UseGameReviewResult {
   analyses: readonly PositionAnalysis[];
   /** Avaliacao por lance jogado. Vazio enquanto nao ha duas posicoes prontas. */
   reviews: readonly MoveReview[];
+  /** Classificacao indexada por ply, para a lista de lances. */
+  classificationByPly: ReadonlyMap<number, MoveClassification>;
   /** Medias por lado; null enquanto nao ha nenhum lance avaliado. */
   summary: ReviewSummary | null;
   progress: { done: number; total: number };
@@ -181,12 +185,25 @@ export function useGameReview({
     })();
   }
 
-  const reviews = buildMoveReviews(history, analyses);
+  // So depende do historico, e custa uma partida de chess.js por lance:
+  // recalcular a cada posicao avaliada deixaria a analise quadratica.
+  const forcedPlies = useMemo(() => onlyLegalMovePlies(history), [history]);
+
+  const reviews = useMemo(
+    () => buildMoveReviews(history, analyses, { forcedPlies }),
+    [history, analyses, forcedPlies],
+  );
+
+  const classificationByPly = useMemo(
+    () => new Map(reviews.map((review) => [review.ply, review.classification])),
+    [reviews],
+  );
 
   return {
     status,
     analyses,
     reviews,
+    classificationByPly,
     summary: reviews.length === 0 ? null : summarizeReviews(reviews),
     progress,
     errorMessage,

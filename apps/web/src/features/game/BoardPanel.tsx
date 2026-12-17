@@ -5,12 +5,14 @@
  * tabuleiro em chamadas do hook e calcula estilos de destaque.
  */
 import { useMemo } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Chessboard } from 'react-chessboard';
 
 import { chessRules } from '@chesslab/chess-core';
 import type { Color, Piece, Square } from '@chesslab/chess-core';
 
+import { CLASSIFICATION_DISPLAY } from '../review/classification.js';
+import type { BoardOverlay } from '../review/boardOverlay.js';
 import type { UseChessGame } from './useChessGame.js';
 
 interface BoardPanelProps {
@@ -21,6 +23,11 @@ interface BoardPanelProps {
    * funcao que nega a cor da engine e nega tudo enquanto ela pensa.
    */
   canHumanMove?: (color: Color) => boolean;
+  /**
+   * Selo da classificacao e seta do melhor lance, vindos do review. Ausente
+   * ou vazio, o tabuleiro fica exatamente como era antes da analise.
+   */
+  overlay?: BoardOverlay;
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
@@ -34,6 +41,15 @@ const DEST_CAPTURE_STYLE: CSSProperties = {
 };
 const LAST_MOVE_STYLE: CSSProperties = { backgroundColor: 'rgba(250, 204, 21, 0.35)' };
 const CHECK_STYLE: CSSProperties = { backgroundColor: 'rgba(239, 68, 68, 0.8)' };
+
+/**
+ * Cor da seta do melhor lance. E uma so, e nao uma por categoria: a seta
+ * sempre representa a mesma coisa — o que a engine jogaria na posicao da
+ * tela. Quem varia por categoria e o selo, e aquele usa classe CSS.
+ */
+const BEST_MOVE_ARROW_COLOR = 'rgba(96, 165, 250, 0.85)';
+
+const NO_OVERLAY: BoardOverlay = { mark: null, arrow: null };
 
 /** Localiza a casa do rei de `color` num tabuleiro no formato de `ChessGame.board()`. */
 function findKingSquare(board: (Piece | null)[][], color: 'w' | 'b'): Square | null {
@@ -64,7 +80,11 @@ function findKingSquare(board: (Piece | null)[][], color: 'w' | 'b'): Square | n
 
 const ALWAYS_ALLOWED = (): boolean => true;
 
-export function BoardPanel({ game, canHumanMove = ALWAYS_ALLOWED }: BoardPanelProps) {
+export function BoardPanel({
+  game,
+  canHumanMove = ALWAYS_ALLOWED,
+  overlay = NO_OVERLAY,
+}: BoardPanelProps) {
   const {
     displayedFen,
     orientation,
@@ -114,6 +134,54 @@ export function BoardPanel({ game, canHumanMove = ALWAYS_ALLOWED }: BoardPanelPr
     return styles;
   }, [displayedFen, selectedSquare, legalDestinations, lastMove]);
 
+  const { mark, arrow } = overlay;
+
+  /**
+   * O selo da classificacao na casa de destino do lance.
+   *
+   * A biblioteca **substitui** a casa inteira quando `squareRenderer` existe,
+   * e com ela o `<div>` que aplica `squareStyles` — por isso o renderer
+   * reaplica os estilos aqui. Fica `undefined` quando nao ha selo para que o
+   * caminho sem review seja exatamente o da biblioteca.
+   */
+  const squareRenderer = useMemo(() => {
+    if (mark === null) {
+      return undefined;
+    }
+    const display = CLASSIFICATION_DISPLAY[mark.classification];
+    return ({ square, children }: { square: string; children?: ReactNode }) => (
+      <div
+        className="board-square"
+        style={{ width: '100%', height: '100%', ...squareStyles[square] }}
+      >
+        {children}
+        {square === mark.square ? (
+          <span
+            className={`board-mark board-mark-${mark.classification}`}
+            title={display.label}
+            aria-label={display.label}
+          >
+            {display.symbol}
+          </span>
+        ) : null}
+      </div>
+    );
+  }, [mark, squareStyles]);
+
+  const arrows = useMemo(
+    () =>
+      arrow === null
+        ? []
+        : [
+            {
+              startSquare: arrow.from,
+              endSquare: arrow.to,
+              color: BEST_MOVE_ARROW_COLOR,
+            },
+          ],
+    [arrow],
+  );
+
   return (
     <div className="board-container">
       <Chessboard
@@ -122,6 +190,11 @@ export function BoardPanel({ game, canHumanMove = ALWAYS_ALLOWED }: BoardPanelPr
           boardOrientation: orientation,
           allowDragging: isLive && !snapshot.isGameOver && canHumanMove(snapshot.turn),
           squareStyles,
+          // Espalhado, e nao `squareRenderer: undefined`: com
+          // `exactOptionalPropertyTypes` a lib nao aceita `undefined`
+          // explicito, e sem a chave ela usa o render default da casa.
+          ...(squareRenderer === undefined ? {} : { squareRenderer }),
+          arrows,
           canDragPiece: ({ piece }) => {
             if (!isLive || snapshot.isGameOver) {
               return false;
