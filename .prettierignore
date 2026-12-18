@@ -3,3 +3,8 @@ dist
 node_modules
 review.md
 apps/web/public/engine
+
+# Gerado por `apps/web/scripts/generate-openings.mjs` e versionado de
+# proposito (ver ADR-024). Formatar expandiria 730 KB numa linha so em alguns
+# megabytes de indentacao, e ninguem le esse arquivo a mao.
+apps/web/public/openings.json

@@ -18,6 +18,7 @@ import {
   type MoveClassification,
 } from './classification.js';
 import { centipawnLoss, clampCp, EVAL_CLAMP_CP, MATE_SCORE_CP } from './evaluation.js';
+import type { OpeningEntry } from './openingBook.js';
 
 /** Analise de uma unica posicao, ja na convencao das brancas (ADR-005). */
 export interface PositionAnalysis {
@@ -49,6 +50,12 @@ export interface MoveReview {
   readonly classification: MoveClassification;
   /** Precisao deste lance, de 0 a 100. */
   readonly accuracy: number;
+  /**
+   * A linha de abertura deste lance, ou null se a partida ja tinha saido da
+   * teoria. Viaja junto com o lance porque vem do mesmo cruzamento, e a UI
+   * precisa do nome no mesmo lugar em que le a classificacao.
+   */
+  readonly opening: OpeningEntry | null;
 }
 
 /** Media de CPL de um lado. */
@@ -120,6 +127,8 @@ export function onlyLegalMovePlies(history: readonly AppliedMove[]): ReadonlySet
 export interface BuildMoveReviewsOptions {
   /** Saida de `onlyLegalMovePlies`. Ausente, nenhum lance e `forced`. */
   readonly forcedPlies?: ReadonlySet<number>;
+  /** Saida de `openingsByPly`. Ausente, nenhum lance e `book`. */
+  readonly openingsByPly?: ReadonlyMap<number, OpeningEntry>;
   readonly thresholds?: ClassificationThresholds;
 }
 
@@ -145,6 +154,7 @@ export function buildMoveReviews(
     }
     const cpl = centipawnLoss(before.cpWhitePov, after.cpWhitePov, move.color);
     const playedBest = before.bestMove === move.uci;
+    const opening = options.openingsByPly?.get(move.ply) ?? null;
     reviews.push({
       ply: move.ply,
       san: move.san,
@@ -163,10 +173,12 @@ export function buildMoveReviews(
           cpAfter: after.cpWhitePov,
           color: move.color,
           isOnlyLegalMove: options.forcedPlies?.has(move.ply) ?? false,
+          isBook: opening !== null,
         },
         thresholds,
       ),
       accuracy: moveAccuracy(before.cpWhitePov, after.cpWhitePov, move.color),
+      opening,
     });
   }
   return reviews;

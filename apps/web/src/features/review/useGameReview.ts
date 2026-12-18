@@ -19,6 +19,8 @@ import type { StrengthLevel } from '@chesslab/chess-engine';
 import { ENGINE_WORKER_URL } from '../engine/useEngine.js';
 import type { MoveClassification } from './classification.js';
 import { sideToMoveFromFen, terminalScore, toWhitePovCp } from './evaluation.js';
+import { openingsByPly, type OpeningBook, type OpeningEntry } from './openingBook.js';
+import { fetchOpeningBook } from './openingBookSource.js';
 import {
   buildMoveReviews,
   onlyLegalMovePlies,
@@ -52,6 +54,27 @@ const ANALYSIS_LEVEL: StrengthLevel = {
 
 export type ReviewStatus = 'idle' | 'running' | 'done' | 'failed';
 
+/**
+ * Uma copia so por aba, compartilhada entre montagens do hook. Sem isso,
+ * alternar de aba e voltar baixaria os 730 KB de novo a cada montagem.
+ *
+ * **So o sucesso e memoizado.** Guardar a falha envenenaria a aba inteira: uma
+ * tentativa feita antes de o arquivo existir (container servindo um build
+ * antigo, deploy pela metade) deixaria a teoria desligada ate o jogador
+ * recarregar a pagina, mesmo depois de a base voltar.
+ */
+let openingBookPromise: Promise<OpeningBook | null> | null = null;
+
+function loadOpeningBook(): Promise<OpeningBook | null> {
+  openingBookPromise ??= fetchOpeningBook().then((book) => {
+    if (book === null) {
+      openingBookPromise = null;
+    }
+    return book;
+  });
+  return openingBookPromise;
+}
+
 export interface UseGameReviewResult {
   status: ReviewStatus;
   /** Avaliacao por posicao, na ordem do tabuleiro (ply 0 primeiro). */
@@ -60,6 +83,11 @@ export interface UseGameReviewResult {
   reviews: readonly MoveReview[];
   /** Classificacao indexada por ply, para a lista de lances. */
   classificationByPly: ReadonlyMap<number, MoveClassification>;
+  /**
+   * Linha de abertura por ply, so enquanto a partida esteve na teoria. Vazio
+   * ate a base terminar de carregar, ou se ela falhar.
+   */
+  openings: ReadonlyMap<number, OpeningEntry>;
   /** Medias por lado; null enquanto nao ha nenhum lance avaliado. */
   summary: ReviewSummary | null;
   progress: { done: number; total: number };
@@ -86,6 +114,7 @@ export function useGameReview({
   const [analyses, setAnalyses] = useState<readonly PositionAnalysis[]>([]);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [openingBook, setOpeningBook] = useState<OpeningBook | null>(null);
 
   // Identifica a execucao corrente: `cancel()`, um lance novo ou o desmonte
   // incrementam o contador, e a execucao em andamento se reconhece como
@@ -109,6 +138,20 @@ export function useGameReview({
     setProgress({ done: 0, total: 0 });
     setErrorMessage(null);
   }, [history]);
+
+  // A base de aberturas nao depende de `start()`: carrega uma vez e fica
+  // disponivel para classificar assim que as avaliacoes chegarem.
+  useEffect(() => {
+    let active = true;
+    void loadOpeningBook().then((book) => {
+      if (active) {
+        setOpeningBook(book);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Desmonte: invalida a execucao em andamento para o laco nao escrever
   // estado em um componente que ja saiu da tela.
@@ -189,9 +232,19 @@ export function useGameReview({
   // recalcular a cada posicao avaliada deixaria a analise quadratica.
   const forcedPlies = useMemo(() => onlyLegalMovePlies(history), [history]);
 
+  // Mesmo motivo do `forcedPlies`: depende so do historico e da base, nao das
+  // avaliacoes que chegam uma a uma.
+  const openings = useMemo(
+    () =>
+      openingBook === null
+        ? new Map<number, OpeningEntry>()
+        : openingsByPly(initialFen, history, openingBook),
+    [initialFen, history, openingBook],
+  );
+
   const reviews = useMemo(
-    () => buildMoveReviews(history, analyses, { forcedPlies }),
-    [history, analyses, forcedPlies],
+    () => buildMoveReviews(history, analyses, { forcedPlies, openingsByPly: openings }),
+    [history, analyses, forcedPlies, openings],
   );
 
   const classificationByPly = useMemo(
@@ -204,6 +257,7 @@ export function useGameReview({
     analyses,
     reviews,
     classificationByPly,
+    openings,
     summary: reviews.length === 0 ? null : summarizeReviews(reviews),
     progress,
     errorMessage,

@@ -22,6 +22,7 @@ function review(
     playedBest: false,
     classification,
     accuracy: 100,
+    opening: null,
   };
 }
 

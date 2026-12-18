@@ -98,6 +98,16 @@ corepack pnpm --filter @chesslab/web dev
 | `pnpm e2e`                          | Suíte e2e (Playwright, Chromium)                |
 | `pnpm e2e:ui`                       | Suíte e2e com o Playwright UI mode              |
 
+Fora da tabela porque **não roda no build nem no ciclo de dev**:
+
+```bash
+node apps/web/scripts/generate-openings.mjs
+```
+
+Atualiza a base de aberturas (`apps/web/public/openings.json`) a partir do
+dataset CC0 do Lichess. O arquivo gerado é versionado no repositório, então só
+vale a pena rodar quando o dataset mudar — ver ADR-024.
+
 ### Docker
 
 ```bash

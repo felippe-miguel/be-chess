@@ -578,8 +578,8 @@ variáveis CSS (`--class-*`), não dado do módulo puro.
 **Descartado.** `Great` e `Brilliant` ficam fora: as duas dependem da segunda e
 da terceira linha da engine, e o review ainda roda com `MultiPV 1` — o suporte
 existe no adaptador WASM (`multiPv` em `BestMoveRequest`), então é fatia
-própria e não depende da M6, como o `PLAN.md` §3 supunha. `Book` fica fora
-enquanto a base de aberturas não for escolhida (ver decisões pendentes).
+própria e não depende da M6, como o `PLAN.md` §3 supunha. `Book` ficava fora
+enquanto a base de aberturas não fosse escolhida; entrou depois, pelo ADR-024.
 
 ## ADR-021 — O review desenha no tabuleiro, e a seta descreve a posição exibida
 
@@ -715,6 +715,83 @@ compromete essa escolha.
 
 ---
 
+## ADR-024 — A base de aberturas é o dataset CC0 do Lichess, indexada por posição e servida de `public/`
+
+**Contexto.** A classificação `Book` precisa saber se um lance pertence à
+teoria de abertura, e nenhuma engine informa isso: Stockfish avalia a posição,
+não a bibliografia. Era a última dependência de dados em aberto do projeto (ver
+decisões pendentes, agora resolvidas).
+
+**Decisão.** `lichess-org/chess-openings`, convertido por
+`apps/web/scripts/generate-openings.mjs` em `apps/web/public/openings.json` —
+7982 posições e 3332 linhas nomeadas, 730 KB (97 KB comprimidos). A consulta
+vive em `openingBook.ts`, pura e sem conhecer o arquivo.
+
+**Por que esse dataset.** É CC0 (domínio público), o que resolve licenciamento
+num repositório público sem cláusula nenhuma, e traz **nome + código ECO**. A
+alternativa era um livro Polyglot, que custa mais e entrega menos: diz que o
+lance está no livro mas não diz _qual_ linha é, e exige Zobrist hashing, que o
+`chess-core` não tem. A API do opening explorer do Lichess daria popularidade
+real das linhas, mas põe latência de rede no meio do review e quebra o uso
+offline. O nome é justamente o que faz o `Book` valer algo na tela.
+
+**Por que indexar por posição, e não por sequência de lances.** O review já tem
+a FEN de cada lance em mãos, e a chave é a EPD — os quatro primeiros campos da
+FEN, sem os contadores, que descrevem _como se chegou aqui_ e não _onde se
+está_. Casar posição resolve transposição de graça: quem chega na Siciliana por
+outra ordem de lances continua na teoria. O efeito é mensurável, e não
+hipotético — as 8801 sequências distintas do dataset colapsam em 7982 posições.
+
+**Por que `public/` + `fetch`, e não um `import` de JSON.** Importado como
+módulo, o arquivo entraria no grafo do bundle e o TypeScript inferiria um tipo
+com uma propriedade por posição só para o `resolveJsonModule` dizer o óbvio.
+Servido como asset estático e buscado em runtime, ele chega só quando o review
+abre — o bundle ficou em 399 KB, idêntico ao de antes. É o mesmo arranjo que
+`copy-engine-assets.mjs` usa para o `.wasm` do Stockfish (ADR-010).
+
+**Por que o JSON é versionado e a geração é manual.** Um `prebuild` que baixa
+TSV da internet transformaria falha de rede — ou um rename no repositório do
+Lichess — em build quebrado, e o dado muda algumas vezes por ano. Commitar o
+resultado troca uma dependência de rede permanente por uma revisão de diff
+ocasional. O script é determinístico (linhas e chaves ordenadas) para que essa
+revisão mostre só o que mudou de fato.
+
+**A teoria é sequencial, e sai-se dela uma vez só.** No primeiro lance fora da
+base a partida deixou a abertura, e os plies seguintes não voltam a ser `book`
+ainda que caiam numa posição catalogada. Sem essa regra, um erro grave que por
+acaso recai numa posição conhecida apareceria como "teoria", que é o oposto do
+que aconteceu. Já o **nome** carrega para a frente: no lance 20 de uma
+Siciliana a partida ainda é uma Siciliana.
+
+**Na cadeia de classificação, `book` entra entre `forced` e `best`** — resposta
+única não é mérito nem de quem a encontrou na teoria, e saber que o lance é
+teoria diz mais ao jogador que saber que a engine concordou com ele. `book`
+ignora o CPL de propósito: a linha é resultado de décadas de análise humana, e
+os 80 cp que a profundidade 12 do review enxerga não a desmentem.
+
+**O `try_files` do nginx esconde asset ausente, e `response.ok` não serve de
+verificação.** Descoberto na primeira verificação manual: os lances de teoria
+apareciam como "bons". A causa não era a classificação — era
+`try_files $uri $uri/ /index.html` (ADR-010) devolvendo o **`index.html` com
+status 200** para `/openings.json` num container cujo build precedia o arquivo.
+Com status 200, `response.ok` é `true`, e só o conteúdo denuncia o problema.
+Daí `openingBookSource.ts` validar o payload em vez do status, e registrar a
+falha no console — a versão anterior engolia o erro em silêncio, que foi
+exatamente o que tornou o sintoma difícil de ler. Vale para **qualquer** asset
+estático futuro buscado com `fetch`, não só para este.
+
+Pela mesma razão, só o **sucesso** é memoizado: guardar a falha deixaria a
+teoria desligada pelo resto da aba mesmo depois de a base voltar.
+
+**Limite conhecido.** Os nomes são em inglês, como o dataset os publica.
+Traduzir 3332 linhas seria trabalho sem fim, e nome de abertura circula em
+inglês de qualquer forma. A base também não entra em `missed-win`: um lance de
+livro que devolve uma posição ganha aparece como teoria, o que é deliberado — o
+problema está na escolha da linha, não naquele lance — e há teste fixando o
+comportamento para que mudá-lo seja consciente.
+
+---
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.
@@ -730,12 +807,6 @@ onde desempenho importa. O parser UCI puro já é compartilhado e testado, entã
 o adaptador novo não reescreve essa parte. A imagem Docker usa `node:24-slim`
 (Debian) em vez de Alpine justamente para evitar problemas de musl quando o
 binário nativo do Stockfish entrar.
-
-### Base de aberturas
-
-A classificação `Book` da Fase 4 exige uma base de aberturas — nenhuma engine
-informa se um lance é teoria. Será necessária uma dependência de dados (TSV de
-aberturas do Lichess ou um livro Polyglot) ainda não prevista no `review.md`.
 
 ### Versão do TypeScript
 
