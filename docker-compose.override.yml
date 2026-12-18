@@ -1,17 +1,12 @@
-# Overlay do deploy de desenvolvimento (Windows, Docker Desktop).
+# Overlay do ambiente de desenvolvimento.
 #
 # O nome deste arquivo nao e decorativo: o Compose carrega
 # docker-compose.yml + docker-compose.override.yml AUTOMATICAMENTE, sem -f e
-# sem variavel de ambiente. Entao `docker compose up --build` continua
-# funcionando aqui sem nenhuma configuracao, e quem precisa se declarar e o
-# servidor, com COMPOSE_FILE=docker-compose.yml,compose.homelab.yml no .env
-# dele (o que, de quebra, exclui este arquivo de la).
+# sem variavel de ambiente. Entao `docker compose up --build` funciona sem
+# nenhuma configuracao extra.
 #
 # Versionado de proposito, ao contrario do habito de gitignorar override: ele
 # descreve o ambiente de desenvolvimento do projeto, nao o de uma maquina.
-#
-# Preserva exatamente o comportamento que o projeto sempre teve: as tres portas
-# publicadas no host, com os mesmos defaults e os mesmos motivos.
 #
 # NAO define "name:" de proposito. O nome do projeto continua vindo do diretorio
 # (be-chess), senao o volume be-chess_postgres-data existente ficaria orfao e o
@@ -21,7 +16,7 @@ services:
   api:
     ports:
       # Porta do host configuravel via API_PORT. O default e 3100 porque a 3000
-      # ja e usada por outro projeto nesta maquina. Dentro da rede do compose a
+      # costuma estar ocupada por outro servico. Dentro da rede do compose a
       # api continua escutando na 3000, e o nginx do servico web faz proxy para
       # api:3000 - trocar a porta do host nao afeta isso.
       - '${API_PORT:-3100}:3000'
@@ -29,7 +24,7 @@ services:
   postgres:
     ports:
       # Porta do host configuravel via POSTGRES_PORT. O default e 5433 e nao
-      # 5432 porque a 5432 costuma estar ocupada por um Postgres local nesta
+      # 5432 porque a 5432 costuma estar ocupada por um Postgres instalado na
       # maquina. Dentro da rede do compose o postgres continua escutando na
       # 5432, e a api se conecta em postgres:5432.
       - '${POSTGRES_PORT:-5433}:5432'

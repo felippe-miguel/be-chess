@@ -1,22 +1,13 @@
-# be-chess (ChessLab) — base do compose, comum aos dois deploys.
+# be-chess (ChessLab) — base do compose.
 #
-# Este arquivo sozinho NAO publica porta nenhuma e nao fala com proxy nenhum.
-# Quem decide isso e o overlay, escolhido pela variavel COMPOSE_FILE no .env,
-# para que `docker compose up -d` funcione igual nos dois lugares, sem -f:
+# Este arquivo sozinho NAO publica porta nenhuma e nao fala com proxy nenhum:
+# quem publica as portas no host e o docker-compose.override.yml, carregado
+# automaticamente pelo Compose. Assim `docker compose up -d` funciona sem -f.
 #
-#   compose.desktop.yml   desenvolvimento aqui no Windows. Publica api, web e
-#                         postgres em portas do host e usa volume nomeado.
-#                         COMPOSE_FILE=docker-compose.yml,compose.desktop.yml
-#
-#   compose.homelab.yml   servidor ASUS K45A. Nenhuma porta publicada (quem
-#                         expoe e o Traefik), bind mount em /mnt/storage/docker
-#                         para o restic enxergar os dados.
-#                         COMPOSE_FILE=docker-compose.yml,compose.homelab.yml
-#
-# As portas moram nos overlays, e nao aqui, porque o Compose NAO permite
-# REMOVER uma porta por override — a lista de "ports" e combinada, nunca
-# substituida. Se a base publicasse porta, o deploy do servidor herdaria e
-# furaria o UFW dele.
+# As portas moram no overlay, e nao aqui, porque o Compose NAO permite REMOVER
+# uma porta por override — a lista de "ports" e combinada, nunca substituida.
+# Se a base publicasse porta, um deploy que nao queira expor nada no host
+# herdaria a publicacao sem ter como desfaze-la.
 
 services:
   api:

@@ -35,8 +35,9 @@ describe('getOrCreatePlayerId sem secure context', () => {
     vi.unstubAllGlobals();
   });
 
-  // Servido em http://chess.home.arpa (homelab) o navegador nao expoe
-  // crypto.randomUUID — so getRandomValues. Ver o fallback em playerId.ts.
+  // Fora de secure context (HTTP simples, host que nao e localhost) o
+  // navegador nao expoe crypto.randomUUID — so getRandomValues. Ver o
+  // fallback em playerId.ts.
   it('gera UUID v4 valido quando crypto.randomUUID nao existe', () => {
     vi.stubGlobal('crypto', {
       getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),

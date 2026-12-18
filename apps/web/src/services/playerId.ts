@@ -17,8 +17,8 @@ function isValidUuid(value: string | null): value is string {
 
 /**
  * UUID v4 do navegador. `crypto.randomUUID` so existe em SECURE CONTEXT
- * (HTTPS ou localhost): no desktop, em `localhost`, ele existe; servido pelo
- * homelab em `http://chess.home.arpa` ele e `undefined`, e a excecao subia do
+ * (HTTPS ou localhost): em `localhost` ele existe, mas servido por HTTP
+ * simples num host qualquer ele e `undefined`, e a excecao subia do
  * componente raiz e deixava a pagina em branco. `crypto.getRandomValues`
  * funciona tambem em http, entao o fallback gera o v4 na mao.
  */
