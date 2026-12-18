@@ -100,7 +100,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     reply.status(404).send(body);
   });
 
-  await app.register(healthRoutes, { prefix: '/api/v1' });
+  await app.register(healthRoutes, { prefix: '/api/v1', version: config.API_VERSION });
   await app.register(gameRoutes, { prefix: '/api/v1', repository });
 
   return app;

@@ -1,16 +1,14 @@
-import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
 import type { FastifyPluginAsync } from 'fastify';
 
-// `package.json` has no type declarations and the project has no
-// `resolveJsonModule`, so we read it via `createRequire` instead of a
-// static `import`. Resolving relative to `import.meta.url` (rather than
-// `process.cwd()`) keeps this correct regardless of where the process is
-// launched from.
-const require = createRequire(fileURLToPath(import.meta.url));
-const packageJson = require('../../package.json') as { version?: unknown };
-const apiVersion =
-  typeof packageJson.version === 'string' ? packageJson.version : '0.0.0';
+export interface HealthRoutesOptions {
+  /**
+   * Versao reportada pelo endpoint. Vem da configuracao (`API_VERSION`) em vez
+   * de ser lida do `package.json` em runtime: a imagem de producao roda um
+   * bundle sem manifesto ao lado (ADR-023), entao qualquer leitura por caminho
+   * relativo quebraria la — e so la, o que e o pior lugar para descobrir.
+   */
+  version: string;
+}
 
 interface HealthResponse {
   status: 'ok';
@@ -31,7 +29,10 @@ const healthResponseSchema = {
   },
 };
 
-export const healthRoutes: FastifyPluginAsync = async (fastify) => {
+export const healthRoutes: FastifyPluginAsync<HealthRoutesOptions> = async (
+  fastify,
+  options,
+) => {
   fastify.get(
     '/health',
     {
@@ -43,7 +44,7 @@ export const healthRoutes: FastifyPluginAsync = async (fastify) => {
       return {
         status: 'ok',
         uptime: process.uptime(),
-        version: apiVersion,
+        version: options.version,
       };
     },
   );
