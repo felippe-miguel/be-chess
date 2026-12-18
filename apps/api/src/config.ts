@@ -17,6 +17,14 @@ const envSchema = z.object({
     .string()
     .url()
     .default('postgresql://chesslab:chesslab@localhost:5433/chesslab'),
+  // Usado so pelo `migrate.ts`. E relativo ao diretorio de trabalho do
+  // processo: na imagem a WORKDIR e `/app` e as migrations ficam em
+  // `/app/infrastructure/migrations`, entao o default vale nos dois lados
+  // desde que o comando rode da raiz do repositorio (ou da imagem).
+  MIGRATIONS_DIR: z.string().min(1).default('infrastructure/migrations'),
+  // Reportada pelo `/health`. O build da imagem injeta a versao do manifesto
+  // aqui; em dev o default basta, porque o manifesto tambem marca `0.0.0`.
+  API_VERSION: z.string().min(1).default('0.0.0'),
 });
 
 export type Config = Readonly<z.infer<typeof envSchema>>;

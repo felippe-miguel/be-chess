@@ -92,6 +92,7 @@ corepack pnpm --filter @chesslab/web dev
 | `pnpm lint`                         | ESLint em todo o projeto                        |
 | `pnpm format` / `pnpm format:check` | Prettier (escreve / só verifica)                |
 | `pnpm --filter @chesslab/web build` | Build de produção do front-end (Vite)           |
+| `pnpm --filter @chesslab/api build` | Bundle de produção da API (esbuild)             |
 | `pnpm db:generate`                  | Gera migration a partir do schema Drizzle       |
 | `pnpm db:migrate`                   | Aplica as migrations no banco de `DATABASE_URL` |
 | `pnpm e2e`                          | Suíte e2e (Playwright, Chromium)                |
@@ -126,6 +127,21 @@ desenvolvimento do Vite só existe em `vite dev`, não no build estático), e a
 `api` só inicia depois que o `postgres` está saudável. Isso serve para
 validar a topologia containerizada; no dia a dia, `pnpm dev` é o ciclo de
 desenvolvimento mais rápido.
+
+A imagem da `api` não roda TypeScript: o build gera um bundle com esbuild
+(`dist/server.mjs`) e o runtime carrega só ele e as migrations, sem pnpm, sem
+`node_modules` e sem o toolchain do TypeScript (ADR-023). Em desenvolvimento
+nada disso aparece — `pnpm dev` continua rodando a fonte TS via `tsx`.
+
+Como `drizzle-kit` não existe dentro da imagem, aplicar as migrations no
+container é:
+
+```bash
+docker compose run --rm api node dist/migrate.mjs
+```
+
+Gerar uma migration continua sendo `pnpm db:generate` na máquina de
+desenvolvimento — a imagem só aplica o que já está versionado.
 
 Para `pnpm dev` local (fora do Docker), o default de `DATABASE_URL` em
 `apps/api/src/config.ts` já aponta para a porta que o compose expõe no host

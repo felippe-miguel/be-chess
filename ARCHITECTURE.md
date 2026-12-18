@@ -233,9 +233,9 @@ sem ele o esbuild do Vite falha no build e o `tsx` falharia em tempo de
 execução.
 
 **Pendência conhecida.** O proxy `/api` do `vite.config.ts` vale apenas para
-`vite dev`; o build estático depende do nginx para isso. E a imagem da API
-executa TypeScript via `tsx` com `devDependencies` instaladas (ADR-001). Ambos
-precisam ser revistos antes de qualquer deploy remoto.
+`vite dev`; o build estático depende do nginx para isso. A pendência da imagem
+da API — que executava TypeScript via `tsx` com `devDependencies` instaladas —
+foi resolvida pelo ADR-023.
 
 ---
 
@@ -656,6 +656,60 @@ exatamente o layout anterior.
 "Partida" e "Novo jogo". Também descartado reduzir o review (mover o gráfico
 para baixo do tabuleiro, por exemplo): resolveria a altura tirando do review o
 que faz dele útil, quando havia largura sobrando ao lado.
+
+---
+
+## ADR-023 — A imagem da API roda um bundle; a fonte TS continua sendo o ciclo de dev
+
+**Contexto.** O ADR-001 dispensa build step: os pacotes internos apontam para
+`src/index.ts` e a API roda via `tsx`. Isso é ótimo no ciclo diário e péssimo na
+imagem. O `api.Dockerfile` carregava o toolchain inteiro para produção —
+`corepack`, pnpm, `node_modules` da árvore da API e as `devDependencies`,
+porque `tsx` é uma delas — e ainda pagava o custo de transpilar TypeScript no
+start do container. O próprio Dockerfile já trazia uma nota admitindo isso, e o
+ADR-010 registrava a pendência.
+
+**Decisão.** O estágio de build gera, com esbuild, `dist/server.mjs` e
+`dist/migrate.mjs`: dois arquivos únicos e autocontidos. O estágio de runtime
+copia só eles e as migrations — sem pnpm, sem `node_modules`, sem TypeScript,
+sem código-fonte. O `CMD` é `node dist/server.mjs`.
+
+Isto **não** revoga o ADR-001. Em desenvolvimento nada muda: `tsx` e Vite
+continuam consumindo os pacotes como fonte TS, `pnpm typecheck` continua sendo
+um `tsc --noEmit` único na raiz, e o bundle não participa de teste nenhum. O
+build existe apenas na fronteira do deploy, que é onde o custo do ADR-001
+aparecia sem nenhum de seus benefícios.
+
+**Consequências.**
+
+- A extensão é `.mjs`, não `.js`: a imagem não tem `package.json` ao lado do
+  bundle, e sem o `"type": "module"` dele o Node leria um `.js` como CommonJS e
+  morreria no primeiro `import`.
+- O output ESM do esbuild troca `require` por um stub que lança. O `avvio`, que
+  é o carregador de plugins do Fastify, chama `require('node:events')`
+  dinamicamente — sem um banner que reinjete um `require` real via
+  `createRequire`, o servidor morre no primeiro `Fastify()`. Daí o
+  `apps/api/build.mjs` ser um script, e não um comando no `package.json`: o
+  banner tem aspas aninhadas que não sobreviveriam igual ao `sh` e ao `cmd`.
+- `drizzle-kit` não existe mais no runtime, então aplicar migrations deixou de
+  ser `drizzle-kit migrate` dentro do container e passou a ser
+  `node dist/migrate.mjs`. Quem faz o trabalho é `runMigrations`, em
+  `packages/database` — e não em `apps/api` — porque `drizzle-orm` é
+  dependência daquele pacote e a fronteira do ADR-007 mantém Drizzle lá.
+  Gerar migration continua sendo `pnpm db:generate`, com `drizzle-kit`, na
+  máquina de quem desenvolve.
+- O `/health` não lê mais a versão do `package.json` em runtime: o manifesto não
+  está na imagem. Ela vem de `API_VERSION`, um `ARG`/`ENV` do Dockerfile, e
+  chega na rota como opção do plugin, igual ao repositório em `gameRoutes`.
+  Esse bug só apareceria em produção, que é o pior lugar para descobri-lo — o
+  bundle o antecipou.
+
+**Descartado.** Migrar o backend para Go. Resolveria isto e mais (binário de
+~20 MB, RSS menor), mas ao custo de reescrever `apps/api`, `database` e
+`game-domain` — e de manter duas implementações de regra, já que o navegador
+continuaria precisando das suas. Fica como avaliação futura, começando pelo
+worker da M6, que é serviço novo e isolado. O bundle custou uma tarde e não
+compromete essa escolha.
 
 ---
 
