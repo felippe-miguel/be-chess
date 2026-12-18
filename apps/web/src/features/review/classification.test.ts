@@ -21,6 +21,7 @@ const BASE: ClassificationInput = {
   cpAfter: 0,
   color: 'w',
   isOnlyLegalMove: false,
+  isBook: false,
 };
 
 function classify(overrides: Partial<ClassificationInput>): MoveClassification {
@@ -37,6 +38,33 @@ describe('classifyMove', () => {
   it('calls a move with a single legal reply forced, not best nor blunder', () => {
     expect(classify({ isOnlyLegalMove: true, playedBest: true })).toBe('forced');
     expect(classify({ isOnlyLegalMove: true, cpl: 900 })).toBe('forced');
+  });
+
+  describe('book', () => {
+    it('labels a theory move as book even when the engine disagrees', () => {
+      // Teoria nao se julga pela profundidade 12 do review: a linha e
+      // resultado de decadas de analise, e um CPL de 80 nao a desmente.
+      expect(classify({ isBook: true, cpl: 80 })).toBe('book');
+    });
+
+    it('prefers book over best, because theory says more than agreement', () => {
+      expect(classify({ isBook: true, playedBest: true })).toBe('book');
+    });
+
+    it('lets forced win over book, because a single reply is nobody merit', () => {
+      expect(classify({ isBook: true, isOnlyLegalMove: true })).toBe('forced');
+    });
+
+    it('does not shield a theory move from missed-win', () => {
+      // `missed-win` vem depois de `book` na cadeia, entao um lance de livro
+      // que joga a partida fora aparece como teoria. E deliberado: se a
+      // posicao estava ganha e a teoria a devolveu, o problema esta na
+      // escolha da linha, nao neste lance — mas o teste fixa o
+      // comportamento para a mudanca ser consciente.
+      expect(classify({ isBook: true, cpBefore: 600, cpAfter: 100, cpl: 500 })).toBe(
+        'book',
+      );
+    });
   });
 
   describe('centipawn loss layer', () => {

@@ -9,10 +9,9 @@
  * (`review.md` §2.5): calibrar "o que e um erro grave" e trabalho de olhar
  * partida real, e isso vai mudar.
  *
- * **Esta fatia cobre apenas o que o CPL e o contexto da posicao revelam.**
- * `Great` e `Brilliant` dependem da segunda e da terceira linha da engine
- * (MultiPV) e `Book` depende de uma base de aberturas ainda nao escolhida —
- * as tres ficam de fora por enquanto, e nao por esquecimento.
+ * **`Great` e `Brilliant` ainda ficam de fora**, e nao por esquecimento:
+ * dependem da segunda e da terceira linha da engine (MultiPV), que e a fatia B
+ * da M7. `Book` ja entrou — a base de aberturas vive em `openingBook.ts`.
  */
 import type { Color } from '@chesslab/chess-core';
 
@@ -24,6 +23,7 @@ import { clampCp } from './evaluation.js';
  */
 export type MoveClassification =
   | 'best'
+  | 'book'
   | 'excellent'
   | 'good'
   | 'inaccuracy'
@@ -78,15 +78,26 @@ export interface ClassificationInput {
    * merito nem culpa em jogar o unico lance disponivel.
    */
   readonly isOnlyLegalMove: boolean;
+  /**
+   * `true` quando o lance levou a uma posicao da teoria de abertura e a
+   * partida ainda nao tinha saido dela (ver `openingsByPly`).
+   */
+  readonly isBook: boolean;
 }
 
 /**
  * Classifica um lance.
  *
  * A ordem das regras e a propria definicao das categorias: `forced` ignora o
- * CPL porque nao havia escolha; `best` vem da engine, nao de um limiar; e
- * `missed-win` so entra na frente de `mistake`/`blunder`, nunca de um lance
- * que manteve a vitoria.
+ * CPL porque nao havia escolha; `book` ignora o CPL porque a teoria e
+ * resultado de decadas de analise humana e nao do que a engine acha em
+ * profundidade 12, e um lance de livro com CPL de 80 continua sendo teoria;
+ * `best` vem da engine, nao de um limiar; e `missed-win` so entra na frente de
+ * `mistake`/`blunder`, nunca de um lance que manteve a vitoria.
+ *
+ * `book` vem **depois** de `forced` e **antes** de `best`: resposta unica nao
+ * e merito nem de quem a encontrou na teoria, e saber que o lance e teoria diz
+ * mais ao jogador que saber que a engine concordou com ele.
  */
 export function classifyMove(
   input: ClassificationInput,
@@ -94,6 +105,9 @@ export function classifyMove(
 ): MoveClassification {
   if (input.isOnlyLegalMove) {
     return 'forced';
+  }
+  if (input.isBook) {
+    return 'book';
   }
   if (input.playedBest) {
     return 'best';
@@ -196,6 +210,7 @@ export const CLASSIFICATION_DISPLAY: Readonly<
   Record<MoveClassification, ClassificationDisplay>
 > = {
   best: { label: 'Melhor lance', symbol: '★', isMistake: false },
+  book: { label: 'Teoria', symbol: '≡', isMistake: false },
   excellent: { label: 'Excelente', symbol: '!', isMistake: false },
   good: { label: 'Bom', symbol: '✓', isMistake: false },
   forced: { label: 'Forcado', symbol: '□', isMistake: false },
@@ -210,6 +225,7 @@ export const CLASSIFICATION_ORDER: readonly MoveClassification[] = [
   'best',
   'excellent',
   'good',
+  'book',
   'forced',
   'inaccuracy',
   'mistake',

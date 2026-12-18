@@ -661,6 +661,7 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
               status={review.status}
               analyses={review.analyses}
               reviews={review.reviews}
+              openings={review.openings}
               summary={review.summary}
               progress={review.progress}
               errorMessage={review.errorMessage}

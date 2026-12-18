@@ -401,6 +401,23 @@ describe('buildMoveReviews classification', () => {
     expect(reviews.map((review) => review.classification)).toEqual(['best', 'forced']);
   });
 
+  it('feeds the opening lines through and carries them on the review', () => {
+    const history = [move(1, 'e2e4', 'e4'), move(2, 'c7c5', 'c5')];
+    const analyses = [analysis(0, 0, 'd2d4'), analysis(1, -300), analysis(2, 0)];
+    const sicilian = { eco: 'B20', name: 'Sicilian Defense' };
+
+    const reviews = buildMoveReviews(history, analyses, {
+      openingsByPly: new Map([[1, sicilian]]),
+    });
+
+    // Ply 1 esta na teoria, entao a perda de 300 cp nao vira erro grave; ply 2
+    // ja esta fora da base e volta a ser julgado pelo CPL.
+    expect(reviews[0]?.classification).toBe('book');
+    expect(reviews[0]?.opening).toEqual(sicilian);
+    expect(reviews[1]?.classification).not.toBe('book');
+    expect(reviews[1]?.opening).toBeNull();
+  });
+
   it('classifies without forced plies when none are given', () => {
     const history = [move(1, 'e2e4', 'e4')];
     const analyses = [analysis(0, 0, 'd2d4'), analysis(1, -400)];

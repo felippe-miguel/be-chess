@@ -905,6 +905,29 @@ h3 {
   font-size: 0.85rem;
 }
 
+/* Nome da abertura: linha discreta, abaixo da avaliacao do lance. O nome vem
+   do dataset do Lichess e e sempre em ingles — traduzir 3332 linhas de teoria
+   seria trabalho sem fim e nome de abertura circula em ingles de qualquer
+   forma. */
+.review-opening {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: #9aa7b4;
+}
+
+.review-opening-eco {
+  flex: none;
+  padding: 0.05rem 0.3rem;
+  border: 1px solid var(--class-book);
+  border-radius: 0.25rem;
+  color: var(--class-book);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .review-current-eval {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -989,6 +1012,7 @@ h3 {
 
 :root {
   --class-best: #7dd3fc;
+  --class-book: #a78bfa;
   --class-excellent: #4ade80;
   --class-good: #a3a3a3;
   --class-forced: #94a3b8;
@@ -1011,6 +1035,11 @@ h3 {
 .review-mark-good,
 .move-mark-good {
   color: var(--class-good);
+}
+
+.review-mark-book,
+.move-mark-book {
+  color: var(--class-book);
 }
 
 .review-mark-forced,
@@ -1139,6 +1168,10 @@ h3 {
 
 .board-mark-good {
   color: var(--class-good);
+}
+
+.board-mark-book {
+  color: var(--class-book);
 }
 
 .board-mark-forced {

@@ -39,7 +39,7 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 (`game-review`, `move-classification`, `chess-coach`, `shared`) nascem junto com
 o código que os justifica (ADR-007).
 
-**Sinal de saúde atual:** `pnpm test` → 26 arquivos / 463 testes passando, mais
+**Sinal de saúde atual:** `pnpm test` → 29 arquivos / 506 testes passando, mais
 19 pulados (a suíte de contrato do repositório Drizzle, que só roda com
 `DATABASE_TEST_URL` definida — ADR-014). `pnpm typecheck`, `pnpm lint`,
 `pnpm format:check` e `pnpm --filter @chesslab/web build` fazem parte do ciclo.
@@ -84,11 +84,11 @@ Dockerfiles (ver ADR-010).
 | Item                                                                                                                                                                                        | Onde                                            | Quando resolver                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------ |
 | Imagem Docker da API roda TS via `tsx` com devDependencies (~795 MB)                                                                                                                        | ADR-001 / ADR-010                               | antes de deploy remoto                           |
+| `try_files $uri $uri/ /index.html` faz asset estático ausente voltar como `index.html` com status 200, então `response.ok` não detecta o problema (mordeu na M7 fatia C)                    | `infrastructure/docker/nginx.conf`              | quando outro asset for buscado com `fetch`       |
 | Proxy `/api` do `vite.config.ts` vale só em `vite dev`                                                                                                                                      | ADR-010                                         | antes de deploy remoto                           |
 | Nenhum teste de renderização nem e2e, e **não haverá** por nossa mão: teste de interação com a tela é verificação manual do Felippe, não trabalho de agente                                 | ADR-008                                         | não se aplica (decidido na M4)                   |
 | `x-player-id` identifica mas não autentica: um cliente pode enviar o id de outro e ler as partidas dele                                                                                     | ADR-011                                         | junto com autenticação (Fase 6)                  |
 | Elo dos degraus `novice` e `easy` é aproximação **não calibrada** — nenhuma partida de teste mediu rating real                                                                              | `packages/chess-engine/src/strength.ts`         | quando houver partidas suficientes para calibrar |
-| Base de aberturas para a classificação `Book` é dependência de dados ainda não escolhida                                                                                                    | ARCHITECTURE § pendentes                        | M7                                               |
 | Partida cronometrada não joga offline: sem API não há relógio autoritativo, e o tabuleiro trava até a sincronização voltar (ADR-017)                                                        | `apps/web/src/features/game/clockDisplay.ts`    | se incomodar no uso real                         |
 | Bandeira caída com material insuficiente para dar mate deveria ser empate, não derrota — hoje é sempre derrota de quem caiu                                                                 | `packages/game-domain/src/game.ts`              | quando alguém reclamar                           |
 | Partida contra a engine: se a bandeira do Stockfish cai, ninguém reivindica o fim (ADR-017)                                                                                                 | ADR-017                                         | Fase 6 (multiplayer)                             |
@@ -132,7 +132,7 @@ teste de interação, feito à mão no navegador. O que está coberto por teste 
 código: 361 testes, incluindo o modelo puro de relógio, a ida e volta no
 repositório e os endpoints via `inject()`.
 
-## 4.3. M5 — Review no navegador ✅ **implementada, aguardando verificação**
+## 4.3. M5 — Review no navegador ✅ **concluída**
 
 **Objetivo.** Avaliar os lances de uma partida e mostrar isso na tela, com o
 mínimo de infraestrutura — é a fatia que valida se o review serve para alguma
@@ -154,8 +154,9 @@ F5, não roda em lote nem fora da aba, e usa `MultiPV 1` — então `Great` e
 `Brilliant`, que precisam da segunda e terceira linha, seguem fora de alcance
 até a M7. Classificação de lances também não entra aqui.
 
-**Verificação por fazer (manual, do Felippe).** Rodar o review numa partida de
-verdade e conferir: o gráfico acompanha o que aconteceu na partida; clicar no
+**Verificação feita (manual, 2026-12-18): sem ajuste necessário.** O roteiro
+abaixo fica registrado para a próxima fatia repetir o que importa. Rodar o
+review numa partida de verdade e conferir: o gráfico acompanha o que aconteceu na partida; clicar no
 gráfico e em "piores lances" navega para o ply certo; um lance ruim conhecido
 aparece com CPL alto; interromper no meio não trava a aba; jogar um lance novo
 descarta a análise anterior.
@@ -187,7 +188,7 @@ Adiantada na frente da M6 a pedido: o review já mede, faltava ler. Dividida em
 duas fatias porque `Great` e `Brilliant` precisam de MultiPV e o resto não
 (ADR-020).
 
-### Fatia A — CPL e contexto ✅ **implementada, aguardando verificação**
+### Fatia A — CPL e contexto ✅ **concluída** (verificada no navegador em 2026-12-18)
 
 1. [x] `classification.ts` em `apps/web/src/features/review/` com limiares **configuráveis**, não hardcoded — pacote só quando a M6 mover o review (ADR-020)
 2. [x] Camada baseada em CPL: `Best`, `Excellent`, `Good`, `Inaccuracy`, `Mistake`, `Blunder`
@@ -231,9 +232,35 @@ São parâmetro justamente para ajustar depois de olhar partida real.
 3. [ ] `Brilliant` (sacrifício material são, com recurso tático) — heurística, não só CPL
 4. [ ] Medir quanto o MultiPV 3 atrasa a análise no WASM; se doer, é argumento para a M6
 
-### Fora das duas fatias
+### Fatia C — `Book` ✅ **implementada; primeira verificação encontrou um bug, corrigido**
 
-- [ ] `Book` — **depende de escolher a base de aberturas** (ver §3)
+Base escolhida e implementada antes da fatia B, a pedido. Decisão e porquês no
+ADR-024.
+
+1. [x] `scripts/generate-openings.mjs` converte o dataset CC0 do Lichess em `public/openings.json` — 7982 posições, 3332 linhas nomeadas, 730 KB (97 KB gzip)
+2. [x] `openingBook.ts` puro, indexado por **posição** (EPD), então transposição entra de graça
+3. [x] `book` na cadeia de classificação entre `forced` e `best`, ignorando o CPL
+4. [x] Teoria sequencial: sai-se dela uma vez só, mas o **nome** carrega para a frente
+5. [x] Nome + código ECO na aba de review; selo `≡` violeta na lista e no tabuleiro
+6. [x] Dado buscado com `fetch` de `public/`, fora do bundle — o JS ficou em 399 KB, igual ao de antes
+7. [x] Testes de EPD, transposição, saída da teoria, validação do JSON e carregamento do nome
+8. [x] `openingBookSource.ts`: carregamento testável, valida o conteúdo em vez do status HTTP e registra a falha no console
+
+**Bug da primeira verificação (2026-12-18), corrigido.** Os lances de teoria
+apareciam como "bons". A classificação estava certa; o `try_files` do nginx
+devolvia o `index.html` com **status 200** para `/openings.json` num container
+cujo build precedia o arquivo, e o carregador engolia o erro. Ver ADR-024. O
+container foi reconstruído; `/openings.json` responde `application/json` na
+8080 e na 5173.
+
+**Verificação por fazer (manual, do Felippe).** Abrir uma partida que comece
+por uma abertura conhecida e conferir: os primeiros lances aparecem como
+"Teoria" com o selo `≡`, e o nome da linha com o código ECO aparece no painel;
+no primeiro lance fora do livro a categoria volta a ser a do CPL, e o nome da
+abertura **continua** na tela nos lances seguintes; uma partida de lances
+esquisitos desde o início não mostra nome nenhum; navegando para trás, o nome
+acompanha o ply exibido. Com a aba de rede aberta, `openings.json` é baixado uma
+vez só.
 
 ## 4.6. M8 — Chess Coach
 

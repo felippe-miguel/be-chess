@@ -10,6 +10,7 @@ import {
   type ClassificationCounts,
 } from './classification.js';
 import { EvalGraph } from './EvalGraph.js';
+import { openingAtPly, type OpeningEntry } from './openingBook.js';
 import {
   formatEvaluation,
   worstMoves,
@@ -26,6 +27,8 @@ interface ReviewPanelProps {
   status: ReviewStatus;
   analyses: readonly PositionAnalysis[];
   reviews: readonly MoveReview[];
+  /** Linha de abertura por ply, para nomear a teoria da posicao exibida. */
+  openings: ReadonlyMap<number, OpeningEntry>;
   summary: ReviewSummary | null;
   progress: { done: number; total: number };
   errorMessage: string | null;
@@ -43,6 +46,7 @@ export function ReviewPanel({
   status,
   analyses,
   reviews,
+  openings,
   summary,
   progress,
   errorMessage,
@@ -57,6 +61,9 @@ export function ReviewPanel({
   const isRunning = status === 'running';
   const viewedReview = reviews.find((review) => review.ply === viewPly);
   const viewedAnalysis = analyses.find((analysis) => analysis.ply === viewPly);
+  // Carrega para tras: no lance 20 de uma Siciliana a partida ainda e uma
+  // Siciliana, mesmo que a teoria tenha acabado no lance 8.
+  const viewedOpening = openingAtPly(openings, viewPly);
 
   return (
     <section className="review-panel">
@@ -123,6 +130,13 @@ export function ReviewPanel({
               {viewedReview.cpl > 0 ? ` (perdeu ${viewedReview.cpl} cp)` : ''}
             </span>
           )}
+        </p>
+      ) : null}
+
+      {viewedOpening !== null ? (
+        <p className="review-opening">
+          <span className="review-opening-eco">{viewedOpening.eco}</span>{' '}
+          {viewedOpening.name}
         </p>
       ) : null}
 
