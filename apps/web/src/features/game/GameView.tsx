@@ -20,6 +20,7 @@ import type { StrengthLevel } from '@chesslab/chess-engine';
 
 import type { ApiClient, CreateGameBody, PlayerColor } from '../../services/api.js';
 import { readPreferences, writePreferences } from '../../services/preferences.js';
+import { readSoundEnabled, writeSoundEnabled } from '../../services/soundPreference.js';
 import { useEngine } from '../engine/useEngine.js';
 import { useEngineOpponent } from '../engine/useEngineOpponent.js';
 import { BoardPanel } from './BoardPanel.js';
@@ -52,6 +53,8 @@ import { MoveList } from './MoveList.js';
 import { PgnPanel } from './PgnPanel.js';
 import { PromotionDialog } from './PromotionDialog.js';
 import { useChessGame } from './useChessGame.js';
+import { SoundPanel } from '../sound/SoundPanel.js';
+import { useMoveSounds } from '../sound/useMoveSounds.js';
 import { SidePanelSection } from '../layout/SidePanelSection.js';
 import { SideTabs } from '../layout/SideTabs.js';
 import { DEFAULT_SIDE_TAB } from '../layout/sideTabsModel.js';
@@ -193,6 +196,10 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   const game = useChessGame();
   const apiStatus = useApiHealth();
 
+  // Som das pecas: preferencia do usuario, lida uma vez do storage e valida
+  // para qualquer partida (ver `soundPreference.ts`).
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => readSoundEnabled());
+
   // Aba aberta da barra lateral. Trocar de aba nao mexe em nada do jogo —
   // e so qual grupo de blocos esta na tela.
   const [sideTab, setSideTab] = useState<SideTabId>(DEFAULT_SIDE_TAB);
@@ -300,6 +307,15 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
 
   // Review da partida (M5): roda no navegador, sob demanda, e e descartado
   // quando o historico muda. Passar para o servidor e a M6.
+  // O som acompanha o historico do jogo, entao vale para os dois lados: lance
+  // do humano e resposta da engine soam igual. Navegar com as setas nao soa —
+  // ver `useMoveSounds`.
+  useMoveSounds({
+    history: game.history,
+    isGameOver: game.snapshot.isGameOver,
+    enabled: soundEnabled,
+  });
+
   const review = useGameReview({
     initialFen: game.initialFen,
     history: game.history,
@@ -424,6 +440,11 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     void persistenceRef.current.startGame(
       buildCreateGameBody(nextMode, nextHumanColor, level, nextTimeControlPresetId),
     );
+  }
+
+  function handleSoundEnabledChange(enabled: boolean): void {
+    setSoundEnabled(enabled);
+    writeSoundEnabled(enabled);
   }
 
   function handleModeChange(nextMode: GameMode): void {
@@ -584,6 +605,12 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
                 viewPly={game.viewPly}
                 goToPly={game.goToPly}
                 classifications={review.classificationByPly}
+              />
+            </SidePanelSection>
+            <SidePanelSection title="Som" defaultOpen={false}>
+              <SoundPanel
+                soundEnabled={soundEnabled}
+                onSoundEnabledChange={handleSoundEnabledChange}
               />
             </SidePanelSection>
             <SidePanelSection title="PGN" defaultOpen={false}>
