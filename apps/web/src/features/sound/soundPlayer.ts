@@ -1,16 +1,25 @@
 /**
- * Sintetiza os sons do tabuleiro no proprio navegador, via Web Audio. Nao ha
- * nenhum arquivo de audio no repositorio: cada som e montado na hora a
- * partir de um estalo de ruido filtrado (a "madeira" da peca batendo na
- * casa) e, quando o evento pede, de tons curtos por cima.
+ * Toca os sons do tabuleiro. Ha dois caminhos, e qual deles vale depende do
+ * som:
  *
- * Nada aqui roda na importacao: o `AudioContext` so nasce no primeiro
- * `playSound`, que acontece dentro do gesto do usuario (clique/arrasto no
- * tabuleiro) — e e exatamente isso que os navegadores exigem para liberar o
- * audio. Em ambiente sem Web Audio (Node dos testes, navegador antigo) todas
- * as funcoes viram no-op silencioso em vez de lancar.
+ * - `move` e `castle` tocam GRAVACAO (os mp3 em `assets/`), porque um estalo
+ *   de madeira de verdade e melhor do que qualquer coisa que o sintetizador
+ *   consiga montar — e sao os dois sons que mais se repetem numa partida;
+ * - os demais (captura, promocao, xeque, fim de partida) continuam
+ *   SINTETIZADOS via Web Audio, montados na hora a partir de um estalo de
+ *   ruido filtrado e, quando o evento pede, de tons curtos por cima.
+ *
+ * Nada aqui roda na importacao: nem o `AudioContext`, nem os `Audio` das
+ * gravacoes nascem antes do primeiro `playSound` — que acontece dentro do
+ * gesto do usuario (clique/arrasto no tabuleiro), exatamente o que os
+ * navegadores exigem para liberar o audio. Em ambiente sem Web Audio nem
+ * `Audio` (o Node dos testes, navegador antigo) todas as funcoes viram no-op
+ * silencioso em vez de lancar.
  */
 import type { SoundId } from './moveSound.js';
+import castleUrl from './assets/castle.mp3';
+import moveUrl1 from './assets/move-1.mp3';
+import moveUrl2 from './assets/move-2.mp3';
 
 /**
  * Fator aplicado a TODA frequencia deste modulo — o "quao grave" do timbre.
@@ -22,6 +31,53 @@ import type { SoundId } from './moveSound.js';
  * oitava, para um estalo de madeira em vez de um tique de plastico.
  */
 const PITCH = 0.55;
+
+/**
+ * As gravacoes, por som. `move` tem duas: um lance comum acontece dezenas de
+ * vezes por partida e repetir a amostra exata soa mecanico, entao cada lance
+ * sorteia qual das duas toca. Os outros `SoundId` nao aparecem aqui de
+ * proposito — ausencia e o que manda o som para o sintetizador.
+ */
+const SAMPLE_URLS: Partial<Record<SoundId, readonly string[]>> = {
+  move: [moveUrl1, moveUrl2],
+  castle: [castleUrl],
+};
+
+/**
+ * Um `HTMLAudioElement` por arquivo, criado na primeira vez que o som toca e
+ * reaproveitado dali em diante — criar um elemento novo a cada lance deixaria
+ * lixo para o coletor a cada clique. Rebobinar (`currentTime = 0`) corta a
+ * execucao anterior da MESMA amostra, o que e o comportamento certo aqui: as
+ * gravacoes duram ~0,2s e dois lances tao proximos assim nao existem.
+ */
+const elements = new Map<string, HTMLAudioElement>();
+
+/** `false` quando nao havia gravacao para este som — quem chama sintetiza. */
+function playSample(id: SoundId): boolean {
+  const urls = SAMPLE_URLS[id];
+  if (urls === undefined || typeof Audio === 'undefined') {
+    return false;
+  }
+  const url = urls[Math.floor(Math.random() * urls.length)];
+  if (url === undefined) {
+    return false;
+  }
+  try {
+    let element = elements.get(url);
+    if (element === undefined) {
+      element = new Audio(url);
+      element.volume = 0.6;
+      elements.set(url, element);
+    }
+    element.currentTime = 0;
+    // `play()` rejeita quando a politica de autoplay ainda nao liberou o
+    // audio; como todo som nasce de um gesto, isso e raro — e silencioso.
+    void element.play().catch(() => undefined);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 let context: AudioContext | null = null;
 let noiseBuffer: AudioBuffer | null = null;
@@ -130,6 +186,8 @@ function tone(
 function render(ctx: AudioContext, id: SoundId, at: number): void {
   switch (id) {
     case 'move':
+      // So chega aqui sem `Audio` no ambiente (ver `playSample`); com
+      // navegador de verdade, quem toca `move` e a gravacao.
       click(ctx, at, { frequency: 700, duration: 0.08, gain: 0.5 });
       // O "corpo" grave, abaixo do estalo: e ele que da a sensacao de peso da
       // peca batendo na casa.
@@ -142,7 +200,8 @@ function render(ctx: AudioContext, id: SoundId, at: number): void {
       click(ctx, at, { frequency: 120, duration: 0.11, gain: 0.6 });
       return;
     case 'castle':
-      // Dois estalos: as duas pecas que se mexem.
+      // Idem `move`: fallback sintetizado. Dois estalos, as duas pecas que
+      // se mexem.
       click(ctx, at, { frequency: 660, duration: 0.07, gain: 0.45 });
       click(ctx, at + 0.085, { frequency: 540, duration: 0.08, gain: 0.5 });
       return;
@@ -174,6 +233,9 @@ function render(ctx: AudioContext, id: SoundId, at: number): void {
  * normalmente — audio e enfeite, nao parte das regras.
  */
 export function playSound(id: SoundId): void {
+  if (playSample(id)) {
+    return;
+  }
   const ctx = ensureContext();
   if (ctx === null) {
     return;

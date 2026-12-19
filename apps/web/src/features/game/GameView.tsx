@@ -308,10 +308,11 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   // Review da partida (M5): roda no navegador, sob demanda, e e descartado
   // quando o historico muda. Passar para o servidor e a M6.
   // O som acompanha o historico do jogo, entao vale para os dois lados: lance
-  // do humano e resposta da engine soam igual. Navegar com as setas nao soa —
-  // ver `useMoveSounds`.
+  // do humano e resposta da engine soam igual. Navegar a partida tambem soa:
+  // toca o lance que produziu a posicao exibida — ver `useMoveSounds`.
   useMoveSounds({
     history: game.history,
+    viewPly: game.viewPly,
     isGameOver: game.snapshot.isGameOver,
     enabled: soundEnabled,
   });
