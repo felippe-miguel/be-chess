@@ -54,3 +54,30 @@ export function soundForMove(move: AppliedMove, gameOver: boolean): SoundId {
   }
   return 'move';
 }
+
+/**
+ * Som da posicao EXIBIDA num `viewPly` — o que toca ao navegar a partida no
+ * review (setas, clique na lista de lances, ir para o inicio/fim).
+ *
+ * A regra e "som do lance que produziu o que esta na tela", e nao "som do
+ * lance atravessado": voltar de 5 para 4 toca o lance 4, o mesmo que tocaria
+ * clicando no lance 4 na lista. Pular varios plies de uma vez cai na mesma
+ * regra sem caso especial, e navegar para tras nunca re-toca o lance que o
+ * usuario acabou de desfazer visualmente.
+ *
+ * `null` no ply 0: a posicao inicial nao foi produzida por lance nenhum.
+ *
+ * `game-end` so vale no fim do historico — no meio da partida o jogo ainda
+ * nao tinha acabado, entao `isGameOver` nao pode contaminar o lance exibido.
+ */
+export function soundForPly(
+  history: readonly AppliedMove[],
+  viewPly: number,
+  isGameOver: boolean,
+): SoundId | null {
+  const move = viewPly > 0 ? history[viewPly - 1] : undefined;
+  if (move === undefined) {
+    return null;
+  }
+  return soundForMove(move, isGameOver && viewPly === history.length);
+}
