@@ -1202,3 +1202,21 @@ h3 {
   color: var(--color-text-muted);
   cursor: pointer;
 }
+
+/* Bloco "Som": interruptor, nota e os botoes de audicao de cada som. */
+.sound-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.sound-panel-buttons {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.sound-panel-buttons button {
+  font-size: 0.8rem;
+  padding: 0.3rem 0.6rem;
+}
