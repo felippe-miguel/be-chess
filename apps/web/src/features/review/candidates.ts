@@ -10,7 +10,7 @@
  * lance, SAN e avaliacao; quem executa a engine e `useGameReview.ts`.
  */
 import { chessRules, parseUci } from '@chesslab/chess-core';
-import type { Fen, San, Uci } from '@chesslab/chess-core';
+import type { Color, Fen, San, Uci } from '@chesslab/chess-core';
 import type { EngineLine } from '@chesslab/chess-engine';
 
 import { sideToMoveFromFen, toWhitePovCp } from './evaluation.js';
@@ -92,4 +92,27 @@ export function buildCandidates(
     });
   }
   return candidates;
+}
+
+/**
+ * Quanto o segundo melhor lance perde em relacao ao melhor, em centipeoes e na
+ * perspectiva de quem joga. `null` quando nao ha segunda linha — e a diferenca
+ * entre "a engine nao mediu" e "nao ha diferenca", que o `great` precisa
+ * distinguir (zero seria mentira sobre posicao nao medida).
+ *
+ * Nunca negativo: `buildCandidates` ja entrega as linhas na ordem da engine, e
+ * uma inversao de sinal aqui viraria `great` concedido a esmo em vez de erro
+ * visivel.
+ */
+export function alternativeDropCp(
+  candidates: readonly CandidateMove[],
+  color: Color,
+): number | null {
+  const best = candidates[0];
+  const second = candidates[1];
+  if (best === undefined || second === undefined) {
+    return null;
+  }
+  const sign = color === 'w' ? 1 : -1;
+  return Math.max(0, sign * (best.cpWhitePov - second.cpWhitePov));
 }

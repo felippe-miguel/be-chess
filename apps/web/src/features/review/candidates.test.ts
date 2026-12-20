@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Fen, Uci } from '@chesslab/chess-core';
+import type { Fen, San, Uci } from '@chesslab/chess-core';
 import type { EngineLine } from '@chesslab/chess-engine';
 
-import { buildCandidates, CANDIDATE_COUNT } from './candidates.js';
+import {
+  alternativeDropCp,
+  buildCandidates,
+  CANDIDATE_COUNT,
+  type CandidateMove,
+} from './candidates.js';
 import { MATE_SCORE_CP } from './evaluation.js';
 
 const STARTING_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' as Fen;
@@ -114,5 +119,31 @@ describe('buildCandidates', () => {
     ]);
 
     expect(candidates).toHaveLength(3);
+  });
+});
+
+describe('alternativeDropCp', () => {
+  function candidate(rank: number, cpWhitePov: number): CandidateMove {
+    return { rank, uci: 'e2e4' as Uci, san: 'e4' as San, cpWhitePov };
+  }
+
+  it('measures the drop from the mover point of view for white', () => {
+    expect(alternativeDropCp([candidate(1, 120), candidate(2, -80)], 'w')).toBe(200);
+  });
+
+  it('measures the drop from the mover point of view for black', () => {
+    // Brancas em -300 e vantagem das pretas: a segunda linha devolve a partida.
+    expect(alternativeDropCp([candidate(1, -300), candidate(2, 50)], 'b')).toBe(350);
+  });
+
+  it('returns null when there is no second line to compare against', () => {
+    expect(alternativeDropCp([], 'w')).toBeNull();
+    expect(alternativeDropCp([candidate(1, 120)], 'w')).toBeNull();
+  });
+
+  it('never reports a negative drop', () => {
+    // Linhas fora de ordem seriam bug da engine ou do parser; o piso em zero
+    // impede que isso vire `great` concedido a esmo.
+    expect(alternativeDropCp([candidate(1, -80), candidate(2, 120)], 'w')).toBe(0);
   });
 });

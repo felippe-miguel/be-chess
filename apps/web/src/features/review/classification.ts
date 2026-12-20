@@ -9,9 +9,10 @@
  * (`review.md` §2.5): calibrar "o que e um erro grave" e trabalho de olhar
  * partida real, e isso vai mudar.
  *
- * **`Great` e `Brilliant` ainda ficam de fora**, e nao por esquecimento:
- * dependem da segunda e da terceira linha da engine (MultiPV), que e a fatia B
- * da M7. `Book` ja entrou — a base de aberturas vive em `openingBook.ts`.
+ * `Great` depende da segunda linha da engine (MultiPV), que chega pronta em
+ * `alternativeDropCp` (ver `candidates.ts`). **`Brilliant` ainda fica de
+ * fora**, e nao por esquecimento: sacrificio sao e heuristica de material e
+ * tatica, nao comparacao de avaliacoes — e o passo seguinte da fatia B da M7.
  */
 import type { Color } from '@chesslab/chess-core';
 
@@ -22,6 +23,7 @@ import { clampCp } from './evaluation.js';
  * `CLASSIFICATION_ORDER` a reproduz para a UI.
  */
 export type MoveClassification =
+  | 'great'
   | 'best'
   | 'book'
   | 'excellent'
@@ -48,6 +50,12 @@ export interface ClassificationThresholds {
    * um erro qualquer, jogou fora a partida.
    */
   readonly decisiveCp: number;
+  /**
+   * Distancia minima, em centipeoes, entre o melhor lance e o segundo melhor
+   * para a posicao contar como **decisiva** — so uma linha serve. Usado para
+   * `great`.
+   */
+  readonly greatGapCp: number;
 }
 
 /**
@@ -60,6 +68,7 @@ export const DEFAULT_THRESHOLDS: ClassificationThresholds = {
   inaccuracyCpl: 100,
   mistakeCpl: 250,
   decisiveCp: 500,
+  greatGapCp: 100,
 };
 
 /** O que a classificacao precisa saber sobre um lance. */
@@ -83,6 +92,13 @@ export interface ClassificationInput {
    * partida ainda nao tinha saido dela (ver `openingsByPly`).
    */
   readonly isBook: boolean;
+  /**
+   * Quanto o segundo melhor lance da posicao anterior perdia em relacao ao
+   * melhor, em centipeoes e na perspectiva de quem jogou (saida de
+   * `alternativeDropCp`). `null` quando a engine nao devolveu segunda linha —
+   * posicao terminal, lance unico, ou analise sem MultiPV.
+   */
+  readonly alternativeDropCp: number | null;
 }
 
 /**
@@ -98,6 +114,11 @@ export interface ClassificationInput {
  * `book` vem **depois** de `forced` e **antes** de `best`: resposta unica nao
  * e merito nem de quem a encontrou na teoria, e saber que o lance e teoria diz
  * mais ao jogador que saber que a engine concordou com ele.
+ *
+ * `great` e um `best` qualificado — so entra quando o lance era o melhor
+ * **e** nao havia segundo lance a altura. Por isso fica logo na frente de
+ * `best`, e atras de `book`: achar na teoria o unico lance da posicao e merito
+ * da teoria.
  */
 export function classifyMove(
   input: ClassificationInput,
@@ -109,7 +130,15 @@ export function classifyMove(
   if (input.isBook) {
     return 'book';
   }
+  // Lance decisivo: havia uma saida so, e ela foi encontrada. A medida nao e o
+  // que foi jogado contra o resto — e a distancia entre as duas melhores
+  // linhas da engine. `playedBest` diz que o jogador achou a linha; o gap diz
+  // que nao havia outra.
   if (input.playedBest) {
+    const drop = input.alternativeDropCp;
+    if (drop !== null && drop >= thresholds.greatGapCp) {
+      return 'great';
+    }
     return 'best';
   }
 
@@ -214,6 +243,7 @@ export const CLASSIFICATION_DISPLAY: Readonly<
   excellent: { label: 'Excelente', symbol: '!', isMistake: false },
   good: { label: 'Bom', symbol: '✓', isMistake: false },
   forced: { label: 'Forcado', symbol: '□', isMistake: false },
+  great: { label: 'Lance decisivo', symbol: '!', isMistake: false },
   inaccuracy: { label: 'Imprecisao', symbol: '?!', isMistake: true },
   mistake: { label: 'Erro', symbol: '?', isMistake: true },
   'missed-win': { label: 'Chance perdida', symbol: '⨯', isMistake: true },
@@ -227,6 +257,7 @@ export const CLASSIFICATION_ORDER: readonly MoveClassification[] = [
   'good',
   'book',
   'forced',
+  'great',
   'inaccuracy',
   'mistake',
   'missed-win',

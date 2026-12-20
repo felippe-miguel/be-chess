@@ -17,7 +17,7 @@ import {
   type ClassificationThresholds,
   type MoveClassification,
 } from './classification.js';
-import type { CandidateMove } from './candidates.js';
+import { alternativeDropCp, type CandidateMove } from './candidates.js';
 import { centipawnLoss, clampCp, EVAL_CLAMP_CP, MATE_SCORE_CP } from './evaluation.js';
 import type { OpeningEntry } from './openingBook.js';
 
@@ -181,6 +181,7 @@ export function buildMoveReviews(
           color: move.color,
           isOnlyLegalMove: options.forcedPlies?.has(move.ply) ?? false,
           isBook: opening !== null,
+          alternativeDropCp: alternativeDropCp(before.candidates, move.color),
         },
         thresholds,
       ),

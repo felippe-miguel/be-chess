@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AppliedMove, Fen, Uci } from '@chesslab/chess-core';
+import type { AppliedMove, Fen, San, Uci } from '@chesslab/chess-core';
 
+import type { CandidateMove } from './candidates.js';
 import { MATE_SCORE_CP } from './evaluation.js';
 import {
   analysisAtPly,
@@ -54,6 +55,7 @@ function analysis(
   bestMove: string | null = 'e2e4',
 ): PositionAnalysis {
   return {
+  candidates: readonly CandidateMove[] = [],
     ply,
     fen: `fen-${ply}` as Fen,
     cpWhitePov,
@@ -65,6 +67,14 @@ function analysis(
 
 describe('positionsToAnalyze', () => {
   it('returns only the initial position for a game with no moves', () => {
+/** As duas melhores linhas de uma posicao, so com o que o `great` le. */
+function twoLines(bestCp: number, secondCp: number): readonly CandidateMove[] {
+  return [
+    { rank: 1, uci: 'e2e4' as Uci, san: 'e4' as San, cpWhitePov: bestCp },
+    { rank: 2, uci: 'd2d4' as Uci, san: 'd4' as San, cpWhitePov: secondCp },
+  ];
+}
+
     const positions = positionsToAnalyze(STARTING_FEN, []);
     expect(positions).toEqual([{ ply: 0, fen: STARTING_FEN, mateDelivered: false }]);
   });
@@ -138,6 +148,25 @@ describe('buildMoveReviews', () => {
 
   it('skips moves whose positions were not analyzed, instead of inventing numbers', () => {
     const history = [
+  it('reads great from the gap between the two best lines of the position', () => {
+    const history = [move(1, 'e2e4', 'e4')];
+    // A engine aponta e2e4 valendo +120; a segunda linha cai para -80.
+    const analyses = [analysis(0, 120, 'e2e4', twoLines(120, -80)), analysis(1, 120)];
+
+    const reviews = buildMoveReviews(history, analyses);
+
+    expect(reviews[0]?.classification).toBe('great');
+  });
+
+  it('keeps calling the best move best when the analysis had no second line', () => {
+    const history = [move(1, 'e2e4', 'e4')];
+    const analyses = [analysis(0, 120, 'e2e4'), analysis(1, 120)];
+
+    const reviews = buildMoveReviews(history, analyses);
+
+    expect(reviews[0]?.classification).toBe('best');
+  });
+
       move(1, 'e2e4', 'e4'),
       move(2, 'e7e5', 'e5'),
       move(3, 'g1f3', 'Nf3'),

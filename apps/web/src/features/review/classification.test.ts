@@ -22,6 +22,7 @@ const BASE: ClassificationInput = {
   color: 'w',
   isOnlyLegalMove: false,
   isBook: false,
+  alternativeDropCp: null,
 };
 
 function classify(overrides: Partial<ClassificationInput>): MoveClassification {
@@ -33,6 +34,43 @@ describe('classifyMove', () => {
     // Profundidade finita: o "melhor lance" pode ate medir uma piora pequena
     // entre duas analises, e ainda assim e o melhor que a engine achou.
     expect(classify({ playedBest: true, cpl: 15 })).toBe('best');
+  });
+
+  describe('great', () => {
+    it('labels the best move as great when no second line holds the position', () => {
+      expect(classify({ playedBest: true, alternativeDropCp: 400 })).toBe('great');
+    });
+
+    it('stays best when the second line is almost as good', () => {
+      // Posicao com duas saidas boas nao premia quem achou uma delas.
+      expect(classify({ playedBest: true, alternativeDropCp: 30 })).toBe('best');
+    });
+
+    it('uses the gap threshold as a floor, not as a ceiling', () => {
+      const gap = DEFAULT_THRESHOLDS.greatGapCp;
+      expect(classify({ playedBest: true, alternativeDropCp: gap })).toBe('great');
+      expect(classify({ playedBest: true, alternativeDropCp: gap - 1 })).toBe('best');
+    });
+
+    it('needs the move to be the engine move, not just a decisive position', () => {
+      // O gap descreve a posicao; quem nao achou a linha nao ganha o rotulo.
+      expect(classify({ playedBest: false, alternativeDropCp: 400, cpl: 400 })).toBe(
+        'blunder',
+      );
+    });
+
+    it('does not read a missing second line as a gap of zero nor as a gap', () => {
+      expect(classify({ playedBest: true, alternativeDropCp: null })).toBe('best');
+    });
+
+    it('lets forced and book win over great, as they do over best', () => {
+      expect(
+        classify({ playedBest: true, alternativeDropCp: 400, isOnlyLegalMove: true }),
+      ).toBe('forced');
+      expect(classify({ playedBest: true, alternativeDropCp: 400, isBook: true })).toBe(
+        'book',
+      );
+    });
   });
 
   it('calls a move with a single legal reply forced, not best nor blunder', () => {
