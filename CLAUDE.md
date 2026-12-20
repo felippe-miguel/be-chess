@@ -67,12 +67,13 @@ typecheck`, `pnpm test`, `pnpm lint` e `pnpm format:check` verdes.
 
 ### Como ler esses documentos
 
-Os quatro somam ~22k tokens. Ler tudo "para pegar contexto" é o maior
-desperdício de orçamento deste projeto. A regra é ler **por seção**, não por
-arquivo:
+Os cinco somam ~24k tokens, metade só no `ARCHITECTURE.md`. Ler tudo "para
+pegar contexto" é o maior desperdício de orçamento deste projeto. A regra é ler
+**por seção**, não por arquivo:
 
-- **Pergunta de estado** ("o que falta na M4?") → só `PLAN.md` §1 e a seção §4.x
-  da milestone em questão. §2 é histórico; não leia.
+- **Pergunta de estado** ("o que falta na M7?") → só `PLAN.md` §1 e a seção §4.x
+  da milestone em questão. §2 é histórico; não leia. Milestone concluída não tem
+  mais passo a passo no plano — o contrato dela é o código.
 - **Pergunta de contrato** ("como `chess-core` fala com `game-domain`?") → o
   código. Os pacotes são pequenos; a assinatura real vale mais que a prosa.
 - **Pergunta de porquê** ("por que não há build step?") → `grep` o ADR por

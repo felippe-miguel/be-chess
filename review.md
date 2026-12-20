@@ -1,7 +1,10 @@
-# ChessLab — Visão do Projeto e Arquitetura Inicial
+# ChessLab — Visão do Produto e Escopo Funcional
 
-**Versão:** 0.1  
-**Status:** Planejamento inicial
+Este documento é a **visão**: o que o produto quer ser, feature por feature. Ele
+descreve o destino, não o progresso — o **estado** de cada feature está em
+[`PLAN.md`](./PLAN.md), e o **porquê** das escolhas técnicas, em
+[`ARCHITECTURE.md`](./ARCHITECTURE.md). Boa parte do que está aqui ainda não foi
+construída, e isso é esperado.
 
 ---
 

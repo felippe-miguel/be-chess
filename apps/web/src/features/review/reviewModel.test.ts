@@ -57,6 +57,7 @@ function analysis(
     fen: `fen-${ply}` as Fen,
     cpWhitePov,
     bestMove: bestMove as Uci | null,
+    candidates: [],
     depth: 12,
   };
 }
@@ -338,7 +339,14 @@ describe('evalBarWhiteShare', () => {
     // Y cresce para baixo).
     const height = 100;
     const analyses: PositionAnalysis[] = [
-      { ply: 0, fen: 'x' as Fen, cpWhitePov: 300, bestMove: null, depth: 12 },
+      {
+        ply: 0,
+        fen: 'x' as Fen,
+        cpWhitePov: 300,
+        bestMove: null,
+        candidates: [],
+        depth: 12,
+      },
     ];
     const { points } = graphGeometry(analyses, 10, height);
     const point = points[0];
@@ -350,8 +358,22 @@ describe('evalBarWhiteShare', () => {
 
 describe('analysisAtPly', () => {
   const analyses: PositionAnalysis[] = [
-    { ply: 0, fen: 'a' as Fen, cpWhitePov: 10, bestMove: null, depth: 12 },
-    { ply: 2, fen: 'b' as Fen, cpWhitePov: -20, bestMove: null, depth: 12 },
+    {
+      ply: 0,
+      fen: 'a' as Fen,
+      cpWhitePov: 10,
+      bestMove: null,
+      candidates: [],
+      depth: 12,
+    },
+    {
+      ply: 2,
+      fen: 'b' as Fen,
+      cpWhitePov: -20,
+      bestMove: null,
+      candidates: [],
+      depth: 12,
+    },
   ];
 
   it('acha pelo ply, nao pela posicao na lista', () => {

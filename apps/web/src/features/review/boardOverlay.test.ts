@@ -32,6 +32,7 @@ function analysis(ply: number, bestMove: string | null): PositionAnalysis {
     fen: `fen-${ply}` as Fen,
     cpWhitePov: 0,
     bestMove: bestMove as Uci | null,
+    candidates: [],
     depth: 12,
   };
 }
@@ -127,5 +128,43 @@ describe('boardOverlay', () => {
     });
 
     expect(overlay).toEqual({ mark: null, arrow: null });
+  });
+});
+
+describe('boardOverlay com candidato escolhido', () => {
+  it('draws the chosen candidate instead of the best move', () => {
+    const overlay = boardOverlay({
+      reviews: [],
+      analyses: [analysis(4, 'd2d4')],
+      viewPly: 4,
+      showBestMove: true,
+      previewMove: 'g1f3' as Uci,
+    });
+
+    expect(overlay.arrow).toEqual({ from: 'g1', to: 'f3' });
+  });
+
+  it('draws the chosen candidate even with the preview toggle off', () => {
+    const overlay = boardOverlay({
+      reviews: [],
+      analyses: [analysis(4, 'd2d4')],
+      viewPly: 4,
+      showBestMove: false,
+      previewMove: 'g1f3' as Uci,
+    });
+
+    expect(overlay.arrow).toEqual({ from: 'g1', to: 'f3' });
+  });
+
+  it('falls back to the best move when no candidate is chosen', () => {
+    const overlay = boardOverlay({
+      reviews: [],
+      analyses: [analysis(4, 'd2d4')],
+      viewPly: 4,
+      showBestMove: true,
+      previewMove: null,
+    });
+
+    expect(overlay.arrow).toEqual({ from: 'd2', to: 'd4' });
   });
 });

@@ -1003,6 +1003,66 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
+/* Melhores lances da posicao exibida: mesma linguagem visual dos piores
+   lances, com o ranking a esquerda e a avaliacao a direita. */
+
+.review-candidates h4 {
+  margin: 0 0 0.3rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.review-candidates ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.review-candidate {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  padding: 0.3rem 0.5rem;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.review-candidate:hover {
+  border-color: var(--color-accent);
+}
+
+.review-candidate[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+.review-candidate-rank {
+  min-width: 1.1rem;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.review-candidate-san {
+  font-weight: 600;
+}
+
+.review-candidate-eval {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Classificacao de lances (M7)
 
    Uma cor por categoria, declarada aqui e nao no TS: o modulo
