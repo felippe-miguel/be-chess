@@ -22,24 +22,26 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 
 # 1. Panorama
 
-| #      | Milestone                   | Fase do `review.md` | Status                 |
-| ------ | --------------------------- | ------------------- | ---------------------- |
-| **M1** | Jogo hot-seat no navegador  | 1 + parte da 2      | ✅ concluída           |
-| **M2** | Partida contra o computador | 6 (antecipada)      | ✅ concluída           |
-| **M3** | Persistência de partidas    | 2                   | ✅ concluída           |
-| **M4** | Relógio de xadrez           | 2                   | ✅ concluída           |
-| **M5** | Review no navegador         | 3                   | ✅ concluída           |
-| **M6** | Análise no servidor         | 3                   | ⬜ adiada              |
-| **M7** | Classificação de lances     | 4                   | 🔶 A e C ✅, B parcial |
-| **M8** | Chess Coach (explicações)   | 4                   | ⬜ pendente            |
-| **M9** | Player Analytics            | 5                   | ⬜ pendente            |
+| #       | Milestone                     | Fase do `review.md` | Status                 |
+| ------- | ----------------------------- | ------------------- | ---------------------- |
+| **M1**  | Jogo hot-seat no navegador    | 1 + parte da 2      | ✅ concluída           |
+| **M2**  | Partida contra o computador   | 6 (antecipada)      | ✅ concluída           |
+| **M3**  | Persistência de partidas      | 2                   | ✅ concluída           |
+| **M4**  | Relógio de xadrez             | 2                   | ✅ concluída           |
+| **M5**  | Review no navegador           | 3                   | ✅ concluída           |
+| **M6**  | Análise no servidor           | 3                   | ⬜ adiada              |
+| **M7**  | Classificação de lances       | 4                   | 🔶 A e C ✅, B parcial |
+| **M8**  | Chess Coach (explicações)     | 4                   | ⬜ pendente            |
+| **M9**  | Player Analytics              | 5                   | ⬜ pendente            |
+| **M10** | Autenticação e contas         | 6 (antecipada)      | ⬜ pendente            |
+| **M11** | Linhas alternativas no review | 3                   | ⬜ pendente            |
 
 **Pacotes:** de oito previstos no `review.md`, **quatro existem** —
 `chess-core`, `chess-engine`, `game-domain` e `database`. Os demais
 (`game-review`, `move-classification`, `chess-coach`, `shared`) nascem junto com
 o código que os justifica (ADR-007).
 
-**Sinal de saúde atual:** `pnpm test` → 29 arquivos / 506 testes passando, mais
+**Sinal de saúde atual:** `pnpm test` → 31 arquivos / 559 testes passando, mais
 19 pulados (a suíte de contrato do repositório Drizzle, que só roda com
 `DATABASE_TEST_URL` definida — ADR-014). `pnpm typecheck`, `pnpm lint`,
 `pnpm format:check` e `pnpm --filter @chesslab/web build` fazem parte do ciclo.
@@ -77,19 +79,18 @@ sintoma mudo (ADR-024).
 Itens pequenos, já identificados, que não formam milestone própria. Resolver
 quando a milestone vizinha tocar o mesmo código.
 
-| Item                                                                                                                                                                                        | Onde                                            | Quando resolver                                  |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------ |
-| `try_files $uri $uri/ /index.html` faz asset estático ausente voltar como `index.html` com status 200, então `response.ok` não detecta o problema (mordeu na M7 fatia C)                    | `infrastructure/docker/nginx.conf`              | quando outro asset for buscado com `fetch`       |
-| Proxy `/api` do `vite.config.ts` vale só em `vite dev`                                                                                                                                      | ADR-010                                         | antes de deploy remoto                           |
-| Nenhum teste de renderização nem e2e, e **não haverá** por nossa mão: teste de interação com a tela é verificação manual do Felippe, não trabalho de agente                                 | ADR-008                                         | não se aplica (decidido na M4)                   |
-| `x-player-id` identifica mas não autentica: um cliente pode enviar o id de outro e ler as partidas dele                                                                                     | ADR-011                                         | junto com autenticação (Fase 6)                  |
-| Elo dos degraus `novice` e `easy` é aproximação **não calibrada** — nenhuma partida de teste mediu rating real                                                                              | `packages/chess-engine/src/strength.ts`         | quando houver partidas suficientes para calibrar |
-| Partida cronometrada não joga offline: sem API não há relógio autoritativo, e o tabuleiro trava até a sincronização voltar (ADR-017)                                                        | `apps/web/src/features/game/clockDisplay.ts`    | se incomodar no uso real                         |
-| Bandeira caída com material insuficiente para dar mate deveria ser empate, não derrota — hoje é sempre derrota de quem caiu                                                                 | `packages/game-domain/src/game.ts`              | quando alguém reclamar                           |
-| Partida contra a engine: se a bandeira do Stockfish cai, ninguém reivindica o fim (ADR-017)                                                                                                 | ADR-017                                         | Fase 6 (multiplayer)                             |
-| TypeScript travado em 6.x porque `typescript-eslint` recusa a 7.x                                                                                                                           | ARCHITECTURE § pendentes                        | revisar quando houver suporte                    |
-| Review roda na aba e não é persistido: recarregar a página descarta a análise, e partida longa no celular sofre                                                                             | `apps/web/src/features/review/useGameReview.ts` | M6 (análise no servidor)                         |
-| Review usa `MultiPV 1`, então não há segunda nem terceira linha — `Great` e `Brilliant` dependem disso. **Não depende da M6:** `multiPv` já existe em `BestMoveRequest` e no adaptador WASM | `apps/web/src/features/review/useGameReview.ts` | M7, fatia B                                      |
+| Item                                                                                                                                                                     | Onde                                            | Quando resolver                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------ |
+| `try_files $uri $uri/ /index.html` faz asset estático ausente voltar como `index.html` com status 200, então `response.ok` não detecta o problema (mordeu na M7 fatia C) | `infrastructure/docker/nginx.conf`              | quando outro asset for buscado com `fetch`       |
+| Proxy `/api` do `vite.config.ts` vale só em `vite dev`                                                                                                                   | ADR-010                                         | antes de deploy remoto                           |
+| Nenhum teste de renderização nem e2e, e **não haverá** por nossa mão: teste de interação com a tela é verificação manual do Felippe, não trabalho de agente              | ADR-008                                         | não se aplica (decidido na M4)                   |
+| `x-player-id` identifica mas não autentica: um cliente pode enviar o id de outro e ler as partidas dele                                                                  | ADR-011                                         | M10 (autenticação)                               |
+| Elo dos degraus `novice` e `easy` é aproximação **não calibrada** — nenhuma partida de teste mediu rating real                                                           | `packages/chess-engine/src/strength.ts`         | quando houver partidas suficientes para calibrar |
+| Partida cronometrada não joga offline: sem API não há relógio autoritativo, e o tabuleiro trava até a sincronização voltar (ADR-017)                                     | `apps/web/src/features/game/clockDisplay.ts`    | se incomodar no uso real                         |
+| Bandeira caída com material insuficiente para dar mate deveria ser empate, não derrota — hoje é sempre derrota de quem caiu                                              | `packages/game-domain/src/game.ts`              | quando alguém reclamar                           |
+| Partida contra a engine: se a bandeira do Stockfish cai, ninguém reivindica o fim (ADR-017)                                                                              | ADR-017                                         | Fase 6 (multiplayer)                             |
+| TypeScript travado em 6.x porque `typescript-eslint` recusa a 7.x                                                                                                        | ARCHITECTURE § pendentes                        | revisar quando houver suporte                    |
+| Review roda na aba e não é persistido: recarregar a página descarta a análise, e partida longa no celular sofre                                                          | `apps/web/src/features/review/useGameReview.ts` | M6 (análise no servidor)                         |
 
 ---
 
@@ -159,8 +160,11 @@ de olhar partida real.
 1. [x] `multiPv: 3` no `bestMove()` do review e as linhas guardadas em
        `PositionAnalysis` (`candidates.ts`), mais a lista dos três melhores lances
        da posição exibida no painel de review, com seta ao clicar — **ADR-025**
-2. [ ] `Great` (lance decisivo: só uma linha mantém a vantagem)
-3. [ ] `Brilliant` (sacrifício material são, com recurso tático) — heurística, não só CPL
+2. [x] `Great` (lance decisivo: só uma linha mantém a vantagem) — `playedBest`
+       mais o gap entre a primeira e a segunda linha, **ADR-026**
+3. [ ] `Brilliant` (sacrifício material são, com recurso tático) — heurística,
+       não só CPL. A aparência já está decidida (ADR-028): `‼` branco sobre azul
+       vivo; falta a regra
 4. [ ] Medir quanto o MultiPV 3 atrasa a análise no WASM; se doer, é argumento para a M6
 
 ### Fatia C — `Book` ✅ **concluída e verificada**
@@ -190,11 +194,62 @@ Atualizar a base é manual e raro: `node apps/web/scripts/generate-openings.mjs`
 3. [ ] Dashboard do jogador, histórico de partidas e de análises
 4. [ ] Identificação de padrões de erro e recomendações de treinamento
 
-## 4.8. Depois (Fase 6)
+## 4.8. M10 — Autenticação e contas
+
+**Objetivo.** Trocar o `x-player-id` por identidade de verdade, para que
+histórico de partidas e análises pertençam a um usuário e não a um
+`localStorage`. Antecipada da Fase 6 a pedido: sem isso, M9 (Player Analytics)
+agrega dados de ninguém.
+
+Hoje `x-player-id` identifica mas não autentica (ADR-011) — qualquer cliente
+pode mandar o id de outro e ler as partidas dele. O schema já modela `Player`
+com `username`, então a tabela não muda de forma, só ganha credencial.
+
+**Versão enxuta primeiro:** e-mail + senha com hash e sessão por cookie
+assinado, sem OAuth, sem verificação de e-mail, sem recuperação de senha. Isso
+já fecha a dívida da ADR-011 e destrava a M9.
+
+1. [ ] Credencial no `Player` (hash de senha; `username` já existe)
+2. [ ] `POST /api/v1/auth/register` e `POST /api/v1/auth/login`, sessão em cookie `httpOnly`
+3. [ ] Middleware que resolve o jogador da sessão e **aposenta o `x-player-id`** como fonte de identidade
+4. [ ] Autorização nos endpoints de partida: só o dono (ou um dos dois jogadores) lê e altera
+5. [ ] Migração dos ids anônimos existentes — adotar a partida ao registrar, ou aceitar a perda e documentar
+6. [ ] UI: registro, login, logout e estado de sessão
+7. [ ] Histórico por usuário: partidas e análises listadas pela identidade da sessão
+8. [ ] _Depois, se fizer falta:_ OAuth (Google/GitHub), recuperação de senha, convidado persistente
+
+> Não entra aqui: multiplayer, matchmaking, rating e rankings continuam na
+> Fase 6. Autenticação é pré-requisito deles, não a feature deles.
+
+## 4.9. M11 — Linhas alternativas no review
+
+**Objetivo.** No review, poder jogar um lance diferente do que foi jogado e ver
+como teria sido — a análise segue a partir dessa nova linha, como no chess.com.
+A partida vira o tronco; o que o usuário explora vira um ramo.
+
+**Depende da M7 fatia B:** os três melhores lances já aparecem no painel
+(ADR-025), e a exploração é o passo natural — clicar num candidato e continuar
+dali. Também se beneficia da M6 (análise fora da aba), mas **não depende dela**:
+o motor WASM já analisa posição arbitrária sob demanda.
+
+**Versão enxuta primeiro:** o ramo vive só na aba, em memória, sem persistência
+e sem nome — exatamente como o review da M5 (ADR-018). Persistir variante é
+tabela nova mais endpoint novo para um ganho que o front resolve; só vale se o
+uso real mostrar que descartar o ramo no F5 incomoda.
+
+1. [ ] Modelo de árvore: tronco (lances da partida) + ramos, com o nó atual e o caminho até ele
+2. [ ] Entrar num ramo jogando no tabuleiro, ou clicando num dos candidatos do painel
+3. [ ] Navegação: voltar ao tronco, andar dentro do ramo, descartar o ramo
+4. [ ] Análise sob demanda das posições do ramo, reaproveitando o mesmo cache por FEN do review
+5. [ ] Lista de lances mostrando a variante aninhada, com a notação de quem está fora do tronco
+6. [ ] Classificação dentro do ramo — decidir se faz sentido (não há "lance jogado" de referência) ou se só a avaliação basta
+7. [ ] _Depois, se fizer falta:_ persistir variantes, exportar PGN com as variantes (o formato já prevê), comparar linha explorada com a jogada
+
+## 4.10. Depois (Fase 6)
 
 Fora de escopo até as milestones acima fecharem: puzzles personalizados,
 treinamento de aberturas e finais, integração com Lichess/Chess.com,
-autenticação, multiplayer, matchmaking, rating, rankings, torneios.
+multiplayer, matchmaking, rating, rankings, torneios.
 
 > Partidas contra o Stockfish e níveis de dificuldade estavam nesta fase no
 > `review.md`, mas foram **antecipados na M2** — o adaptador WASM já estava

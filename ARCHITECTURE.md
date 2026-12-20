@@ -668,6 +668,12 @@ exatamente o layout anterior.
 para baixo do tabuleiro, por exemplo): resolveria a altura tirando do review o
 que faz dele útil, quando havia largura sobrando ao lado.
 
+**Revisão.** A contagem por categoria saiu da coluna do review e virou um bloco
+próprio na **primeira** coluna, logo abaixo de "Lances" (só na aba de review,
+como todo o resto desta divisão). É o resumo da mesma lista que está ali em cima
+e não muda com a posição exibida — na coluna do review ela só empurrava para
+baixo o que muda a cada lance (avaliação atual, candidatos, piores lances).
+
 ---
 
 ## ADR-023 — A imagem da API roda um bundle; a fonte TS continua sendo o ciclo de dev
@@ -835,6 +841,126 @@ uma iteração deixaria a terceira linha uma profundidade atrás. Exibir junto d
 outras duas seria comparar números produzidos com esforços diferentes — o mesmo
 erro que o review evita no CPL. `buildCandidates` mantém só as linhas da maior
 profundidade recebida, e a lista aparece com dois itens em vez de três.
+
+## ADR-026 — `Great` é o melhor lance **mais** a ausência de um segundo, medida entre as duas primeiras linhas
+
+**Contexto.** Com o MultiPV da ADR-025, a segunda linha da engine passou a
+existir em `PositionAnalysis.candidates`. É o dado que faltava para `Great`: o
+lance decisivo, aquele em que só uma continuação mantém a posição de pé.
+
+**Decisão.** `great` entra na cadeia de `classifyMove` logo à frente de `best`,
+e exige as duas condições juntas: o lance jogado foi o que a engine apontou
+(`playedBest`) **e** a segunda melhor linha perdia ao menos `greatGapCp`
+centipeões em relação à primeira (`alternativeDropCp`, calculado em
+`candidates.ts` na perspectiva de quem jogou). O limiar nasce em 100 cp, no
+mesmo `DEFAULT_THRESHOLDS` do resto — parâmetro, não constante solta.
+
+**Por que as duas condições, e não só o gap.** O gap descreve a **posição**, não
+o jogador: numa posição de lance único quem erra continua errando, e sem
+`playedBest` o rótulo premiaria quem nem achou a linha. Do outro lado, sem o gap
+`great` seria só um `best` com outro nome.
+
+**Por que `null` e não zero quando não há segunda linha.** Posição terminal,
+lance único ou análise feita com `MultiPV 1` (todo review anterior à ADR-025)
+não medem alternativa alguma. Zero diria "não havia diferença" sobre o que
+ninguém mediu, e faria todo lance bom de análise antiga virar `best` por um
+motivo falso em vez de por falta de dado. `alternativeDropCp` devolve `null`, e
+a regra não dispara.
+
+**O que ficou de fora, deliberadamente.** Não há guarda para posição já
+decidida: com +900 no placar, muitas continuações mantêm a vitória, então o gap
+grande praticamente não aparece — e, quando aparecer, é porque a vitória
+realmente dependia daquele lance. Se a calibração mostrar `great` demais em
+posição ganha, o ajuste é um limiar, não uma regra nova.
+
+## ADR-027 — O review ao vivo é o mesmo `start()` incremental, chamado por um efeito em vez de por um clique
+
+**Contexto.** Com o review incremental, analisar depois de cada lance já custava
+só as posições novas — mas ainda exigia um clique por lance. Jogar e revisar ao
+mesmo tempo virava um vai-e-vem de botão.
+
+**Decisão.** Um checkbox no painel de review ("Analisar a cada lance") liga um
+efeito que chama o **mesmo** `start()` do botão quando sobra posição por
+analisar. Não há caminho de análise novo, nenhuma fila, nenhum segundo motor
+vivo entre os lances: o que muda é quem aperta.
+
+**Por que a regra mora fora do React.** `shouldAutoAnalyze` é uma função pura em
+`reviewModel.ts` (ADR-008), e não um `if` dentro do efeito, porque ela é
+exatamente a condição que impede o laço infinito — disparar com a análise
+rodando, ou com a partida inteira avaliada, religaria a análise a cada render.
+Regra que, se errada, trava a aba merece teste em Node.
+
+**O que ela recusa, de propósito.** `failed` não tenta de novo: motor que não
+respondeu não responde melhor no render seguinte, e repetir viraria laço — um
+lance novo reabre a porta sozinho, porque o histórico devolve o estado para
+`idle`. `done` com posições pendentes também não dispara: esse é precisamente o
+estado em que o jogador apertou "Interromper", e religar ali desfaria o clique.
+
+**O preço na tela, que apareceu no uso.** Analisar a cada lance expôs uma
+piscada que o botão escondia: o lance novo troca o ply exibido na hora e a
+avaliação dele chega um segundo depois, então tudo que dependia dela sumia e
+voltava — a barra de vantagem esvaziava, e a linha de progresso montava e
+desmontava, empurrando o painel inteiro. O conserto é de apresentação, em duas
+regras: a **barra segura a avaliação anterior atenuada** enquanto a atual é
+medida (`evalBarReading`, com `isStale`), porque é honesto — é a avaliação de
+onde a partida estava — desde que a tela diga que ainda não foi atualizada; e as
+partes que não podem mostrar conteúdo velho (a classificação do lance, a lista
+de candidatos) **reservam o espaço** em vez de sumir. Mostrar a classificação do
+lance anterior diria a coisa errada sobre o lance que está no tabuleiro; manter
+o espaço vazio não diz nada, que é o correto.
+
+**Segunda rodada, vinda do uso: ao vivo o painel fica quieto.** Reservar o
+espaço resolveu o pulo do layout, mas não a sensação de piscada — com um segundo
+por lance, o aviso "analisando esta posição..." aparecia e sumia antes de dar
+tempo de ler, e o que se via era um pisca-pisca a cada lance. Com o ao vivo
+**ligado**, então, o painel não anuncia nada: a linha de progresso fica muda, a
+barra não se atenua, e o conteúdo do lance anterior **permanece congelado** até a
+análise do lance novo chegar e substituí-lo de uma vez (`heldRef` no
+`ReviewPanel`). Congelar é defensável porque cada parte diz a que lance pertence
+— o SAN está ali — e a espera termina sozinha em um segundo.
+
+Desligado o ao vivo, nada disso vale: posição não analisada continua dizendo que
+não foi analisada, e a barra continua atenuada. A diferença é a espera. Ao vivo
+ela é de um segundo e termina sozinha; no review manual pode ser a partida
+inteira, ou nunca — e aí o estado precisa ser dito, não escondido.
+
+**Desligado por default. Ligado, o review é uma segunda instância do Stockfish
+disputando CPU com a da partida, e cada lance recria essa instância (o custo de
+`init` do WASM por lance). Em partida contra a engine isso se nota; por isso
+quem quer, pede. Se o `init` por lance incomodar, o conserto é manter a
+instância viva entre os lances — mudança dentro do hook, sem tocar no contrato.
+
+## ADR-028 — O selo da classificação é preenchido: fundo na cor da categoria, desenho branco
+
+**Contexto.** O selo nascido na M7 era um círculo escuro com borda e símbolo na
+cor da categoria. Funcionava, mas a cor aparecia em traço fino — sobre a casa do
+tabuleiro e ao lado do SAN, o que se lia primeiro era o fundo preto, não a
+categoria.
+
+**Decisão.** Um selo só, `.class-badge`, usado nos quatro lugares em que a
+classificação aparece (casa do tabuleiro, lista de lances, rótulo do lance
+exibido e contagem por categoria): **fundo** na cor da categoria, desenho sempre
+**branco**, círculo sem borda colorida. O que muda entre os quatro é só o
+tamanho. No tabuleiro, um anel branco fino separa o selo da casa, clara ou
+escura, no lugar da borda de antes.
+
+**A paleta virou cor de fundo, não cor de texto.** Tons dessaturados de
+propósito — verde para `Best`/`Excellent`/`Good`, bege para `Book`, azul bebê
+para `Great`, amarelo para `Inaccuracy`, laranja salmão para `Mistake`, vermelho
+suave para `Chance perdida` e vermelho firme para `Erro grave`. Cor berrante num
+disco de 10 a 28 pixels vira ruído, e o selo convive com o tabuleiro.
+
+**Por que dois ícones em SVG e o resto em texto.** `Book` e `Excellent` pedem
+livro e joinha, e emoji não serve: `📖` e `👍` vêm coloridos da fonte do sistema,
+quando o selo precisa de um desenho branco. Essas duas ganham caminho SVG em
+`ClassificationIcon.tsx`, com `fill: currentColor`; as outras continuam sendo o
+glifo de `CLASSIFICATION_DISPLAY.symbol` (★, ✓, ?, ?!, ??, ✕, !, □), que é
+texto e já herda a cor. Importar uma biblioteca de ícones para dois desenhos
+seria o mesmo erro que o ADR-007 evita com pacotes.
+
+**Reservado.** `--class-brilliant` (azul mais vivo) e o glifo `‼` já estão
+decididos, mas `Brilliant` ainda não existe como categoria — é o item 3 da fatia
+B da M7. Quando a regra entrar, a aparência dela já está pronta.
 
 ## Decisões pendentes
 

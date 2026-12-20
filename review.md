@@ -69,6 +69,7 @@ Funcionalidades previstas:
 - Partidas locais contra computador.
 - Importação de partidas em PGN.
 - Exportação de partidas em PGN.
+- Contas de usuário com autenticação, e histórico de partidas e análises por usuário.
 
 ## 2.2. Chess Core
 
@@ -145,6 +146,10 @@ Também deverá tratar adequadamente situações especiais, como:
 - Posições com avaliações extremas.
 - Mudanças de vantagem.
 - Diferenças de profundidade entre avaliações.
+
+O review poderá acompanhar a partida **ao vivo**: com a opção ligada, cada lance jogado já entra na análise, sem pedir a análise de novo a cada lance.
+
+O review também deverá permitir **explorar linhas alternativas**: jogar, a partir de qualquer posição da partida, um lance diferente do que foi jogado e seguir a análise por essa nova linha. A partida permanece como tronco e o que o usuário explora vira um ramo, navegável e descartável.
 
 ## 2.5. Move Classification
 
