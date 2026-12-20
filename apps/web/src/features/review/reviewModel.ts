@@ -335,3 +335,31 @@ function mateInFromCp(cpWhitePov: number): number | null {
   const distance = MATE_SCORE_CP - Math.abs(cpWhitePov);
   return cpWhitePov > 0 ? distance : -distance;
 }
+
+/**
+ * As analises que continuam descrevendo a partida atual: o maior prefixo em
+ * que ply e FEN ainda batem com as posicoes a analisar.
+ *
+ * Existe porque jogar um lance novo nao invalida o que ja foi avaliado — a
+ * partida so cresce, e a posicao do ply 7 e a mesma antes e depois do ply 8.
+ * Desfazer um lance ou comecar outra partida quebra o prefixo no ponto da
+ * divergencia, e so dali em diante as avaliacoes sao descartadas.
+ */
+export function keepValidAnalyses(
+  positions: readonly { ply: number; fen: Fen }[],
+  analyses: readonly PositionAnalysis[],
+): readonly PositionAnalysis[] {
+  let kept = 0;
+  while (kept < analyses.length && kept < positions.length) {
+    const position = positions[kept];
+    const analysis = analyses[kept];
+    if (position === undefined || analysis === undefined) {
+      break;
+    }
+    if (position.ply !== analysis.ply || position.fen !== analysis.fen) {
+      break;
+    }
+    kept += 1;
+  }
+  return kept === analyses.length ? analyses : analyses.slice(0, kept);
+}

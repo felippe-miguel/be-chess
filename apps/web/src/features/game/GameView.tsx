@@ -305,8 +305,9 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     return confirmed;
   }
 
-  // Review da partida (M5): roda no navegador, sob demanda, e e descartado
-  // quando o historico muda. Passar para o servidor e a M6.
+  // Review da partida (M5): roda no navegador, sob demanda, e sobrevive a
+  // lances novos — so recomeca de onde o historico divergiu. Passar para o
+  // servidor e a M6.
   // O som acompanha o historico do jogo, entao vale para os dois lados: lance
   // do humano e resposta da engine soam igual. Navegar a partida tambem soa:
   // toca o lance que produziu a posicao exibida — ver `useMoveSounds`.

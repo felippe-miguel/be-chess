@@ -9,6 +9,11 @@
  * A analise nao e persistida: o resultado vive enquanto a aba estiver aberta.
  * Passar isso para o servidor (fila, worker e tabela) e a M6; ate la,
  * reanalisar custa alguns segundos e nenhuma migration.
+ *
+ * Dentro da aba, porem, ela sobrevive a lances novos: a partida so cresce,
+ * entao as posicoes ja avaliadas continuam valendo e `start()` retoma do
+ * primeiro ply sem avaliacao. Alternar entre jogar e revisar nao refaz a
+ * partida inteira.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -24,6 +29,7 @@ import { openingsByPly, type OpeningBook, type OpeningEntry } from './openingBoo
 import { fetchOpeningBook } from './openingBookSource.js';
 import {
   buildMoveReviews,
+  keepValidAnalyses,
   onlyLegalMovePlies,
   positionsToAnalyze,
   summarizeReviews,
@@ -129,16 +135,26 @@ export function useGameReview({
   const historyRef = useRef(history);
   historyRef.current = history;
 
-  // Historico mudou (lance novo, desfazer, partida nova): a analise anterior
-  // descreve outra partida. Descartar e mais honesto que exibir numeros de
-  // uma posicao que nao esta mais no tabuleiro.
+  // Lido pelo `start()` e pelo efeito abaixo sem virar dependencia: ambos
+  // precisam do que ja foi avaliado, nao de reagir a cada posicao que chega.
+  const analysesRef = useRef(analyses);
+  analysesRef.current = analyses;
+
+  // Historico mudou (lance novo, desfazer, partida nova): fica o maior
+  // prefixo que ainda descreve a partida no tabuleiro. Um lance novo preserva
+  // tudo — a posicao do ply 7 nao muda porque o ply 8 foi jogado; desfazer ou
+  // comecar outra partida corta no ponto da divergencia.
   useEffect(() => {
+    const positions = positionsToAnalyze(initialFen, history);
+    const kept = keepValidAnalyses(positions, analysesRef.current);
+
     runIdRef.current += 1;
-    setStatus('idle');
-    setAnalyses([]);
-    setProgress({ done: 0, total: 0 });
+    analysesRef.current = kept;
+    setAnalyses(kept);
     setErrorMessage(null);
-  }, [history]);
+    setStatus(kept.length === positions.length ? 'done' : 'idle');
+    setProgress({ done: kept.length, total: positions.length });
+  }, [history, initialFen]);
 
   // A base de aberturas nao depende de `start()`: carrega uma vez e fica
   // disponivel para classificar assim que as avaliacoes chegarem.
@@ -172,10 +188,18 @@ export function useGameReview({
     const runId = runIdRef.current;
 
     const positions = positionsToAnalyze(initialFenRef.current, historyRef.current);
+    // Com lances ainda sem avaliar, continua de onde parou. Com a partida
+    // inteira avaliada, o botao vira "Analisar de novo" e refaz tudo — e o
+    // unico jeito de pedir uma releitura depois de uma analise interrompida
+    // ou de uma mudanca de profundidade.
+    const kept = analysesRef.current.length < positions.length ? analysesRef.current : [];
+    const pending = positions.slice(kept.length);
+
     setStatus('running');
-    setAnalyses([]);
+    setAnalyses(kept);
+    analysesRef.current = kept;
     setErrorMessage(null);
-    setProgress({ done: 0, total: positions.length });
+    setProgress({ done: kept.length, total: positions.length });
 
     const engine = createWasmChessEngine({ workerUrl: ENGINE_WORKER_URL });
 
@@ -184,7 +208,7 @@ export function useGameReview({
         await engine.init();
         await engine.setStrength(ANALYSIS_LEVEL);
 
-        for (const position of positions) {
+        for (const position of pending) {
           if (runIdRef.current !== runId) {
             return;
           }
