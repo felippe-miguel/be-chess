@@ -10,6 +10,7 @@ import {
   evalBarWhiteShare,
   formatEvaluation,
   graphGeometry,
+  keepValidAnalyses,
   positionsToAnalyze,
   summarizeReviews,
   worstMoves,
@@ -459,5 +460,50 @@ describe('buildMoveReviews classification', () => {
     expect(summary.white.counts.best).toBe(1);
     expect(summary.black.counts.best).toBe(1);
     expect(summary.white.accuracy).toBeCloseTo(100, 3);
+  });
+});
+
+describe('keepValidAnalyses', () => {
+  /** Analise cujo FEN bate com a posicao do mesmo indice em `positionsToAnalyze`. */
+  function analysisAt(ply: number, fen: string): PositionAnalysis {
+    return { ...analysis(ply, 10), fen: fen as Fen };
+  }
+
+  const history = [move(1, 'e2e4', 'e4'), move(2, 'e7e5', 'e5')];
+  const analyzed = [
+    analysisAt(0, 'fen-before-1'),
+    analysisAt(1, 'fen-after-1'),
+    analysisAt(2, 'fen-after-2'),
+  ];
+
+  it('keeps everything when a new move only extends the game', () => {
+    const grown = [...history, move(3, 'g1f3', 'Nf3')];
+    const positions = positionsToAnalyze(STARTING_FEN, grown);
+    expect(keepValidAnalyses(positions, analyzed)).toEqual(analyzed);
+  });
+
+  it('keeps the whole analysis when the game did not change', () => {
+    const positions = positionsToAnalyze(STARTING_FEN, history);
+    expect(keepValidAnalyses(positions, analyzed)).toBe(analyzed);
+  });
+
+  it('drops the undone plies when a move is taken back', () => {
+    const positions = positionsToAnalyze(STARTING_FEN, [history[0] as AppliedMove]);
+    expect(keepValidAnalyses(positions, analyzed)).toEqual(analyzed.slice(0, 2));
+  });
+
+  it('drops everything when the game diverges at the first position', () => {
+    const other = [move(9, 'd2d4', 'd4')];
+    const positions = positionsToAnalyze(STARTING_FEN, other);
+    expect(keepValidAnalyses(positions, analyzed)).toEqual([]);
+  });
+
+  it('cuts at the first position whose fen no longer matches', () => {
+    const positions = positionsToAnalyze(STARTING_FEN, history);
+    const stale = [
+      analyzed[0] as PositionAnalysis,
+      analysisAt(1, 'fen-de-outra-partida'),
+    ];
+    expect(keepValidAnalyses(positions, stale)).toEqual(analyzed.slice(0, 1));
   });
 });

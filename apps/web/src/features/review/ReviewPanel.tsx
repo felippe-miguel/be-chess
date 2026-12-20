@@ -73,6 +73,16 @@ export function ReviewPanel({
   // Siciliana, mesmo que a teoria tenha acabado no lance 8.
   const viewedOpening = openingAtPly(openings, viewPly);
 
+  // A analise sobrevive a lances novos (ver `useGameReview`): o que falta sao
+  // so as posicoes jogadas depois dela, e o botao diz isso em vez de prometer
+  // que vai refazer a partida inteira.
+  const startLabel =
+    analyses.length === 0
+      ? 'Analisar partida'
+      : progress.done < progress.total
+        ? 'Analisar os lances novos'
+        : 'Analisar de novo';
+
   return (
     <section className="review-panel">
       {/* O titulo do bloco e do acordeao que envolve este painel (ver
@@ -84,7 +94,7 @@ export function ReviewPanel({
           </button>
         ) : (
           <button type="button" onClick={start} disabled={historyLength === 0}>
-            {status === 'idle' ? 'Analisar partida' : 'Analisar de novo'}
+            {startLabel}
           </button>
         )}
       </header>
