@@ -962,6 +962,42 @@ seria o mesmo erro que o ADR-007 evita com pacotes.
 decididos, mas `Brilliant` ainda não existe como categoria — é o item 3 da fatia
 B da M7. Quando a regra entrar, a aparência dela já está pronta.
 
+## ADR-029 — `Brilliant` é material entregue, medido depois da melhor resposta do adversário
+
+**Contexto.** `Brilliant` é a última categoria da fatia B. Diferente das outras,
+ela não sai da avaliação: a engine **já embutiu a compensação** do sacrifício no
+número, então um sacrifício são mede quase zero de perda e fica
+indistinguível de um lance tranquilo. Era por isso que ela dependia de
+"heurística, não só CPL".
+
+**Decisão.** Material vira uma contagem à parte, em `sacrifice.ts`:
+`sacrificedCp` compara o saldo material antes do lance com o saldo **depois da
+melhor resposta do adversário**, e `classifyMove` chama de `brilliant` o lance
+que satisfaz as quatro condições juntas — entregou mais que um peão
+(`sacrificeCp`, 150), continua sendo dos bons (CPL dentro de `excellentCpl`), a
+posição se sustenta depois (pelo menos equilíbrio para quem jogou) e a partida
+ainda não estava ganha (`decisiveCp`, o mesmo do `missed-win`).
+
+**Por que incluir a resposta do adversário.** No instante do sacrifício a peça
+ainda está no tabuleiro e o saldo não mudou; a entrega só aparece quando o outro
+aceita. A resposta usada é a melhor do adversário, que o review já tem de graça:
+é o `bestMove` da posição que o lance criou.
+
+**Por que uma resposta só, e não a melhor das três linhas.** Se a engine prefere
+**recusar** o sacrifício, o saldo não cai e o lance não recebe o rótulo. É
+conservador de propósito: sacrifício recusado continua sendo um ótimo lance (e
+sai como `best` ou `great`), e conceder `brilliant` sem a entrega no tabuleiro
+seria rótulo de graça. Falso negativo aqui é barato; falso positivo gasta a
+moeda mais rara do review.
+
+**O saldo é líquido.** Na armadilha do Legal, `Nxe5` ganha um peão antes de
+entregar a dama: o medido são 800, não 900. Contar a peça inteira ignoraria o
+que o próprio sacrifício capturou.
+
+**Posição que não carrega devolve `null`, não exceção.** O material é um detalhe
+do rótulo, não o review: FEN que o chess.js recusa vira lance sem `brilliant`,
+e não uma tela quebrada.
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.

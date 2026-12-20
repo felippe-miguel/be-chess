@@ -10,9 +10,9 @@
  * partida real, e isso vai mudar.
  *
  * `Great` depende da segunda linha da engine (MultiPV), que chega pronta em
- * `alternativeDropCp` (ver `candidates.ts`). **`Brilliant` ainda fica de
- * fora**, e nao por esquecimento: sacrificio sao e heuristica de material e
- * tatica, nao comparacao de avaliacoes — e o passo seguinte da fatia B da M7.
+ * `alternativeDropCp` (ver `candidates.ts`); `Brilliant` depende de material
+ * entregue, que vem de `sacrifice.ts`. Nos dois casos a conta acontece fora
+ * daqui: este modulo recebe numeros e devolve rotulos.
  */
 import type { Color } from '@chesslab/chess-core';
 
@@ -23,6 +23,7 @@ import { clampCp } from './evaluation.js';
  * `CLASSIFICATION_ORDER` a reproduz para a UI.
  */
 export type MoveClassification =
+  | 'brilliant'
   | 'great'
   | 'best'
   | 'book'
@@ -56,6 +57,12 @@ export interface ClassificationThresholds {
    * `great`.
    */
   readonly greatGapCp: number;
+  /**
+   * Material minimo entregue, em centipeoes, para o lance contar como
+   * **sacrificio**. Usado para `brilliant`. Acima de um peao: entregar um peao
+   * e lance de todo dia, entregar uma peca nao.
+   */
+  readonly sacrificeCp: number;
 }
 
 /**
@@ -69,6 +76,7 @@ export const DEFAULT_THRESHOLDS: ClassificationThresholds = {
   mistakeCpl: 250,
   decisiveCp: 500,
   greatGapCp: 100,
+  sacrificeCp: 150,
 };
 
 /** O que a classificacao precisa saber sobre um lance. */
@@ -99,6 +107,12 @@ export interface ClassificationInput {
    * posicao terminal, lance unico, ou analise sem MultiPV.
    */
   readonly alternativeDropCp: number | null;
+  /**
+   * Material que quem jogou entregou, em centipeoes, ja contando a melhor
+   * resposta do adversario (saida de `sacrificedCp`). `null` quando nao da
+   * para medir.
+   */
+  readonly sacrificedCp: number | null;
 }
 
 /**
@@ -130,6 +144,13 @@ export function classifyMove(
   if (input.isBook) {
     return 'book';
   }
+  // Brilhante: entregou material e a posicao continuou de pe. Vem antes de
+  // `great` e de `best` porque e o rotulo mais especifico dos tres — todo
+  // brilhante e tambem um lance muito bom, e o contrario nao vale.
+  if (isBrilliant(input, thresholds)) {
+    return 'brilliant';
+  }
+
   // Lance decisivo: havia uma saida so, e ela foi encontrada. A medida nao e o
   // que foi jogado contra o resto — e a distancia entre as duas melhores
   // linhas da engine. `playedBest` diz que o jogador achou a linha; o gap diz
@@ -156,6 +177,37 @@ export function classifyMove(
   }
 
   return byLoss;
+}
+
+/**
+ * Sacrificio sao: as quatro condicoes juntas.
+ *
+ * 1. **Entregou material de verdade** — mais que um peao, depois da melhor
+ *    resposta do adversario.
+ * 2. **O lance continua sendo dos bons** — CPL dentro de `excellentCpl`. Sem
+ *    isso, toda peca pendurada por descuido viraria brilhante.
+ * 3. **A posicao se sustenta depois** — pelo menos equilibrio para quem jogou.
+ *    Sacrificio em posicao perdida e desespero, nao brilho; e a engine, que ja
+ *    viu a compensacao, diria se ela existisse.
+ * 4. **A partida ainda nao estava ganha** — com a vitoria no bolso, entregar
+ *    material e so simplificacao. E o mesmo `decisiveCp` do `missed-win`.
+ */
+function isBrilliant(
+  input: ClassificationInput,
+  thresholds: ClassificationThresholds,
+): boolean {
+  const sacrificed = input.sacrificedCp;
+  if (sacrificed === null || sacrificed < thresholds.sacrificeCp) {
+    return false;
+  }
+  if (input.cpl > thresholds.excellentCpl) {
+    return false;
+  }
+  const fromMoverAfter = input.color === 'w' ? input.cpAfter : -input.cpAfter;
+  if (fromMoverAfter < 0) {
+    return false;
+  }
+  return !isWinning(input.cpBefore, input.color, thresholds);
 }
 
 /** A categoria que o CPL sozinho determina. */
@@ -243,6 +295,7 @@ export interface ClassificationDisplay {
 export const CLASSIFICATION_DISPLAY: Readonly<
   Record<MoveClassification, ClassificationDisplay>
 > = {
+  brilliant: { label: 'Brilhante', symbol: '‼', isMistake: false },
   great: { label: 'Lance decisivo', symbol: '!', isMistake: false },
   best: { label: 'Melhor lance', symbol: '★', isMistake: false },
   book: { label: 'Teoria', symbol: '≡', isMistake: false },
@@ -257,6 +310,7 @@ export const CLASSIFICATION_DISPLAY: Readonly<
 
 /** Ordem de exibicao, do melhor para o pior. */
 export const CLASSIFICATION_ORDER: readonly MoveClassification[] = [
+  'brilliant',
   'great',
   'best',
   'excellent',

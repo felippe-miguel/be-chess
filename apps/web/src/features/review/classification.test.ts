@@ -23,6 +23,7 @@ const BASE: ClassificationInput = {
   isOnlyLegalMove: false,
   isBook: false,
   alternativeDropCp: null,
+  sacrificedCp: null,
 };
 
 function classify(overrides: Partial<ClassificationInput>): MoveClassification {
@@ -34,6 +35,61 @@ describe('classifyMove', () => {
     // Profundidade finita: o "melhor lance" pode ate medir uma piora pequena
     // entre duas analises, e ainda assim e o melhor que a engine achou.
     expect(classify({ playedBest: true, cpl: 15 })).toBe('best');
+  });
+
+  describe('brilliant', () => {
+    /** Sacrificio de cavalo que a engine aprova, com a posicao de pe. */
+    const SACRIFICE: Partial<ClassificationInput> = {
+      sacrificedCp: 300,
+      cpl: 0,
+      cpBefore: 30,
+      cpAfter: 40,
+    };
+
+    it('labels a sound sacrifice as brilliant', () => {
+      expect(classify(SACRIFICE)).toBe('brilliant');
+    });
+
+    it('wins over great and over best, as the most specific of the three', () => {
+      expect(classify({ ...SACRIFICE, playedBest: true, alternativeDropCp: 400 })).toBe(
+        'brilliant',
+      );
+    });
+
+    it('ignores a sacrifice of a pawn, which is an everyday move', () => {
+      expect(classify({ ...SACRIFICE, sacrificedCp: 100 })).toBe('excellent');
+    });
+
+    it('does not reward a piece left hanging by accident', () => {
+      // Material entregue, mas o lance custou meia partida: isso e erro.
+      expect(classify({ ...SACRIFICE, cpl: 400, cpAfter: -370 })).toBe('blunder');
+    });
+
+    it('refuses a sacrifice made from a lost position', () => {
+      // Desespero, nao brilho — e a engine, que ja viu a compensacao, diria
+      // se ela existisse.
+      expect(classify({ ...SACRIFICE, cpBefore: -600, cpAfter: -600 })).toBe('excellent');
+    });
+
+    it('refuses a sacrifice made when the game was already won', () => {
+      expect(classify({ ...SACRIFICE, cpBefore: 900, cpAfter: 880 })).toBe('excellent');
+    });
+
+    it('reads the position from the mover perspective, not from white', () => {
+      // Pretas sacrificam: -40 para as brancas e vantagem de quem jogou.
+      expect(classify({ ...SACRIFICE, color: 'b', cpBefore: -30, cpAfter: -40 })).toBe(
+        'brilliant',
+      );
+    });
+
+    it('does not fire when the sacrifice could not be measured', () => {
+      expect(classify({ ...SACRIFICE, sacrificedCp: null })).toBe('excellent');
+    });
+
+    it('lets forced and book win over brilliant', () => {
+      expect(classify({ ...SACRIFICE, isOnlyLegalMove: true })).toBe('forced');
+      expect(classify({ ...SACRIFICE, isBook: true })).toBe('book');
+    });
   });
 
   describe('great', () => {

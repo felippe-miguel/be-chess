@@ -1113,8 +1113,6 @@ h3 {
   --class-missed-win: #d4807c;
   --class-blunder: #c2504b;
 
-  /* Reservada: `Brilliant` ainda nao existe como categoria (fatia B da M7, item
-     3). Fica aqui porque a paleta foi decidida junto com as outras. */
   --class-brilliant: #35b8e0;
 }
 
@@ -1140,6 +1138,10 @@ h3 {
   width: 1em;
   height: 1em;
   fill: currentColor;
+}
+
+.class-badge-brilliant {
+  --class-badge-bg: var(--class-brilliant);
 }
 
 .class-badge-great {

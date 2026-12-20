@@ -19,6 +19,7 @@ import {
 } from './classification.js';
 import { alternativeDropCp, type CandidateMove } from './candidates.js';
 import { centipawnLoss, clampCp, EVAL_CLAMP_CP, MATE_SCORE_CP } from './evaluation.js';
+import { sacrificedCp } from './sacrifice.js';
 import type { OpeningEntry } from './openingBook.js';
 
 /** Analise de uma unica posicao, ja na convencao das brancas (ADR-005). */
@@ -182,6 +183,14 @@ export function buildMoveReviews(
           isOnlyLegalMove: options.forcedPlies?.has(move.ply) ?? false,
           isBook: opening !== null,
           alternativeDropCp: alternativeDropCp(before.candidates, move.color),
+          // A melhor resposta do adversario e o `bestMove` da posicao que o
+          // lance criou: e ela que diz se o material entregue foi aceito.
+          sacrificedCp: sacrificedCp({
+            fenBefore: move.fenBefore,
+            fenAfter: move.fenAfter,
+            color: move.color,
+            opponentBest: after.bestMove,
+          }),
         },
         thresholds,
       ),

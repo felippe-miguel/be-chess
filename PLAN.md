@@ -41,7 +41,7 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 (`game-review`, `move-classification`, `chess-coach`, `shared`) nascem junto com
 o código que os justifica (ADR-007).
 
-**Sinal de saúde atual:** `pnpm test` → 31 arquivos / 559 testes passando, mais
+**Sinal de saúde atual:** `pnpm test` → 32 arquivos / 579 testes passando, mais
 19 pulados (a suíte de contrato do repositório Drizzle, que só roda com
 `DATABASE_TEST_URL` definida — ADR-014). `pnpm typecheck`, `pnpm lint`,
 `pnpm format:check` e `pnpm --filter @chesslab/web build` fazem parte do ciclo.
@@ -162,9 +162,8 @@ de olhar partida real.
        da posição exibida no painel de review, com seta ao clicar — **ADR-025**
 2. [x] `Great` (lance decisivo: só uma linha mantém a vantagem) — `playedBest`
        mais o gap entre a primeira e a segunda linha, **ADR-026**
-3. [ ] `Brilliant` (sacrifício material são, com recurso tático) — heurística,
-       não só CPL. A aparência já está decidida (ADR-028): `‼` branco sobre azul
-       vivo; falta a regra
+3. [x] `Brilliant` (sacrifício material são) — material entregue medido depois
+       da melhor resposta do adversário, em `sacrifice.ts`, **ADR-029**
 4. [ ] Medir quanto o MultiPV 3 atrasa a análise no WASM; se doer, é argumento para a M6
 
 ### Fatia C — `Book` ✅ **concluída e verificada**
