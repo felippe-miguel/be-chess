@@ -4,6 +4,9 @@
  *
  * Nenhum calculo aqui — tudo vem pronto de `useGameReview` e `reviewModel`.
  */
+import type { Uci } from '@chesslab/chess-core';
+
+import type { CandidateMove } from './candidates.js';
 import {
   CLASSIFICATION_DISPLAY,
   CLASSIFICATION_ORDER,
@@ -40,6 +43,9 @@ interface ReviewPanelProps {
   /** Preview do melhor lance no tabuleiro. */
   showBestMove: boolean;
   onShowBestMoveChange: (showBestMove: boolean) => void;
+  /** Candidato cuja seta esta no tabuleiro agora, ou null. */
+  previewMove: Uci | null;
+  onPreviewMoveChange: (previewMove: Uci | null) => void;
 }
 
 export function ReviewPanel({
@@ -57,6 +63,8 @@ export function ReviewPanel({
   cancel,
   showBestMove,
   onShowBestMoveChange,
+  previewMove,
+  onPreviewMoveChange,
 }: ReviewPanelProps) {
   const isRunning = status === 'running';
   const viewedReview = reviews.find((review) => review.ply === viewPly);
@@ -132,6 +140,12 @@ export function ReviewPanel({
           )}
         </p>
       ) : null}
+
+      <CandidateMoves
+        candidates={viewedAnalysis?.candidates ?? []}
+        previewMove={previewMove}
+        onPreviewMoveChange={onPreviewMoveChange}
+      />
 
       {viewedOpening !== null ? (
         <p className="review-opening">
@@ -232,6 +246,51 @@ function ClassificationBreakdown({
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/**
+ * Os melhores lances **a partir** da posicao exibida — a continuacao, nao o
+ * lance que ja foi jogado. Clicar desenha a seta daquele lance no tabuleiro;
+ * clicar de novo apaga.
+ */
+function CandidateMoves({
+  candidates,
+  previewMove,
+  onPreviewMoveChange,
+}: {
+  candidates: readonly CandidateMove[];
+  previewMove: Uci | null;
+  onPreviewMoveChange: (previewMove: Uci | null) => void;
+}) {
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="review-candidates">
+      <h4>Melhores lances agora</h4>
+      <ul>
+        {candidates.map((candidate) => (
+          <li key={candidate.uci}>
+            <button
+              type="button"
+              className="review-candidate"
+              aria-pressed={previewMove === candidate.uci}
+              onClick={() => {
+                onPreviewMoveChange(previewMove === candidate.uci ? null : candidate.uci);
+              }}
+            >
+              <span className="review-candidate-rank">{candidate.rank}</span>
+              <span className="review-candidate-san">{candidate.san}</span>
+              <span className="review-candidate-eval">
+                {formatEvaluation(candidate.cpWhitePov)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

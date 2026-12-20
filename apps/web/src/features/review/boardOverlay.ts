@@ -45,6 +45,12 @@ export interface BoardOverlayInput {
   readonly viewPly: number;
   /** `false` esconde a seta sem apagar o selo. */
   readonly showBestMove: boolean;
+  /**
+   * Candidato escolhido na lista de melhores lances. Tem prioridade sobre o
+   * melhor lance e ignora `showBestMove`: clicar num candidato e um pedido
+   * explicito de ver aquela seta, inclusive com o preview desligado.
+   */
+  readonly previewMove?: Uci | null;
 }
 
 /**
@@ -56,6 +62,7 @@ export function boardOverlay({
   analyses,
   viewPly,
   showBestMove,
+  previewMove = null,
 }: BoardOverlayInput): BoardOverlay {
   if (reviews.length === 0 && analyses.length === 0) {
     return EMPTY;
@@ -65,11 +72,12 @@ export function boardOverlay({
   const analysis = analyses.find((candidate) => candidate.ply === viewPly);
 
   const bestMove = analysis?.bestMove ?? null;
+  const arrowMove = previewMove ?? (showBestMove ? bestMove : null);
 
   return {
     // O selo vai na casa de destino: e onde a peca jogada esta agora.
     mark: review === undefined ? null : destinationOf(review.uci, review.classification),
-    arrow: !showBestMove || bestMove === null ? null : arrowOf(bestMove),
+    arrow: arrowMove === null ? null : arrowOf(arrowMove),
   };
 }
 

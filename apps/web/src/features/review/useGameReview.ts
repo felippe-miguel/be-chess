@@ -17,6 +17,7 @@ import { createWasmChessEngine } from '@chesslab/chess-engine/wasm';
 import type { StrengthLevel } from '@chesslab/chess-engine';
 
 import { ENGINE_WORKER_URL } from '../engine/useEngine.js';
+import { buildCandidates, CANDIDATE_COUNT } from './candidates.js';
 import type { MoveClassification } from './classification.js';
 import { sideToMoveFromFen, terminalScore, toWhitePovCp } from './evaluation.js';
 import { openingsByPly, type OpeningBook, type OpeningEntry } from './openingBook.js';
@@ -191,6 +192,10 @@ export function useGameReview({
           const result = await engine.bestMove({
             fen: position.fen,
             depth: ANALYSIS_DEPTH,
+            // Pedir as N melhores linhas em vez de uma so: e o que alimenta a
+            // lista de melhores lances da posicao exibida. Custa busca mais
+            // lenta (a engine poda menos com MultiPV), nao busca a mais.
+            multiPv: CANDIDATE_COUNT,
           });
           if (runIdRef.current !== runId) {
             return;
@@ -207,6 +212,7 @@ export function useGameReview({
             fen: position.fen,
             cpWhitePov: toWhitePovCp(score, sideToMoveFromFen(position.fen)),
             bestMove: result.bestMove,
+            candidates: buildCandidates(position.fen, result.lines),
             depth: best?.depth ?? ANALYSIS_DEPTH,
           };
 

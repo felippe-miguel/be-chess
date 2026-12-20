@@ -17,6 +17,7 @@ import {
   type ClassificationThresholds,
   type MoveClassification,
 } from './classification.js';
+import type { CandidateMove } from './candidates.js';
 import { centipawnLoss, clampCp, EVAL_CLAMP_CP, MATE_SCORE_CP } from './evaluation.js';
 import type { OpeningEntry } from './openingBook.js';
 
@@ -28,6 +29,12 @@ export interface PositionAnalysis {
   readonly cpWhitePov: number;
   /** Melhor lance segundo a engine, ou null em posicao terminal. */
   readonly bestMove: Uci | null;
+  /**
+   * Os melhores lances **a partir** desta posicao, do melhor para o pior.
+   * Vazio em posicao terminal. Vem da mesma busca que `cpWhitePov`, com
+   * `MultiPV` (ver `candidates.ts`).
+   */
+  readonly candidates: readonly CandidateMove[];
   readonly depth: number;
 }
 

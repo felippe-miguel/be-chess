@@ -14,7 +14,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import type { Color } from '@chesslab/chess-core';
+import type { Color, Uci } from '@chesslab/chess-core';
 import { findLevel, STRENGTH_LEVELS } from '@chesslab/chess-engine';
 import type { StrengthLevel } from '@chesslab/chess-engine';
 
@@ -327,6 +327,13 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   // checkbox esta no painel de review e a seta, no tabuleiro.
   const [showBestMove, setShowBestMove] = useState(true);
 
+  // Candidato escolhido na lista de melhores lances, preso ao ply em que foi
+  // escolhido: navegar a partida descarta a selecao sozinho, sem effect de
+  // limpeza — a seta de "Cf3" do lance 10 nao faz sentido no lance 11.
+  const [preview, setPreview] = useState<{ ply: number; uci: Uci } | null>(null);
+  const previewMove =
+    preview !== null && preview.ply === game.viewPly ? preview.uci : null;
+
   const overlay = useMemo(
     () =>
       boardOverlay({
@@ -334,8 +341,9 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
         analyses: review.analyses,
         viewPly: game.viewPly,
         showBestMove,
+        previewMove,
       }),
-    [review.reviews, review.analyses, game.viewPly, showBestMove],
+    [review.reviews, review.analyses, game.viewPly, showBestMove, previewMove],
   );
 
   // Montado aqui, e nao no bloco de navegacao: as setas tem de funcionar com
@@ -700,6 +708,10 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
               cancel={review.cancel}
               showBestMove={showBestMove}
               onShowBestMoveChange={setShowBestMove}
+              previewMove={previewMove}
+              onPreviewMoveChange={(uci) => {
+                setPreview(uci === null ? null : { ply: game.viewPly, uci });
+              }}
             />
           </SidePanelSection>
         </div>

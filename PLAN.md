@@ -1,7 +1,7 @@
 # ChessLab — Plano de Execução
 
-**Atualizado em:** 2026-12-13
-**Estado atual:** Milestone 5 implementada (jogo hot-seat, partida contra o computador, persistência de partidas, relógio de xadrez e review da partida no navegador), aguardando verificação manual
+**Atualizado em:** 2026-12-20
+**Estado atual:** M1–M5 concluídas; M7 (classificação de lances) com as fatias A e C entregues e verificadas e a fatia B começada — MultiPV 3 e a lista dos melhores lances da posição já estão na tela, faltam `Great` e `Brilliant`. A M6 está adiada a pedido.
 
 Este documento é o **mapa de execução**: o que já está pronto, o que está
 pendente e qual é o próximo passo, feature por feature.
@@ -16,23 +16,23 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 | [`README.md`](./README.md)             | Como executar e como jogar                     |
 | [`CLAUDE.md`](./CLAUDE.md)             | Como trabalhar neste repositório (ver §5.0)    |
 
-**Legenda:** `[x]` feito e verificado · `[~]` parcial · `[ ]` pendente
+**Legenda:** `[x]` feito e verificado · `[ ]` pendente
 
 ---
 
 # 1. Panorama
 
-| #      | Milestone                   | Fase do `review.md` | Status       |
-| ------ | --------------------------- | ------------------- | ------------ |
-| **M1** | Jogo hot-seat no navegador  | 1 + parte da 2      | ✅ concluída |
-| **M2** | Partida contra o computador | 6 (antecipada)      | ✅ concluída |
-| **M3** | Persistência de partidas    | 2                   | ✅ concluída |
-| **M4** | Relógio de xadrez           | 2                   | ✅ concluída |
-| **M5** | Review no navegador         | 3                   | ✅ concluída |
-| **M6** | Análise no servidor         | 3                   | ⬜ adiada    |
-| **M7** | Classificação de lances     | 4                   | 🔶 em curso  |
-| **M8** | Chess Coach (explicações)   | 4                   | ⬜ pendente  |
-| **M9** | Player Analytics            | 5                   | ⬜ pendente  |
+| #      | Milestone                   | Fase do `review.md` | Status                 |
+| ------ | --------------------------- | ------------------- | ---------------------- |
+| **M1** | Jogo hot-seat no navegador  | 1 + parte da 2      | ✅ concluída           |
+| **M2** | Partida contra o computador | 6 (antecipada)      | ✅ concluída           |
+| **M3** | Persistência de partidas    | 2                   | ✅ concluída           |
+| **M4** | Relógio de xadrez           | 2                   | ✅ concluída           |
+| **M5** | Review no navegador         | 3                   | ✅ concluída           |
+| **M6** | Análise no servidor         | 3                   | ⬜ adiada              |
+| **M7** | Classificação de lances     | 4                   | 🔶 A e C ✅, B parcial |
+| **M8** | Chess Coach (explicações)   | 4                   | ⬜ pendente            |
+| **M9** | Player Analytics            | 5                   | ⬜ pendente            |
 
 **Pacotes:** de oito previstos no `review.md`, **quatro existem** —
 `chess-core`, `chess-engine`, `game-domain` e `database`. Os demais
@@ -48,24 +48,27 @@ o código que os justifica (ADR-007).
 
 # 2. O que já está feito
 
-O detalhe de **o que** foi escrito está no código e no `git log`; aqui fica só
-o mapa, para localizar a origem de cada parte.
+Mapa para localizar a origem de cada parte. **O detalhe está no código e no
+`git log`** — não leia esta seção para "pegar contexto", ela não descreve o
+estado atual, só de onde as coisas vieram.
 
-| Milestone                             | Commits                                           | O que entrou                                                                                                                                                                                                                                                                | ADRs             |
-| ------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| **M1** Fundação e jogo hot-seat ✅    | `6d6eddb` `01aa142` `1dd0097` `de4da01` `2a174c8` | Monorepo pnpm, TS 6.x, ESLint/Prettier/Vitest, Compose `api`+`web`; `chess-core` (tipos puros, `ChessJsRules`, UCI, PGN); API Fastify com `/health`; tabuleiro interativo completo no `web`                                                                                 | 001–004, 008–010 |
-| **M2** Partida contra o computador ✅ | `312f1b1` `bd0b45f`                               | `chess-engine` (interface agnóstica, parser UCI puro, ladder de força em Elo, adaptador WASM) + Stockfish 19 lite; setup de modo/lado/nível e turno da engine no `web`                                                                                                      | 005, 006, 016    |
-| **M3** Persistência de partidas ✅    | `792242d`                                         | Postgres no Compose; `packages/database` (schema Drizzle + `GameRepository`); `packages/game-domain` (entidades e transições puras); endpoints de partida com revalidação no servidor; sync, retomada no boot e histórico no `web`                                          | 011–015          |
-| **M4** Relógio de xadrez ✅           | _este commit_                                     | Modelo puro de relógio em `game-domain` (incremento, bandeira, `claimTimeout`); `time_control`/`clock` em `games` e `clock_remaining_ms` em `game_moves`; `POST /games/:id/timeout` e `serverNow` nas respostas; presets 1+0 / 3+2 / 10+0 e relógio dos dois lados no `web` | 017              |
-
-**Critério da M3 atingido:** criar partida → mover peças → recarregar a página →
-a partida volta no mesmo ponto, com modo, lado e nível restaurados.
+| Milestone                           | ADRs             | Onde o contrato vive hoje                                                             |
+| ----------------------------------- | ---------------- | ------------------------------------------------------------------------------------- |
+| **M1** Fundação e jogo hot-seat     | 001–004, 008–010 | `packages/chess-core/src/`, `apps/web/src/features/game/`                             |
+| **M2** Partida contra o computador  | 005, 006, 016    | `packages/chess-engine/src/`                                                          |
+| **M3** Persistência de partidas     | 011–015          | `packages/database/src/schema.ts`, `apps/api/src/routes/games.ts`, `game-domain/src/` |
+| **M4** Relógio de xadrez            | 017              | `packages/game-domain/src/clock.ts`, `apps/web/src/features/game/clockDisplay.ts`     |
+| **M5** Review no navegador          | 018, 019         | `apps/web/src/features/review/`                                                       |
+| **M7** Classificação (fatias A e C) | 020–022, 024     | `apps/web/src/features/review/classification.ts`, `openingBook.ts`                    |
 
 **Lição que vale guardar.** A suíte de contrato contra um Postgres real
 (ADR-014, via `DATABASE_TEST_URL`) pagou-se na primeira execução: o
 `DrizzleQueryError` do Drizzle 0.45 envolve o erro do driver, então o SQLSTATE
 `23505` fica em `cause` e a detecção de `ply_conflict` nunca disparava em
-produção — o dublê em memória não tinha como revelar isso.
+produção — o dublê em memória não tinha como revelar isso. A segunda lição veio
+na M7 fatia C: `response.ok` não detecta asset estático ausente atrás do
+`try_files` do nginx, e engolir o erro de carregamento transformou isso num
+sintoma mudo (ADR-024).
 
 ---
 
@@ -74,16 +77,8 @@ produção — o dublê em memória não tinha como revelar isso.
 Itens pequenos, já identificados, que não formam milestone própria. Resolver
 quando a milestone vizinha tocar o mesmo código.
 
-**Verificado em 2026-12-02:** `docker compose up --build` sobe os três serviços
-com `api` e `postgres` saudáveis; nginx na 8080 serve o build, faz proxy de
-`/api/` e entrega o `.wasm` da engine; a migration da M3 está aplicada num
-Postgres real e os endpoints de partida respondem. O build do `web` estava
-quebrado por `tsconfig.base.json` ausente nas imagens — corrigido nos dois
-Dockerfiles (ver ADR-010).
-
 | Item                                                                                                                                                                                        | Onde                                            | Quando resolver                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------ |
-| Imagem Docker da API roda TS via `tsx` com devDependencies (~795 MB)                                                                                                                        | ADR-001 / ADR-010                               | antes de deploy remoto                           |
 | `try_files $uri $uri/ /index.html` faz asset estático ausente voltar como `index.html` com status 200, então `response.ok` não detecta o problema (mordeu na M7 fatia C)                    | `infrastructure/docker/nginx.conf`              | quando outro asset for buscado com `fetch`       |
 | Proxy `/api` do `vite.config.ts` vale só em `vite dev`                                                                                                                                      | ADR-010                                         | antes de deploy remoto                           |
 | Nenhum teste de renderização nem e2e, e **não haverá** por nossa mão: teste de interação com a tela é verificação manual do Felippe, não trabalho de agente                                 | ADR-008                                         | não se aplica (decidido na M4)                   |
@@ -103,63 +98,21 @@ Dockerfiles (ver ADR-010).
 A M3 fica aqui com seus passos marcados (é o detalhamento que o §2 resume); as
 seguintes são o plano propriamente dito.
 
-## 4.1. M3 — Persistência de partidas ✅ **concluída**
+## 4.1 a 4.3. M3, M4 e M5 ✅ **concluídas e verificadas**
 
-Resumo, commits e a lição da milestone estão no §2. O passo a passo detalhado
-foi removido depois da conclusão: o contrato real vive no schema
-(`packages/database/src/schema.ts`), nas rotas (`apps/api/src/routes/games.ts`)
-e nas transições (`packages/game-domain/src/game.ts`), que são a fonte de
-verdade a partir de agora.
+O passo a passo detalhado sai do plano quando a milestone fecha: a partir daí o
+contrato real é o código (§2 aponta onde), e repetir a lista aqui só cria uma
+segunda versão para divergir.
 
-## 4.2. M4 — Relógio de xadrez ✅ **concluída**
+| Milestone                  | A decisão que a organizou                                                                                                                                 |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **M3** Persistência        | **ADR-012** — o servidor é a autoridade sobre a legalidade dos lances                                                                                     |
+| **M4** Relógio             | **ADR-017** — o servidor é a autoridade sobre o tempo, e a bandeira cai por reivindicação verificada (`POST /games/:id/timeout`), sem timer no servidor   |
+| **M5** Review no navegador | **ADR-018** — a M5 e a M6 trocaram de lugar: o review roda na aba, sem persistência, e os módulos puros ficam em `apps/web/src/features/review/` até a M6 |
 
-**Objetivo.** Controle de tempo real, previsto no `review.md` §2.1.
-
-1. [x] Modelo puro de relógio (incremento, queda de bandeira), testável em Node
-2. [x] Controles de tempo: bullet 1+0 / blitz 3+2 / rápida 10+0 / sem relógio
-3. [x] Encerrar partida por tempo, com `result` correto
-4. [x] Persistir `time_control` na partida e `clock_remaining_ms` por lance
-5. [x] UI de relógio para os dois lados, indicando qual está correndo
-
-**A decisão que organizou a milestone** está no ADR-017: o servidor é a
-autoridade sobre o tempo, e a bandeira cai por reivindicação verificada
-(`POST /games/:id/timeout`), sem timer no servidor. O cliente interpola o
-relógio apenas para exibir, calibrado pelo `serverNow` de cada resposta.
-
-**Verificação por fazer (manual, do Felippe).** O relógio na tela — correndo,
-trocando de lado, incremento, bandeira — não tem cobertura automatizada: é
-teste de interação, feito à mão no navegador. O que está coberto por teste é o
-código: 361 testes, incluindo o modelo puro de relógio, a ida e volta no
-repositório e os endpoints via `inject()`.
-
-## 4.3. M5 — Review no navegador ✅ **concluída**
-
-**Objetivo.** Avaliar os lances de uma partida e mostrar isso na tela, com o
-mínimo de infraestrutura — é a fatia que valida se o review serve para alguma
-coisa antes de pagar por worker, fila e tabela.
-
-1. [x] Normalização de avaliação para **centipawns do ponto de vista das brancas** (ADR-005)
-2. [x] Análise de **N+1 posições** para N lances, não 2N (ADR-006)
-3. [x] Cálculo de Centipawn Loss, com testes dedicados
-4. [x] Casos especiais cobertos: mate forçado, mate já no tabuleiro, empate, inversão de vantagem, avaliação extrema (teto de ±1000 cp)
-5. [x] Execução no navegador com o Stockfish WASM que já existe, em profundidade fixa, com progresso e interrupção
-6. [x] UI: gráfico de avaliação navegável, médias por lado e piores lances
-
-**A decisão que organizou a milestone** está no ADR-018: a M5 e a M6 trocaram
-de lugar. O review roda no navegador, sem persistência, e os módulos puros
-vivem em `apps/web/src/features/review/` até a M6 movê-los para um pacote.
-
-**O que esta milestone deliberadamente não faz:** a análise não sobrevive ao
-F5, não roda em lote nem fora da aba, e usa `MultiPV 1` — então `Great` e
-`Brilliant`, que precisam da segunda e terceira linha, seguem fora de alcance
-até a M7. Classificação de lances também não entra aqui.
-
-**Verificação feita (manual, 2026-12-18): sem ajuste necessário.** O roteiro
-abaixo fica registrado para a próxima fatia repetir o que importa. Rodar o
-review numa partida de verdade e conferir: o gráfico acompanha o que aconteceu na partida; clicar no
-gráfico e em "piores lances" navega para o ply certo; um lance ruim conhecido
-aparece com CPL alto; interromper no meio não trava a aba; jogar um lance novo
-descarta a análise anterior.
+**O que a M5 deliberadamente não faz**, porque continua valendo como escopo da
+M6 e da fatia B: a análise não sobrevive ao F5, não roda em lote nem fora da
+aba, e usa `MultiPV 1`.
 
 ## 4.4. M6 — Análise no servidor (engine nativa + worker) ⏸ **adiada a pedido**
 
@@ -188,79 +141,37 @@ Adiantada na frente da M6 a pedido: o review já mede, faltava ler. Dividida em
 duas fatias porque `Great` e `Brilliant` precisam de MultiPV e o resto não
 (ADR-020).
 
-### Fatia A — CPL e contexto ✅ **concluída** (verificada no navegador em 2026-12-18)
+### Fatia A — CPL e contexto ✅ **concluída e verificada**
 
-1. [x] `classification.ts` em `apps/web/src/features/review/` com limiares **configuráveis**, não hardcoded — pacote só quando a M6 mover o review (ADR-020)
-2. [x] Camada baseada em CPL: `Best`, `Excellent`, `Good`, `Inaccuracy`, `Mistake`, `Blunder`
-3. [x] `Missed win` — posição ganha jogada fora, refinando `Mistake`/`Blunder`
-4. [x] `Forced` — posição anterior com um único lance legal
-5. [x] Normalizar para a perspectiva do jogador **apenas aqui**, nunca na persistência (ADR-005)
-6. [x] Precisão da partida pela curva de chance de vitória, não pelo CPL médio (ADR-020)
-7. [x] Testes por categoria e dos limites de cada limiar
-8. [x] UI: símbolo por lance na lista, rótulo do lance exibido, precisão por lado e contagem por categoria
-9. [x] Selo da categoria sobre a casa de destino do lance, no próprio tabuleiro (ADR-021)
-10. [x] Seta do melhor lance no tabuleiro, com checkbox para desligar (ADR-021)
-11. [x] Barra lateral em duas colunas na aba de review, para a navegação não cair abaixo da dobra (ADR-022)
+Classificação por Centipawn Loss (`Best`, `Excellent`, `Good`, `Inaccuracy`,
+`Mistake`, `Blunder`) mais `Missed win` e `Forced`, precisão pela curva de
+chance de vitória, e a leitura no tabuleiro: selo na casa de destino e seta do
+melhor lance. Código em `apps/web/src/features/review/classification.ts` e
+`boardOverlay.ts`; porquês nos **ADR-020, ADR-021 e ADR-022**.
 
-**Verificação por fazer (manual, do Felippe).** Rodar o review numa partida de
-verdade e conferir: um lance ruim conhecido recebe `?` ou `??`; a precisão dos
-dois lados faz sentido comparada ao que aconteceu na partida; uma vitória
-jogada fora aparece como "Chance perdida" e não como erro qualquer; lance de
-resposta única aparece como "Forçado" e não como erro grave; o símbolo continua
-legível na célula destacada da lista de lances.
-
-No tabuleiro: o selo aparece na casa de destino sem tapar a peça e sem bloquear
-o clique nem o arraste; os destaques de último lance, xeque e destinos legais
-continuam aparecendo com o selo na tela (o `squareRenderer` substitui a casa —
-ver ADR-021); a seta do melhor lance aponta um lance que faz sentido **naquela**
-posição; o checkbox liga e desliga a seta; o selo continua legível no tabuleiro
-girado e na largura do celular.
-
-No layout da aba de review: a navegação fica visível junto com o tabuleiro, sem
-rolar; a coluna de review não espreme o tabuleiro; estreitando a janela, a
-coluna de review desce inteira em vez de espremer as outras; as abas "Partida" e
-"Novo jogo" continuam com uma coluna só.
-
-**Limiares a calibrar.** `DEFAULT_THRESHOLDS` (20 / 50 / 100 / 250 cp, decisivo
-em 500) é o ponto de partida dos sites de review, não medição deste projeto.
-São parâmetro justamente para ajustar depois de olhar partida real.
+**Limiares a calibrar — único item vivo desta fatia.** `DEFAULT_THRESHOLDS`
+(20 / 50 / 100 / 250 cp, decisivo em 500) é o ponto de partida dos sites de
+review, não medição deste projeto. São parâmetro justamente para ajustar depois
+de olhar partida real.
 
 ### Fatia B — MultiPV ⬜ pendente
 
-1. [ ] `multiPv: 3` no `bestMove()` do review e as linhas guardadas em `PositionAnalysis`
+1. [x] `multiPv: 3` no `bestMove()` do review e as linhas guardadas em
+       `PositionAnalysis` (`candidates.ts`), mais a lista dos três melhores lances
+       da posição exibida no painel de review, com seta ao clicar — **ADR-025**
 2. [ ] `Great` (lance decisivo: só uma linha mantém a vantagem)
 3. [ ] `Brilliant` (sacrifício material são, com recurso tático) — heurística, não só CPL
 4. [ ] Medir quanto o MultiPV 3 atrasa a análise no WASM; se doer, é argumento para a M6
 
-### Fatia C — `Book` ✅ **implementada; primeira verificação encontrou um bug, corrigido**
+### Fatia C — `Book` ✅ **concluída e verificada**
 
-Base escolhida e implementada antes da fatia B, a pedido. Decisão e porquês no
-ADR-024.
+Base CC0 do Lichess (`lichess-org/chess-openings`) convertida por
+`apps/web/scripts/generate-openings.mjs` em `apps/web/public/openings.json` —
+7982 posições, indexadas por **posição** e não por sequência, então transposição
+entra de graça. Consulta em `openingBook.ts`, carregamento em
+`openingBookSource.ts`. Decisão e limites no **ADR-024**.
 
-1. [x] `scripts/generate-openings.mjs` converte o dataset CC0 do Lichess em `public/openings.json` — 7982 posições, 3332 linhas nomeadas, 730 KB (97 KB gzip)
-2. [x] `openingBook.ts` puro, indexado por **posição** (EPD), então transposição entra de graça
-3. [x] `book` na cadeia de classificação entre `forced` e `best`, ignorando o CPL
-4. [x] Teoria sequencial: sai-se dela uma vez só, mas o **nome** carrega para a frente
-5. [x] Nome + código ECO na aba de review; selo `≡` violeta na lista e no tabuleiro
-6. [x] Dado buscado com `fetch` de `public/`, fora do bundle — o JS ficou em 399 KB, igual ao de antes
-7. [x] Testes de EPD, transposição, saída da teoria, validação do JSON e carregamento do nome
-8. [x] `openingBookSource.ts`: carregamento testável, valida o conteúdo em vez do status HTTP e registra a falha no console
-
-**Bug da primeira verificação (2026-12-18), corrigido.** Os lances de teoria
-apareciam como "bons". A classificação estava certa; o `try_files` do nginx
-devolvia o `index.html` com **status 200** para `/openings.json` num container
-cujo build precedia o arquivo, e o carregador engolia o erro. Ver ADR-024. O
-container foi reconstruído; `/openings.json` responde `application/json` na
-8080 e na 5173.
-
-**Verificação por fazer (manual, do Felippe).** Abrir uma partida que comece
-por uma abertura conhecida e conferir: os primeiros lances aparecem como
-"Teoria" com o selo `≡`, e o nome da linha com o código ECO aparece no painel;
-no primeiro lance fora do livro a categoria volta a ser a do CPL, e o nome da
-abertura **continua** na tela nos lances seguintes; uma partida de lances
-esquisitos desde o início não mostra nome nenhum; navegando para trás, o nome
-acompanha o ply exibido. Com a aba de rede aberta, `openings.json` é baixado uma
-vez só.
+Atualizar a base é manual e raro: `node apps/web/scripts/generate-openings.mjs`.
 
 ## 4.6. M8 — Chess Coach
 
@@ -295,10 +206,11 @@ autenticação, multiplayer, matchmaking, rating, rankings, torneios.
 
 Válidas para qualquer milestone, derivadas do `review.md` §8:
 
-**§5.0 — Divisão de trabalho.** O planejamento (escopo, contratos, schema,
-fronteiras de pacote, ADRs) fica na sessão principal; a implementação braçal
-vai para subagentes Sonnet, um por fatia independente. O detalhamento está em
-[`CLAUDE.md`](./CLAUDE.md).
+**§5.0 — Divisão de trabalho.** Sem subagentes: o planejamento **e** a
+implementação ficam na mesma sessão. A regra anterior ("Opus planeja, Sonnet
+implementa") foi revertida depois da M4 — o detalhamento e o motivo estão em
+[`CLAUDE.md`](./CLAUDE.md). Fatia que parece grande demais é sinal de cortar
+escopo, não de delegar.
 
 1. Uma milestone pequena e verificável por vez — nunca o projeto inteiro de uma vez.
 2. Pacote novo só quando existir código que o justifique. Sem abstração vazia.

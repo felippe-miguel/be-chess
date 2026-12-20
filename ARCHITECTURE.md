@@ -8,9 +8,8 @@ Cada decisão registra o contexto, a escolha e o que foi descartado. Quando uma
 decisão for revertida, ela não deve ser apagada — marque como substituída e
 adicione a nova.
 
-**Estado atual:** Milestone 3 concluída (jogo hot-seat, partida contra o
-computador via Stockfish WASM e persistência de partidas no PostgreSQL). O
-estado por feature e os próximos passos estão em [`PLAN.md`](./PLAN.md).
+O **estado** de cada feature não mora aqui: está em [`PLAN.md`](./PLAN.md). Este
+arquivo só envelhece quando uma decisão é revertida.
 
 ---
 
@@ -108,6 +107,12 @@ inexistentes seriam exatamente a abstração prematura que o projeto proíbe.
 **permanece totalmente jogável com o backend desligado** — isso é um requisito,
 não um acidente.
 
+**Parcialmente substituído pelos ADR-011 a ADR-015** (M3): banco, ORM e
+endpoints de partida passaram a existir quando houve feature que os
+justificasse. O que **continua valendo** é a consequência acima — jogar sem API
+— e o `buildApp()` separado do `listen()`, que é a base dos testes via
+`inject()`.
+
 ---
 
 ## ADR-005 — Avaliações serão persistidas sempre do ponto de vista das brancas
@@ -186,8 +191,14 @@ nenhum import de React ou DOM. É testado em Vitest com `environment: "node"`.
 `useChessGame` apenas adapta isso ao React.
 
 **Consequências.** Nenhuma dependência de teste adicional, e a lógica sensível
-fica coberta. A renderização em si não tem teste automatizado; Playwright entra
-quando houver fluxo multi-tela que justifique (Fase 2+).
+fica coberta. A renderização em si não tem teste automatizado.
+
+**Revisto na M4:** a frase original previa Playwright "quando houver fluxo
+multi-tela que justifique". Não haverá, por nossa mão — teste de interação com a
+tela é verificação manual do Felippe, não trabalho de agente. O Playwright nunca
+chegou a ser instalado. Isso **reforça** a decisão acima em vez de contrariá-la:
+tudo que puder ser julgado por código sai do React e vira módulo puro, porque
+essa é a única camada que ganha teste automatizado.
 
 ---
 
@@ -791,6 +802,39 @@ problema está na escolha da linha, não naquele lance — e há teste fixando o
 comportamento para que mudá-lo seja consciente.
 
 ---
+
+## ADR-025 — Os melhores lances da posição saem do MultiPV da mesma busca, não de uma análise sob demanda
+
+**Contexto.** O review dizia o que já tinha acontecido: a classificação do
+lance jogado e, quando havia erro, qual era o melhor lance. Faltava a outra
+metade da pergunta de quem estuda a partida — _e agora, o que se joga aqui?_ —
+com as alternativas ranqueadas, não só a primeira.
+
+**Decisão.** A análise de cada posição passa a pedir `multiPv: 3`
+(`CANDIDATE_COUNT`), e as três linhas viram `PositionAnalysis.candidates` —
+lance, SAN e avaliação, prontos para a tela. O painel de review lista os
+candidatos da posição exibida; clicar num deles desenha a seta daquele lance no
+tabuleiro, por cima da seta do melhor lance (ADR-021).
+
+**Por que na mesma busca, e não uma análise sob demanda ao navegar.** Analisar
+a posição exibida quando o jogador chega nela custaria uma segunda instância da
+engine, um ciclo de vida novo (cancelar ao navegar rápido, não concorrer com a
+busca do oponente) e avaliações medidas com régua diferente da do CPL. Com
+MultiPV, a lista é um subproduto do que o review já fazia: continua **uma busca
+por posição** (ADR-006), e o que muda é só quantas linhas ela reporta.
+
+**O preço, que é real.** Com três linhas o Stockfish poda menos, então cada
+posição demora mais — a análise inteira fica na casa de 1,5x a 2x do tempo
+anterior. É o item 4 da fatia B do `PLAN.md`: se doer em partida longa, é
+argumento concreto para a M6 (engine nativa no servidor), não para desligar o
+MultiPV.
+
+**Por que descartar linha de profundidade menor.** No aprofundamento
+iterativo a engine emite `multipv 1..N` a cada profundidade; parar no meio de
+uma iteração deixaria a terceira linha uma profundidade atrás. Exibir junto das
+outras duas seria comparar números produzidos com esforços diferentes — o mesmo
+erro que o review evita no CPL. `buildCandidates` mantém só as linhas da maior
+profundidade recebida, e a lista aparece com dois itens em vez de três.
 
 ## Decisões pendentes
 
