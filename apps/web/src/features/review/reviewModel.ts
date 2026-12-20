@@ -192,6 +192,44 @@ export function buildMoveReviews(
   return reviews;
 }
 
+/**
+ * Estado da analise. Mora aqui, e nao no hook, porque `shouldAutoAnalyze` o le
+ * — e o hook e quem importa o modelo, nunca o contrario.
+ */
+export type ReviewStatus = 'idle' | 'running' | 'done' | 'failed';
+
+/** O que decide se o review ao vivo deve disparar agora. */
+export interface AutoAnalyzeInput {
+  /** Estado do checkbox "analisar a cada lance". */
+  readonly enabled: boolean;
+  readonly status: ReviewStatus;
+  readonly historyLength: number;
+  /** Posicoes ja avaliadas e posicoes a avaliar (saida de `progress`). */
+  readonly done: number;
+  readonly total: number;
+}
+
+/**
+ * `true` quando o review ao vivo deve comecar uma analise.
+ *
+ * Mora aqui, fora do React, porque e a regra que evita o laco infinito do
+ * efeito que a consome (ADR-008): disparar com a analise ja rodando, ou com
+ * tudo avaliado, religaria a analise a cada render.
+ *
+ * `failed` nao dispara de proposito. Engine que nao respondeu nao responde
+ * melhor na tentativa seguinte, e tentar de novo a cada render transformaria
+ * uma falha em laco. Um lance novo reabre a porta — o historico volta o
+ * estado para `idle`.
+ */
+export function shouldAutoAnalyze(input: AutoAnalyzeInput): boolean {
+  return (
+    input.enabled &&
+    input.status === 'idle' &&
+    input.historyLength > 0 &&
+    input.done < input.total
+  );
+}
+
 /** Media de CPL e contagem de melhores lances por lado. */
 export function summarizeReviews(reviews: readonly MoveReview[]): ReviewSummary {
   return { white: summarizeSide(reviews, 'w'), black: summarizeSide(reviews, 'b') };
@@ -300,6 +338,55 @@ export function analysisAtPly(
   ply: number,
 ): PositionAnalysis | undefined {
   return analyses.find((analysis) => analysis.ply === ply);
+}
+
+/** O que a barra de vantagem mostra na posicao exibida. */
+export interface EvalBarReading {
+  /** Avaliacao a exibir, ou `null` quando nao ha nenhuma analise anterior. */
+  readonly cpWhitePov: number | null;
+  /**
+   * `true` quando o numero e de uma posicao **anterior** a exibida: a analise
+   * da posicao atual ainda nao chegou. A UI atenua a barra em vez de apagar.
+   */
+  readonly isStale: boolean;
+}
+
+/**
+ * A avaliacao que a barra deve mostrar no ply exibido.
+ *
+ * Com a analise daquele ply pronta, e ela. Sem ela, a da posicao analisada
+ * mais recente **antes** do ply exibido, marcada como `isStale`.
+ *
+ * O motivo e o review ao vivo (ADR-027): o lance novo troca o ply na hora e a
+ * avaliacao dele chega um segundo depois, entao esvaziar a barra nesse
+ * intervalo a fazia piscar a cada lance. Segurar o numero anterior e honesto
+ * — e a avaliacao de onde a partida estava —, desde que a tela diga que ele
+ * ainda nao foi atualizado.
+ *
+ * Nunca olha para a frente: a avaliacao de um ply posterior descreveria uma
+ * posicao que o jogador ainda nao viu.
+ */
+export function evalBarReading(
+  analyses: readonly PositionAnalysis[],
+  viewPly: number,
+): EvalBarReading {
+  const exact = analysisAtPly(analyses, viewPly);
+  if (exact !== undefined) {
+    return { cpWhitePov: exact.cpWhitePov, isStale: false };
+  }
+
+  let previous: PositionAnalysis | undefined;
+  for (const analysis of analyses) {
+    if (
+      analysis.ply < viewPly &&
+      (previous === undefined || analysis.ply > previous.ply)
+    ) {
+      previous = analysis;
+    }
+  }
+  return previous === undefined
+    ? { cpWhitePov: null, isStale: false }
+    : { cpWhitePov: previous.cpWhitePov, isStale: true };
 }
 
 /** Texto curto de uma avaliacao: "+1.4", "-0.3", "M3", "0.0". */

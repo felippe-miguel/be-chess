@@ -47,7 +47,7 @@ import { useGameClock } from './useGameClock.js';
 import { boardOverlay } from '../review/boardOverlay.js';
 import { EvalBar } from '../review/EvalBar.js';
 import { ReviewPanel } from '../review/ReviewPanel.js';
-import { analysisAtPly } from '../review/reviewModel.js';
+import { evalBarReading } from '../review/reviewModel.js';
 import { useGameReview } from '../review/useGameReview.js';
 import { MoveList } from './MoveList.js';
 import { PgnPanel } from './PgnPanel.js';
@@ -537,8 +537,9 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     game.history.length === 0 ? null : `${String(game.history.length)} lances`;
 
   // A barra de vantagem le a MESMA analise do grafico do review, no ply que
-  // esta na tela; `null` enquanto aquela posicao nao foi analisada.
-  const viewedCp = analysisAtPly(review.analyses, game.viewPly)?.cpWhitePov ?? null;
+  // esta na tela. Enquanto a analise daquele ply nao chega, segura a anterior
+  // atenuada em vez de esvaziar — ver `evalBarReading`.
+  const evalBar = evalBarReading(review.analyses, game.viewPly);
 
   // Na aba de review a barra lateral vira DUAS colunas: a de sempre, com
   // status, navegacao e lances, e uma so para o review. Sem isso o bloco de
@@ -549,7 +550,15 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   return (
     <div className={hasReviewColumn ? 'game-view game-view-wide' : 'game-view'}>
       <div className="board-column">
-        <EvalBar cpWhitePov={viewedCp} orientation={game.orientation} />
+        <EvalBar
+          cpWhitePov={evalBar.cpWhitePov}
+          // Ao vivo a barra nao se atenua entre um lance e a avaliacao dele:
+          // seria mais um pisca-pisca por lance, pela mesma razao que o painel
+          // para de anunciar "analisando". Ela so espera, e anda quando o
+          // numero chega.
+          isStale={evalBar.isStale && !review.isLive}
+          orientation={game.orientation}
+        />
         <BoardPanel game={game} canHumanMove={canHumanMove} overlay={overlay} />
       </div>
       <div className="side-panel">
@@ -707,6 +716,8 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
               goToPly={game.goToPly}
               start={review.start}
               cancel={review.cancel}
+              isLive={review.isLive}
+              onLiveChange={review.setLive}
               showBestMove={showBestMove}
               onShowBestMoveChange={setShowBestMove}
               previewMove={previewMove}

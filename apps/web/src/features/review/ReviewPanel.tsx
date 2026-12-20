@@ -4,9 +4,11 @@
  *
  * Nenhum calculo aqui — tudo vem pronto de `useGameReview` e `reviewModel`.
  */
+import { useEffect, useRef } from 'react';
+
 import type { Uci } from '@chesslab/chess-core';
 
-import type { CandidateMove } from './candidates.js';
+import { CANDIDATE_COUNT, type CandidateMove } from './candidates.js';
 import {
   CLASSIFICATION_DISPLAY,
   CLASSIFICATION_ORDER,
@@ -40,6 +42,9 @@ interface ReviewPanelProps {
   goToPly: (ply: number) => void;
   start: () => void;
   cancel: () => void;
+  /** Review ao vivo: cada lance novo dispara a analise sozinho. */
+  isLive: boolean;
+  onLiveChange: (isLive: boolean) => void;
   /** Preview do melhor lance no tabuleiro. */
   showBestMove: boolean;
   onShowBestMoveChange: (showBestMove: boolean) => void;
@@ -61,14 +66,42 @@ export function ReviewPanel({
   goToPly,
   start,
   cancel,
+  isLive,
+  onLiveChange,
   showBestMove,
   onShowBestMoveChange,
   previewMove,
   onPreviewMoveChange,
 }: ReviewPanelProps) {
   const isRunning = status === 'running';
-  const viewedReview = reviews.find((review) => review.ply === viewPly);
-  const viewedAnalysis = analyses.find((analysis) => analysis.ply === viewPly);
+  const currentReview = reviews.find((review) => review.ply === viewPly);
+  const currentAnalysis = analyses.find((analysis) => analysis.ply === viewPly);
+
+  // Review ao vivo: enquanto a analise do lance novo nao chega, o painel fica
+  // exatamente como estava — nada de "analisando...", nada de espaco vazio.
+  //
+  // E o que o uso pediu: a analise de um lance leva cerca de um segundo, e
+  // anunciar esse segundo fazia o painel inteiro piscar a cada lance, porque o
+  // aviso aparecia e sumia antes de dar tempo de ler. Congelar e honesto
+  // porque cada parte diz a que lance pertence (o SAN esta ali), e a espera
+  // termina sozinha.
+  //
+  // Vale so com o ao vivo ligado. No review manual, posicao nao analisada
+  // continua dizendo que nao foi analisada: ali a espera pode ser a partida
+  // inteira, ou nunca.
+  const heldRef = useRef<{
+    analysis: PositionAnalysis;
+    review: MoveReview | undefined;
+  } | null>(null);
+  useEffect(() => {
+    if (currentAnalysis !== undefined) {
+      heldRef.current = { analysis: currentAnalysis, review: currentReview };
+    }
+  }, [currentAnalysis, currentReview]);
+
+  const held = isLive && currentAnalysis === undefined ? heldRef.current : null;
+  const viewedAnalysis = currentAnalysis ?? held?.analysis;
+  const viewedReview = currentAnalysis === undefined ? held?.review : currentReview;
   // Carrega para tras: no lance 20 de uma Siciliana a partida ainda e uma
   // Siciliana, mesmo que a teoria tenha acabado no lance 8.
   const viewedOpening = openingAtPly(openings, viewPly);
@@ -76,8 +109,13 @@ export function ReviewPanel({
   // A analise sobrevive a lances novos (ver `useGameReview`): o que falta sao
   // so as posicoes jogadas depois dela, e o botao diz isso em vez de prometer
   // que vai refazer a partida inteira.
-  const startLabel =
-    analyses.length === 0
+  //
+  // Ao vivo o rotulo fica fixo: ali o botao nao e mais o gatilho da analise, e
+  // "os lances novos" apareceria e sumiria a cada lance jogado — a piscada que
+  // o espaco reservado do progresso existe para evitar.
+  const startLabel = isLive
+    ? 'Analisar tudo de novo'
+    : analyses.length === 0
       ? 'Analisar partida'
       : progress.done < progress.total
         ? 'Analisar os lances novos'
@@ -88,26 +126,45 @@ export function ReviewPanel({
       {/* O titulo do bloco e do acordeao que envolve este painel (ver
           `SidePanelSection` em `GameView.tsx`); aqui fica so a acao. */}
       <header className="review-header">
-        {isRunning ? (
+        {isRunning && !isLive ? (
           <button type="button" onClick={cancel}>
             Interromper
           </button>
         ) : (
-          <button type="button" onClick={start} disabled={historyLength === 0}>
+          // Ao vivo nao troca o botao por "Interromper": quem para a analise
+          // ali e o proprio checkbox, que cancela ao ser desligado.
+          <button
+            type="button"
+            onClick={start}
+            disabled={historyLength === 0 || isRunning}
+          >
             {startLabel}
           </button>
         )}
       </header>
 
+      <label className="review-toggle">
+        <input
+          type="checkbox"
+          checked={isLive}
+          onChange={(event) => {
+            onLiveChange(event.target.checked);
+          }}
+        />
+        Analisar a cada lance
+      </label>
+
       {historyLength === 0 ? (
         <p className="review-hint">Jogue alguns lances para ter o que analisar.</p>
       ) : null}
 
-      {isRunning ? (
-        <p className="review-progress">
-          Analisando posicao {progress.done} de {progress.total}...
-        </p>
-      ) : null}
+      {/* Sempre no DOM, com altura reservada: montar e desmontar esta linha a
+          cada lance empurrava o painel inteiro para cima e para baixo. */}
+      <p className="review-progress">
+        {isRunning && !isLive
+          ? `Analisando posicao ${String(progress.done)} de ${String(progress.total)}...`
+          : ''}
+      </p>
 
       {errorMessage !== null ? <p className="review-error">{errorMessage}</p> : null}
 
@@ -126,7 +183,21 @@ export function ReviewPanel({
 
       <EvalGraph analyses={analyses} viewPly={viewPly} goToPly={goToPly} />
 
-      {viewedAnalysis !== undefined ? (
+      {/* Tambem sempre no DOM, pelo mesmo motivo do progresso. Ao vivo, o que
+          aparece aqui e o conteudo congelado (ver `heldRef`); so antes da
+          primeira analise da partida a linha fica em branco — sem aviso
+          nenhum, porque o aviso e que fazia o painel piscar. */}
+      {viewedAnalysis === undefined ? (
+        <p className="review-current review-current-pending">
+          <span className="review-current-detail">
+            {isLive
+              ? ' '
+              : isRunning
+                ? 'analisando esta posicao...'
+                : 'posicao ainda nao analisada'}
+          </span>
+        </p>
+      ) : (
         <p className="review-current">
           <span className="review-current-eval">
             {formatEvaluation(viewedAnalysis.cpWhitePov)}
@@ -149,10 +220,13 @@ export function ReviewPanel({
             </span>
           )}
         </p>
-      ) : null}
+      )}
 
       <CandidateMoves
         candidates={viewedAnalysis?.candidates ?? []}
+        // Com alguma analise na mao, a lista fica na tela mesmo vazia: some a
+        // cada lance seria a mesma piscada. Sem analise nenhuma, nao ha bloco.
+        reserveSpace={analyses.length > 0}
         previewMove={previewMove}
         onPreviewMoveChange={onPreviewMoveChange}
       />
@@ -267,14 +341,16 @@ function ClassificationBreakdown({
  */
 function CandidateMoves({
   candidates,
+  reserveSpace,
   previewMove,
   onPreviewMoveChange,
 }: {
   candidates: readonly CandidateMove[];
+  reserveSpace: boolean;
   previewMove: Uci | null;
   onPreviewMoveChange: (previewMove: Uci | null) => void;
 }) {
-  if (candidates.length === 0) {
+  if (candidates.length === 0 && !reserveSpace) {
     return null;
   }
 
@@ -282,6 +358,13 @@ function CandidateMoves({
     <div className="review-candidates">
       <h4>Melhores lances agora</h4>
       <ul>
+        {candidates.length === 0
+          ? Array.from({ length: CANDIDATE_COUNT }, (_unused, index) => (
+              <li key={`placeholder-${String(index)}`} aria-hidden="true">
+                <span className="review-candidate review-candidate-placeholder" />
+              </li>
+            ))
+          : null}
         {candidates.map((candidate) => (
           <li key={candidate.uci}>
             <button

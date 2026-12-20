@@ -14,6 +14,10 @@
  * entao as posicoes ja avaliadas continuam valendo e `start()` retoma do
  * primeiro ply sem avaliacao. Alternar entre jogar e revisar nao refaz a
  * partida inteira.
+ *
+ * E e justamente isso que o **review ao vivo** (`isLive`) aproveita: ligado,
+ * um efeito chama o mesmo `start()` incremental a cada lance novo, em vez de
+ * esperar o botao. Nenhum caminho de analise novo — so quem aperta muda.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -32,11 +36,15 @@ import {
   keepValidAnalyses,
   onlyLegalMovePlies,
   positionsToAnalyze,
+  shouldAutoAnalyze,
   summarizeReviews,
   type MoveReview,
   type PositionAnalysis,
+  type ReviewStatus,
   type ReviewSummary,
 } from './reviewModel.js';
+
+export type { ReviewStatus } from './reviewModel.js';
 
 /**
  * Profundidade fixa da analise. Review nao e partida: o que importa e que
@@ -58,8 +66,6 @@ const ANALYSIS_LEVEL: StrengthLevel = {
   movetimeMs: 1_000,
   unlimited: true,
 };
-
-export type ReviewStatus = 'idle' | 'running' | 'done' | 'failed';
 
 /**
  * Uma copia so por aba, compartilhada entre montagens do hook. Sem isso,
@@ -103,6 +109,10 @@ export interface UseGameReviewResult {
   start: () => void;
   /** Interrompe a analise mantendo o que ja foi avaliado. */
   cancel: () => void;
+  /** `true` quando cada lance novo dispara a analise sozinho. */
+  isLive: boolean;
+  /** Liga e desliga o review ao vivo. Desligar interrompe a analise em curso. */
+  setLive: (isLive: boolean) => void;
 }
 
 const FAILURE_MESSAGE =
@@ -122,6 +132,9 @@ export function useGameReview({
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [openingBook, setOpeningBook] = useState<OpeningBook | null>(null);
+  // Desligado por default: analisar a cada lance e uma segunda engine
+  // disputando CPU com a da partida, entao quem quer isso pede.
+  const [isLive, setLiveState] = useState(false);
 
   // Identifica a execucao corrente: `cancel()`, um lance novo ou o desmonte
   // incrementam o contador, e a execucao em andamento se reconhece como
@@ -170,6 +183,28 @@ export function useGameReview({
     };
   }, []);
 
+  // Review ao vivo: cada lance novo volta o estado para `idle` com posicoes
+  // pendentes (efeito do historico, acima), e este efeito retoma dali. Nao ha
+  // caminho novo de analise — e o mesmo `start()` incremental do botao, so que
+  // chamado sozinho.
+  //
+  // `start` fica fora das dependencias de proposito: ele muda de identidade a
+  // cada render, e quem decide se vale disparar e `shouldAutoAnalyze`, que ja
+  // le o estado de que isso depende.
+  useEffect(() => {
+    if (
+      shouldAutoAnalyze({
+        enabled: isLive,
+        status,
+        historyLength: history.length,
+        done: progress.done,
+        total: progress.total,
+      })
+    ) {
+      start();
+    }
+  }, [isLive, status, history.length, progress.done, progress.total]);
+
   // Desmonte: invalida a execucao em andamento para o laco nao escrever
   // estado em um componente que ja saiu da tela.
   useEffect(() => {
@@ -177,6 +212,18 @@ export function useGameReview({
       runIdRef.current += 1;
     };
   }, []);
+
+  /**
+   * Desligar o review ao vivo tambem interrompe o que estiver rodando: ali o
+   * checkbox e o controle da analise, e deixar a ultima rodada terminar
+   * sozinha depois de desligado so confundiria.
+   */
+  function setLive(next: boolean): void {
+    setLiveState(next);
+    if (!next) {
+      cancel();
+    }
+  }
 
   function cancel(): void {
     runIdRef.current += 1;
@@ -293,5 +340,7 @@ export function useGameReview({
     errorMessage,
     start,
     cancel,
+    isLive,
+    setLive,
   };
 }

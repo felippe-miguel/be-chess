@@ -196,6 +196,12 @@ h3 {
   background: var(--color-surface);
 }
 
+/* Avaliacao da posicao anterior enquanto a atual e medida (ADR-027): presente,
+   mas visivelmente nao confirmada. */
+.eval-bar-stale {
+  opacity: 0.55;
+}
+
 .eval-bar-white {
   position: absolute;
   right: 0;
@@ -850,6 +856,19 @@ h3 {
   color: var(--color-text-muted);
 }
 
+/* Altura reservada: a linha de progresso fica no DOM mesmo vazia para o painel
+   nao pular a cada lance analisado (ADR-027). */
+.review-progress {
+  min-height: 1.2em;
+}
+
+/* Mesma ideia para a linha da posicao exibida: o espaco e o de sempre, so o
+   conteudo e que ainda nao chegou. */
+.review-current-pending {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
 .review-error {
   margin: 0;
   font-size: 0.85rem;
@@ -1045,6 +1064,14 @@ h3 {
 .review-candidate[aria-pressed='true'] {
   border-color: var(--color-accent);
   background: var(--color-surface);
+}
+
+/* Linha vazia com a altura de um candidato de verdade: a lista guarda o lugar
+   enquanto a posicao e medida, sem fingir que ha lance ali (ADR-027). */
+.review-candidate-placeholder {
+  min-height: 1.2em;
+  opacity: 0.4;
+  cursor: default;
 }
 
 .review-candidate-rank {

@@ -12,6 +12,11 @@
  * calculada a partir da coluna, ver `styles.css`). Sem analise ela fica
  * neutra e sem numero, em vez de insinuar um equilibrio que ninguem
  * calculou.
+ *
+ * Pelo mesmo motivo ela nao esvazia entre um lance e a avaliacao dele: com o
+ * review ao vivo isso era uma piscada por lance. Enquanto a analise da
+ * posicao exibida nao chega, mostra a anterior atenuada (`isStale`, ver
+ * `evalBarReading`).
  */
 import type { Orientation } from '../game/useChessGame.js';
 import { evalBarWhiteShare, formatEvaluation } from './reviewModel.js';
@@ -19,10 +24,12 @@ import { evalBarWhiteShare, formatEvaluation } from './reviewModel.js';
 interface EvalBarProps {
   /** Avaliacao da posicao exibida, ponto de vista das brancas; `null` sem analise. */
   cpWhitePov: number | null;
+  /** `true` quando o numero e da posicao anterior — a atual ainda esta sendo medida. */
+  isStale?: boolean;
   orientation: Orientation;
 }
 
-export function EvalBar({ cpWhitePov, orientation }: EvalBarProps) {
+export function EvalBar({ cpWhitePov, isStale = false, orientation }: EvalBarProps) {
   if (cpWhitePov === null) {
     return (
       <div
@@ -44,7 +51,13 @@ export function EvalBar({ cpWhitePov, orientation }: EvalBarProps) {
   const whiteLeading = cpWhitePov >= 0;
   const labelAtBottom = whiteLeading ? whiteAtBottom : !whiteAtBottom;
 
-  const barClass = whiteAtBottom ? 'eval-bar' : 'eval-bar eval-bar-flipped';
+  const barClass = [
+    'eval-bar',
+    whiteAtBottom ? null : 'eval-bar-flipped',
+    isStale ? 'eval-bar-stale' : null,
+  ]
+    .filter((part) => part !== null)
+    .join(' ');
   const valueClass = [
     'eval-bar-value',
     labelAtBottom ? 'eval-bar-value-bottom' : 'eval-bar-value-top',
@@ -55,8 +68,16 @@ export function EvalBar({ cpWhitePov, orientation }: EvalBarProps) {
     <div
       className={barClass}
       role="img"
-      aria-label={`Avaliacao da posicao: ${text} para as brancas`}
-      title={`${text} (ponto de vista das brancas)`}
+      aria-label={
+        isStale
+          ? `Avaliacao da posicao anterior: ${text} para as brancas; analisando a atual`
+          : `Avaliacao da posicao: ${text} para as brancas`
+      }
+      title={
+        isStale
+          ? `${text} na posicao anterior — analisando a atual`
+          : `${text} (ponto de vista das brancas)`
+      }
     >
       <div
         className="eval-bar-white"

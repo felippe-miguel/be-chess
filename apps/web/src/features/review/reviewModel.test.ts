@@ -12,7 +12,9 @@ import {
   formatEvaluation,
   graphGeometry,
   keepValidAnalyses,
+  evalBarReading,
   positionsToAnalyze,
+  shouldAutoAnalyze,
   summarizeReviews,
   worstMoves,
   type PositionAnalysis,
@@ -53,20 +55,18 @@ function analysis(
   ply: number,
   cpWhitePov: number,
   bestMove: string | null = 'e2e4',
+  candidates: readonly CandidateMove[] = [],
 ): PositionAnalysis {
   return {
-  candidates: readonly CandidateMove[] = [],
     ply,
     fen: `fen-${ply}` as Fen,
     cpWhitePov,
     bestMove: bestMove as Uci | null,
-    candidates: [],
+    candidates,
     depth: 12,
   };
 }
 
-describe('positionsToAnalyze', () => {
-  it('returns only the initial position for a game with no moves', () => {
 /** As duas melhores linhas de uma posicao, so com o que o `great` le. */
 function twoLines(bestCp: number, secondCp: number): readonly CandidateMove[] {
   return [
@@ -75,6 +75,8 @@ function twoLines(bestCp: number, secondCp: number): readonly CandidateMove[] {
   ];
 }
 
+describe('positionsToAnalyze', () => {
+  it('returns only the initial position for a game with no moves', () => {
     const positions = positionsToAnalyze(STARTING_FEN, []);
     expect(positions).toEqual([{ ply: 0, fen: STARTING_FEN, mateDelivered: false }]);
   });
@@ -146,8 +148,6 @@ describe('buildMoveReviews', () => {
     expect(reviews[1]?.playedBest).toBe(false);
   });
 
-  it('skips moves whose positions were not analyzed, instead of inventing numbers', () => {
-    const history = [
   it('reads great from the gap between the two best lines of the position', () => {
     const history = [move(1, 'e2e4', 'e4')];
     // A engine aponta e2e4 valendo +120; a segunda linha cai para -80.
@@ -167,6 +167,8 @@ describe('buildMoveReviews', () => {
     expect(reviews[0]?.classification).toBe('best');
   });
 
+  it('skips moves whose positions were not analyzed, instead of inventing numbers', () => {
+    const history = [
       move(1, 'e2e4', 'e4'),
       move(2, 'e7e5', 'e5'),
       move(3, 'g1f3', 'Nf3'),
@@ -181,6 +183,85 @@ describe('buildMoveReviews', () => {
 
   it('returns nothing when there are no analyses at all', () => {
     expect(buildMoveReviews([move(1, 'e2e4', 'e4')], [])).toEqual([]);
+  });
+});
+
+describe('evalBarReading', () => {
+  it('reads the analysis of the displayed ply when it is ready', () => {
+    const reading = evalBarReading([analysis(0, 10), analysis(1, 120)], 1);
+
+    expect(reading).toEqual({ cpWhitePov: 120, isStale: false });
+  });
+
+  it('holds the previous evaluation while the current one is being measured', () => {
+    // E o caso do review ao vivo: o lance 2 ja esta na tela e a analise dele
+    // chega um segundo depois. Esvaziar a barra nesse intervalo a fazia
+    // piscar a cada lance.
+    const reading = evalBarReading([analysis(0, 10), analysis(1, 120)], 2);
+
+    expect(reading).toEqual({ cpWhitePov: 120, isStale: true });
+  });
+
+  it('never borrows the evaluation of a later ply', () => {
+    // Navegar para tras num review incompleto nao pode mostrar o futuro.
+    const reading = evalBarReading([analysis(3, 400)], 1);
+
+    expect(reading).toEqual({ cpWhitePov: null, isStale: false });
+  });
+
+  it('holds the nearest earlier ply, not the first one analyzed', () => {
+    const reading = evalBarReading(
+      [analysis(0, 10), analysis(1, 120), analysis(2, 80)],
+      5,
+    );
+
+    expect(reading).toEqual({ cpWhitePov: 80, isStale: true });
+  });
+
+  it('is empty when nothing was analyzed at all', () => {
+    expect(evalBarReading([], 3)).toEqual({ cpWhitePov: null, isStale: false });
+  });
+});
+
+describe('shouldAutoAnalyze', () => {
+  const BASE = {
+    enabled: true,
+    status: 'idle',
+    historyLength: 4,
+    done: 2,
+    total: 5,
+  } as const;
+
+  it('starts when there is something pending and the toggle is on', () => {
+    expect(shouldAutoAnalyze(BASE)).toBe(true);
+  });
+
+  it('does nothing with the toggle off', () => {
+    expect(shouldAutoAnalyze({ ...BASE, enabled: false })).toBe(false);
+  });
+
+  it('does not stack a second run over the one already running', () => {
+    expect(shouldAutoAnalyze({ ...BASE, status: 'running' })).toBe(false);
+  });
+
+  it('does not reanalyze a game that is already fully analyzed', () => {
+    expect(shouldAutoAnalyze({ ...BASE, done: 5, total: 5 })).toBe(false);
+  });
+
+  it('respects an interrupted analysis until the next move', () => {
+    // `cancel()` deixa o status em `done` com posicoes pendentes: religar ali
+    // desfaria o clique em "Interromper".
+    expect(shouldAutoAnalyze({ ...BASE, status: 'done' })).toBe(false);
+  });
+
+  it('does not retry an engine that failed, to avoid looping on the failure', () => {
+    expect(shouldAutoAnalyze({ ...BASE, status: 'failed' })).toBe(false);
+  });
+
+  it('has nothing to analyze in a game with no moves', () => {
+    expect(shouldAutoAnalyze({ ...BASE, historyLength: 0, done: 0, total: 1 })).toBe(
+      false,
+    );
   });
 });
 
