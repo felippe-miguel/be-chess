@@ -14,6 +14,7 @@ import {
   CLASSIFICATION_DISPLAY,
   type MoveClassification,
 } from '../review/classification.js';
+import { ClassificationIcon } from '../review/ClassificationIcon.js';
 import { groupMovesByTurn } from './moveResolution.js';
 
 interface MoveListProps {
@@ -58,11 +59,11 @@ export function MoveList({ history, viewPly, goToPly, classifications }: MoveLis
         {move.san}
         {display !== null && classification !== undefined ? (
           <span
-            className={`move-mark move-mark-${classification}`}
+            className={`move-mark class-badge class-badge-${classification}`}
             title={display.label}
             aria-label={display.label}
           >
-            {display.symbol}
+            <ClassificationIcon classification={classification} />
           </span>
         ) : null}
       </button>

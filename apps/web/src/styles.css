@@ -1098,73 +1098,98 @@ h3 {
    atual e a tabela por categoria usem exatamente o mesmo tom. */
 
 :root {
-  --class-best: #7dd3fc;
-  --class-book: #a78bfa;
-  --class-excellent: #4ade80;
-  --class-good: #a3a3a3;
-  --class-forced: #94a3b8;
-  --class-inaccuracy: #facc15;
-  --class-mistake: #fb923c;
-  --class-missed-win: #f472b6;
-  --class-blunder: #f87171;
+  /* Fundo do selo, nao mais a cor do texto: o glifo e sempre branco (ver
+     `.class-badge`). Tons dessaturados de proposito — o selo aparece sobre a
+     casa do tabuleiro e ao lado do SAN, e cor berrante nesse tamanho vira
+     ruido. */
+  --class-great: #6ba8dd;
+  --class-best: #86b06a;
+  --class-excellent: #86b06a;
+  --class-good: #86b06a;
+  --class-book: #c2a77d;
+  --class-forced: #8a93a0;
+  --class-inaccuracy: #d7b24c;
+  --class-mistake: #e29370;
+  --class-missed-win: #d4807c;
+  --class-blunder: #c2504b;
+
+  /* Reservada: `Brilliant` ainda nao existe como categoria (fatia B da M7, item
+     3). Fica aqui porque a paleta foi decidida junto com as outras. */
+  --class-brilliant: #35b8e0;
 }
 
-.review-mark-best,
-.move-mark-best {
-  color: var(--class-best);
+/* Selo de categoria: mesmo desenho nos quatro lugares em que aparece (casa do
+   tabuleiro, lista de lances, rotulo do lance exibido e contagem por
+   categoria). O que muda entre eles e so o tamanho, definido por
+   `.board-mark`, `.move-mark` e companhia. */
+.class-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: var(--class-badge-bg, var(--color-text-muted));
+  border-radius: 999px;
+  font-weight: 700;
+  line-height: 1;
 }
 
-.review-mark-excellent,
-.move-mark-excellent {
-  color: var(--class-excellent);
+/* Os desenhos (livro, joinha) ocupam quase todo o selo: a 10px de diametro,
+   icone pequeno demais vira mancha. Os glifos de texto ja se ajustam sozinhos
+   pelo `font-size` do selo. */
+.class-icon {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
 }
 
-.review-mark-good,
-.move-mark-good {
-  color: var(--class-good);
+.class-badge-great {
+  --class-badge-bg: var(--class-great);
 }
 
-.review-mark-book,
-.move-mark-book {
-  color: var(--class-book);
+.class-badge-best {
+  --class-badge-bg: var(--class-best);
 }
 
-.review-mark-forced,
-.move-mark-forced {
-  color: var(--class-forced);
+.class-badge-excellent {
+  --class-badge-bg: var(--class-excellent);
 }
 
-.review-mark-inaccuracy,
-.move-mark-inaccuracy {
-  color: var(--class-inaccuracy);
+.class-badge-good {
+  --class-badge-bg: var(--class-good);
 }
 
-.review-mark-mistake,
-.move-mark-mistake {
-  color: var(--class-mistake);
+.class-badge-book {
+  --class-badge-bg: var(--class-book);
 }
 
-.review-mark-missed-win,
-.move-mark-missed-win {
-  color: var(--class-missed-win);
+.class-badge-forced {
+  --class-badge-bg: var(--class-forced);
 }
 
-.review-mark-blunder,
-.move-mark-blunder {
-  color: var(--class-blunder);
+.class-badge-inaccuracy {
+  --class-badge-bg: var(--class-inaccuracy);
+}
+
+.class-badge-mistake {
+  --class-badge-bg: var(--class-mistake);
+}
+
+.class-badge-missed-win {
+  --class-badge-bg: var(--class-missed-win);
+}
+
+.class-badge-blunder {
+  --class-badge-bg: var(--class-blunder);
 }
 
 /* O simbolo acompanha o SAN na lista de lances sem empurrar a coluna. */
 .move-mark {
   margin-left: 0.3rem;
-  font-weight: 700;
-  font-size: 0.8em;
-}
-
-/* Na celula ativa o fundo e claro: a cor da categoria sumiria, entao o
-   simbolo herda o texto escuro do botao. */
-.move-cell-active .move-mark {
-  color: inherit;
+  font-size: 0.7em;
+  height: 1.45em;
+  min-width: 1.45em;
+  padding: 0 0.3em;
+  vertical-align: 0.1em;
 }
 
 .review-current-tag {
@@ -1238,47 +1263,9 @@ h3 {
   min-width: clamp(1.1rem, 5.2cqw, 2rem);
   font-size: clamp(0.7rem, 2.9cqw, 1.2rem);
 
-  background: #11161c;
-  border: 2px solid currentColor;
-  border-radius: 999px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.board-mark-best {
-  color: var(--class-best);
-}
-
-.board-mark-excellent {
-  color: var(--class-excellent);
-}
-
-.board-mark-good {
-  color: var(--class-good);
-}
-
-.board-mark-book {
-  color: var(--class-book);
-}
-
-.board-mark-forced {
-  color: var(--class-forced);
-}
-
-.board-mark-inaccuracy {
-  color: var(--class-inaccuracy);
-}
-
-.board-mark-mistake {
-  color: var(--class-mistake);
-}
-
-.board-mark-missed-win {
-  color: var(--class-missed-win);
-}
-
-.board-mark-blunder {
-  color: var(--class-blunder);
+  /* Cor de fundo, raio e peso vem de `.class-badge`. O anel branco separa o
+     selo da casa, clara ou escura, no lugar da borda colorida de antes. */
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 85%);
 }
 
 .review-toggle {

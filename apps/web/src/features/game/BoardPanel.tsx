@@ -12,6 +12,7 @@ import { chessRules } from '@chesslab/chess-core';
 import type { Color, Piece, Square } from '@chesslab/chess-core';
 
 import { CLASSIFICATION_DISPLAY } from '../review/classification.js';
+import { ClassificationIcon } from '../review/ClassificationIcon.js';
 import type { BoardOverlay } from '../review/boardOverlay.js';
 import type { UseChessGame } from './useChessGame.js';
 
@@ -157,11 +158,11 @@ export function BoardPanel({
         {children}
         {square === mark.square ? (
           <span
-            className={`board-mark board-mark-${mark.classification}`}
+            className={`board-mark class-badge class-badge-${mark.classification}`}
             title={display.label}
             aria-label={display.label}
           >
-            {display.symbol}
+            <ClassificationIcon classification={mark.classification} />
           </span>
         ) : null}
       </div>

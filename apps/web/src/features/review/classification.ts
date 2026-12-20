@@ -225,7 +225,12 @@ export function moveAccuracy(cpBefore: number, cpAfter: number, color: Color): n
 export interface ClassificationDisplay {
   /** Rotulo em portugues. */
   readonly label: string;
-  /** Simbolo curto para a lista de lances. */
+  /**
+   * Glifo do selo. `book` e `excellent` nao usam este campo na tela — elas tem
+   * desenho proprio em `ClassificationIcon.tsx`, porque livro e joinha nao
+   * existem como caractere que possa ser pintado de branco. O glifo delas fica
+   * aqui mesmo assim, como texto de reserva.
+   */
   readonly symbol: string;
   /** `true` para as categorias que indicam problema — a UI as destaca. */
   readonly isMistake: boolean;
@@ -238,26 +243,26 @@ export interface ClassificationDisplay {
 export const CLASSIFICATION_DISPLAY: Readonly<
   Record<MoveClassification, ClassificationDisplay>
 > = {
+  great: { label: 'Lance decisivo', symbol: '!', isMistake: false },
   best: { label: 'Melhor lance', symbol: '★', isMistake: false },
   book: { label: 'Teoria', symbol: '≡', isMistake: false },
-  excellent: { label: 'Excelente', symbol: '!', isMistake: false },
+  excellent: { label: 'Excelente', symbol: '👍', isMistake: false },
   good: { label: 'Bom', symbol: '✓', isMistake: false },
   forced: { label: 'Forcado', symbol: '□', isMistake: false },
-  great: { label: 'Lance decisivo', symbol: '!', isMistake: false },
   inaccuracy: { label: 'Imprecisao', symbol: '?!', isMistake: true },
   mistake: { label: 'Erro', symbol: '?', isMistake: true },
-  'missed-win': { label: 'Chance perdida', symbol: '⨯', isMistake: true },
+  'missed-win': { label: 'Chance perdida', symbol: '✕', isMistake: true },
   blunder: { label: 'Erro grave', symbol: '??', isMistake: true },
 };
 
 /** Ordem de exibicao, do melhor para o pior. */
 export const CLASSIFICATION_ORDER: readonly MoveClassification[] = [
+  'great',
   'best',
   'excellent',
   'good',
   'book',
   'forced',
-  'great',
   'inaccuracy',
   'mistake',
   'missed-win',

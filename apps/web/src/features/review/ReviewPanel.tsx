@@ -14,6 +14,7 @@ import {
   CLASSIFICATION_ORDER,
   type ClassificationCounts,
 } from './classification.js';
+import { ClassificationIcon } from './ClassificationIcon.js';
 import { EvalGraph } from './EvalGraph.js';
 import { openingAtPly, type OpeningEntry } from './openingBook.js';
 import {
@@ -207,10 +208,12 @@ export function ReviewPanel({
           ) : (
             <span className="review-current-detail">
               {viewedReview.san}
-              <span
-                className={`review-current-tag review-mark-${viewedReview.classification}`}
-              >
-                {CLASSIFICATION_DISPLAY[viewedReview.classification].symbol}{' '}
+              <span className="review-current-tag">
+                <span
+                  className={`class-badge class-badge-${viewedReview.classification}`}
+                >
+                  <ClassificationIcon classification={viewedReview.classification} />
+                </span>{' '}
                 {CLASSIFICATION_DISPLAY[viewedReview.classification].label}
               </span>
               {viewedReview.playedBest || viewedReview.bestMove === null
