@@ -45,6 +45,7 @@ import type { PersistenceStatus } from './useGamePersistence.js';
 import { useGamePersistence } from './useGamePersistence.js';
 import { useGameClock } from './useGameClock.js';
 import { boardOverlay } from '../review/boardOverlay.js';
+import { ClassificationBreakdown } from '../review/ClassificationBreakdown.js';
 import { EvalBar } from '../review/EvalBar.js';
 import { ReviewPanel } from '../review/ReviewPanel.js';
 import { evalBarReading } from '../review/reviewModel.js';
@@ -657,6 +658,11 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
                 goToPly={game.goToPly}
                 classifications={review.classificationByPly}
               />
+            </SidePanelSection>
+            {/* So na aba de review, e logo abaixo dos lances: e o resumo da
+                mesma lista, e nao muda com a posicao exibida. */}
+            <SidePanelSection title="Lances por categoria">
+              <ClassificationBreakdown summary={review.summary} />
             </SidePanelSection>
           </>
         ) : null}

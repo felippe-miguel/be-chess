@@ -1,6 +1,8 @@
 /**
- * Painel de review: dispara a analise, mostra o progresso, o grafico de
- * avaliacao, as medias por lado e os piores lances da partida.
+ * Painel de review: dispara a analise (pelo botao ou a cada lance, com o
+ * review ao vivo ligado), mostra o progresso, o grafico de avaliacao, as
+ * medias por lado e os piores lances da partida. A contagem por categoria saiu
+ * daqui para a primeira coluna (ver `ClassificationBreakdown`).
  *
  * Nenhum calculo aqui — tudo vem pronto de `useGameReview` e `reviewModel`.
  */
@@ -9,11 +11,7 @@ import { useEffect, useRef } from 'react';
 import type { Uci } from '@chesslab/chess-core';
 
 import { CANDIDATE_COUNT, type CandidateMove } from './candidates.js';
-import {
-  CLASSIFICATION_DISPLAY,
-  CLASSIFICATION_ORDER,
-  type ClassificationCounts,
-} from './classification.js';
+import { CLASSIFICATION_DISPLAY } from './classification.js';
 import { ClassificationIcon } from './ClassificationIcon.js';
 import { EvalGraph } from './EvalGraph.js';
 import { openingAtPly, type OpeningEntry } from './openingBook.js';
@@ -272,13 +270,6 @@ export function ReviewPanel({
         </table>
       ) : null}
 
-      {summary !== null ? (
-        <ClassificationBreakdown
-          white={summary.white.counts}
-          black={summary.black.counts}
-        />
-      ) : null}
-
       <WorstMoves reviews={reviews} goToPly={goToPly} />
     </section>
   );
@@ -287,54 +278,6 @@ export function ReviewPanel({
 /** "92.4%" — uma casa decimal basta para comparar os dois lados. */
 function formatAccuracy(accuracy: number): string {
   return `${accuracy.toFixed(1)}%`;
-}
-
-/**
- * Quantos lances de cada categoria, por lado. Categoria sem nenhum lance nos
- * dois lados some da tabela: numa partida curta, metade das linhas seria zero.
- */
-function ClassificationBreakdown({
-  white,
-  black,
-}: {
-  white: ClassificationCounts;
-  black: ClassificationCounts;
-}) {
-  const rows = CLASSIFICATION_ORDER.filter(
-    (classification) => white[classification] + black[classification] > 0,
-  );
-  if (rows.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className="review-breakdown">
-      <h4>Lances por categoria</h4>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col" />
-            <th scope="col">Brancas</th>
-            <th scope="col">Pretas</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((classification) => (
-            <tr key={classification}>
-              <th scope="row">
-                <span className={`review-mark-${classification}`}>
-                  {CLASSIFICATION_DISPLAY[classification].symbol}
-                </span>{' '}
-                {CLASSIFICATION_DISPLAY[classification].label}
-              </th>
-              <td>{white[classification]}</td>
-              <td>{black[classification]}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
 }
 
 /**
