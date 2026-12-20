@@ -6,13 +6,21 @@ Plataforma de xadrez com foco em **análise de partidas, aprendizado e evoluçã
 
 ## Status
 
-✅ **Milestone 4 entregue** — além do jogo totalmente jogável no front-end
-("hot-seat" e **contra o computador**, com Stockfish em WASM e nível de
-dificuldade selecionável) e das partidas **persistidas no PostgreSQL** (a
-partida em andamento é retomada ao recarregar a página, e há uma tela de
-histórico), agora existe **relógio de xadrez** com bullet 1+0, blitz 3+2 e
-rápida 10+0. Ainda não há análise de partidas nem classificação de lances —
-isso é a Fase 3.
+✅ **Review com classificação de lances entregue.** O jogo é totalmente jogável
+no front-end ("hot-seat" e **contra o computador**, com Stockfish em WASM e
+nível de dificuldade selecionável), as partidas são **persistidas no
+PostgreSQL** (a partida em andamento é retomada ao recarregar a página, e há uma
+tela de histórico) e existe **relógio de xadrez** com bullet 1+0, blitz 3+2 e
+rápida 10+0.
+
+A **análise de partidas** roda no próprio navegador: gráfico de avaliação
+navegável, Centipawn Loss e precisão por lado. Cada lance recebe um rótulo —
+_Melhor lance_, _Excelente_, _Bom_, _Teoria_, _Forçado_, _Imprecisão_, _Erro_,
+_Chance perdida_ ou _Erro grave_ — com selo no tabuleiro e seta do melhor lance.
+Aberturas conhecidas aparecem pelo nome e pelo código ECO.
+
+Ainda não existem: `Great` e `Brilliant` (dependem de MultiPV), explicações em
+texto (Chess Coach) e dashboard do jogador.
 
 O tabuleiro **continua jogável com a API desligada**; nesse caso o rodapé
 mostra "Sem salvar (offline)" e o jogo segue funcionando (ADR-004). A exceção
@@ -32,7 +40,10 @@ compreensíveis sobre erros e oportunidades perdidas — sem limite de análises
 ## Stack pretendida
 
 TypeScript · pnpm Workspaces · React + Vite · Fastify · PostgreSQL + Drizzle ORM ·
-Stockfish (UCI) · chess.js · pg-boss · Vitest · Playwright · Docker Compose
+Stockfish (UCI) · chess.js · Vitest · Docker Compose
+
+`pg-boss` entra com o worker de análise (Fase 3, M6). Não há Playwright: teste
+de interação com a tela é verificação manual, por decisão (ver `PLAN.md` §3).
 
 ## Roadmap
 
@@ -95,8 +106,6 @@ corepack pnpm --filter @chesslab/web dev
 | `pnpm --filter @chesslab/api build` | Bundle de produção da API (esbuild)             |
 | `pnpm db:generate`                  | Gera migration a partir do schema Drizzle       |
 | `pnpm db:migrate`                   | Aplica as migrations no banco de `DATABASE_URL` |
-| `pnpm e2e`                          | Suíte e2e (Playwright, Chromium)                |
-| `pnpm e2e:ui`                       | Suíte e2e com o Playwright UI mode              |
 
 Fora da tabela porque **não roda no build nem no ciclo de dev**:
 
@@ -251,7 +260,7 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
 ```
 be-chess/
 ├── apps/
-│   ├── api/                  # Fastify 5, /api/v1 (health + partidas), roda via tsx
+│   ├── api/                  # Fastify 5, /api/v1 (health + partidas); bundle esbuild em producao
 │   │   ├── src/
 │   │   │   ├── app.ts
 │   │   │   ├── config.ts
@@ -259,7 +268,7 @@ be-chess/
 │   │   │   └── routes/
 │   │   └── package.json
 │   └── web/                  # Vite 6 + React 19, tabuleiro jogável
-│       ├── public/engine/    # Stockfish 19 lite (WASM), copiado no build
+│       ├── public/            # openings.json (versionado) + engine/ (WASM, copiado no build)
 │       ├── src/
 │       │   ├── App.tsx
 │       │   ├── main.tsx
@@ -267,7 +276,7 @@ be-chess/
 │       │   └── features/
 │       │       ├── engine/   # useEngine, useEngineOpponent
 │       │       ├── game/     # BoardPanel, GameControls, MoveList, PgnPanel, etc.
-│       │       └── review/   # Avaliacao, CPL e grafico (puros) + painel de review
+│       │       └── review/   # Avaliacao, CPL, classificacao e aberturas (puros) + painel
 │       └── package.json
 ├── packages/
 │   ├── chess-core/           # Regras de xadrez (wrapper de chess.js), consumido como TS puro
@@ -283,7 +292,7 @@ be-chess/
 │   └── migrations/            # Migrations SQL geradas pelo drizzle-kit
 ├── docker-compose.yml
 ├── pnpm-workspace.yaml
-└── review.md                  # Visão do projeto e arquitetura
+└── review.md                  # Visão do produto e escopo funcional
 ```
 
 ## Documentação
