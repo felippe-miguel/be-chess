@@ -42,6 +42,9 @@ export interface ChessEngine {
    * Se uma busca anterior ainda estiver em andamento, ela deve ser interrompida
    * antes do novo pedido. Nunca lanca por causa de posicao terminal: nesse caso
    * `bestMove` vem `null`.
+   *
+   * `request.onUpdate`, se informado, e chamado a cada avanco do
+   * aprofundamento iterativo, antes da promise resolver (ADR-031).
    */
   bestMove(request: BestMoveRequest): Promise<BestMoveResult>;
 

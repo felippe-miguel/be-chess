@@ -8,17 +8,24 @@
  */
 import { useEffect, useRef } from 'react';
 
-import type { Uci } from '@chesslab/chess-core';
+import type { Fen, Uci } from '@chesslab/chess-core';
 
-import { CANDIDATE_COUNT, type CandidateMove } from './candidates.js';
+import {
+  CANDIDATE_COUNT,
+  formatLine,
+  withFigurines,
+  type CandidateMove,
+} from './candidates.js';
 import { CLASSIFICATION_DISPLAY } from './classification.js';
 import { ClassificationIcon } from './ClassificationIcon.js';
 import { EvalGraph } from './EvalGraph.js';
 import { openingAtPly, type OpeningEntry } from './openingBook.js';
 import {
   formatEvaluation,
+  moveVerdicts,
   worstMoves,
   type MoveReview,
+  type MoveVerdict,
   type PositionAnalysis,
   type ReviewSummary,
 } from './reviewModel.js';
@@ -29,7 +36,10 @@ const WORST_MOVES_SHOWN = 3;
 
 interface ReviewPanelProps {
   status: ReviewStatus;
+  /** Passada rapida: grafico e contagem. */
   analyses: readonly PositionAnalysis[];
+  /** Melhor leitura de cada posicao: placar e linhas. */
+  bestAnalyses: readonly PositionAnalysis[];
   reviews: readonly MoveReview[];
   /** Linha de abertura por ply, para nomear a teoria da posicao exibida. */
   openings: ReadonlyMap<number, OpeningEntry>;
@@ -55,6 +65,7 @@ interface ReviewPanelProps {
 export function ReviewPanel({
   status,
   analyses,
+  bestAnalyses,
   reviews,
   openings,
   summary,
@@ -74,7 +85,7 @@ export function ReviewPanel({
 }: ReviewPanelProps) {
   const isRunning = status === 'running';
   const currentReview = reviews.find((review) => review.ply === viewPly);
-  const currentAnalysis = analyses.find((analysis) => analysis.ply === viewPly);
+  const currentAnalysis = bestAnalyses.find((analysis) => analysis.ply === viewPly);
 
   // Review ao vivo: enquanto a analise do lance novo nao chega, o painel fica
   // exatamente como estava — nada de "analisando...", nada de espaco vazio.
@@ -101,6 +112,8 @@ export function ReviewPanel({
   const held = isLive && currentAnalysis === undefined ? heldRef.current : null;
   const viewedAnalysis = currentAnalysis ?? held?.analysis;
   const viewedReview = currentAnalysis === undefined ? held?.review : currentReview;
+  const verdicts =
+    viewedReview === undefined ? null : moveVerdicts(viewedReview, analyses);
   // Carrega para tras: no lance 20 de uma Siciliana a partida ainda e uma
   // Siciliana, mesmo que a teoria tenha acabado no lance 8.
   const viewedOpening = openingAtPly(openings, viewPly);
@@ -186,48 +199,36 @@ export function ReviewPanel({
           aparece aqui e o conteudo congelado (ver `heldRef`); so antes da
           primeira analise da partida a linha fica em branco — sem aviso
           nenhum, porque o aviso e que fazia o painel piscar. */}
-      {viewedAnalysis === undefined ? (
-        <p className="review-current review-current-pending">
-          <span className="review-current-detail">
-            {isLive
-              ? ' '
-              : isRunning
-                ? 'analisando esta posicao...'
-                : 'posicao ainda nao analisada'}
-          </span>
-        </p>
-      ) : (
-        <p className="review-current">
-          <span className="review-current-eval">
-            {formatEvaluation(viewedAnalysis.cpWhitePov)}
-          </span>
-          {viewedReview === undefined ? (
-            <span className="review-current-detail">posicao inicial</span>
-          ) : (
-            <span className="review-current-detail">
-              {viewedReview.san}
-              <span className="review-current-tag">
-                <span
-                  className={`class-badge class-badge-${viewedReview.classification}`}
-                >
-                  <ClassificationIcon classification={viewedReview.classification} />
-                </span>{' '}
-                {CLASSIFICATION_DISPLAY[viewedReview.classification].label}
-              </span>
-              {viewedReview.playedBest || viewedReview.bestMove === null
-                ? ''
-                : ` — melhor era ${viewedReview.bestMove}`}
-              {viewedReview.cpl > 0 ? ` (perdeu ${viewedReview.cpl} cp)` : ''}
-            </span>
-          )}
-        </p>
-      )}
+      <div className="review-verdicts">
+        {verdicts !== null ? (
+          <>
+            <VerdictRow verdict={verdicts.played} viewPly={viewedReview?.ply ?? 0} />
+            {verdicts.better !== null ? (
+              <VerdictRow verdict={verdicts.better} viewPly={viewedReview?.ply ?? 0} />
+            ) : null}
+          </>
+        ) : (
+          <p className="review-verdict review-verdict-pending">
+            {viewedAnalysis?.ply === 0
+              ? 'Posição inicial'
+              : isLive
+                ? // Ao vivo sao decimos de segundo: anunciar so piscaria.
+                  ' '
+                : viewedAnalysis !== undefined
+                  ? 'Classificando o lance...'
+                  : isRunning
+                    ? 'Analisando esta posição...'
+                    : 'Posição ainda não analisada'}
+          </p>
+        )}
+      </div>
 
       <CandidateMoves
+        fen={viewedAnalysis?.fen ?? null}
         candidates={viewedAnalysis?.candidates ?? []}
         // Com alguma analise na mao, a lista fica na tela mesmo vazia: some a
         // cada lance seria a mesma piscada. Sem analise nenhuma, nao ha bloco.
-        reserveSpace={analyses.length > 0}
+        reserveSpace={bestAnalyses.length > 0}
         previewMove={previewMove}
         onPreviewMoveChange={onPreviewMoveChange}
       />
@@ -280,17 +281,55 @@ function formatAccuracy(accuracy: number): string {
   return `${accuracy.toFixed(1)}%`;
 }
 
+/** "e6 é um erro", com a avaliacao que o lance deixa e como a partida seguiria. */
+function VerdictRow({ verdict, viewPly }: { verdict: MoveVerdict; viewPly: number }) {
+  const { san, classification, cpWhitePov, line } = verdict;
+  return (
+    <p className={`review-verdict class-badge-${classification}`}>
+      <EvalChip cpWhitePov={cpWhitePov} />
+      <span className={`class-badge class-badge-${classification}`}>
+        <ClassificationIcon classification={classification} />
+      </span>
+      <span className="review-verdict-text">
+        {withFigurines(san, viewPly % 2 === 1 ? 'w' : 'b')}{' '}
+        {CLASSIFICATION_DISPLAY[classification].phrase}
+      </span>
+      <span className="review-candidate-line review-verdict-line" title={line}>
+        {line}
+      </span>
+    </p>
+  );
+}
+
+/** Clara com as brancas melhor, escura com as pretas, como na barra. */
+function EvalChip({ cpWhitePov }: { cpWhitePov: number }) {
+  return (
+    <span
+      className={
+        cpWhitePov >= 0
+          ? 'review-candidate-eval review-candidate-eval-white'
+          : 'review-candidate-eval'
+      }
+    >
+      {formatEvaluation(cpWhitePov)}
+    </span>
+  );
+}
+
 /**
  * Os melhores lances **a partir** da posicao exibida — a continuacao, nao o
- * lance que ja foi jogado. Clicar desenha a seta daquele lance no tabuleiro;
- * clicar de novo apaga.
+ * lance que ja foi jogado. Clicar desenha a seta daquele lance no tabuleiro e
+ * abre a linha inteira; clicar de novo desfaz os dois.
  */
 function CandidateMoves({
+  fen,
   candidates,
   reserveSpace,
   previewMove,
   onPreviewMoveChange,
 }: {
+  /** Posicao de onde as linhas partem, para numerar os lances. */
+  fen: Fen | null;
   candidates: readonly CandidateMove[];
   reserveSpace: boolean;
   previewMove: Uci | null;
@@ -321,10 +360,11 @@ function CandidateMoves({
                 onPreviewMoveChange(previewMove === candidate.uci ? null : candidate.uci);
               }}
             >
-              <span className="review-candidate-rank">{candidate.rank}</span>
-              <span className="review-candidate-san">{candidate.san}</span>
-              <span className="review-candidate-eval">
-                {formatEvaluation(candidate.cpWhitePov)}
+              <EvalChip cpWhitePov={candidate.cpWhitePov} />
+              <span className="review-candidate-line">
+                {fen === null
+                  ? candidate.san
+                  : formatLine(fen, candidate.continuationSan)}
               </span>
             </button>
           </li>

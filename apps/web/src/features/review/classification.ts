@@ -277,6 +277,8 @@ export function moveAccuracy(cpBefore: number, cpAfter: number, color: Color): n
 export interface ClassificationDisplay {
   /** Rotulo em portugues. */
   readonly label: string;
+  /** Predicado para depois do lance: "e6 **é um erro**". */
+  readonly phrase: string;
   /**
    * Glifo do selo. `book` e `excellent` nao usam este campo na tela — elas tem
    * desenho proprio em `ClassificationIcon.tsx`, porque livro e joinha nao
@@ -295,17 +297,37 @@ export interface ClassificationDisplay {
 export const CLASSIFICATION_DISPLAY: Readonly<
   Record<MoveClassification, ClassificationDisplay>
 > = {
-  brilliant: { label: 'Brilhante', symbol: '‼', isMistake: false },
-  great: { label: 'Lance decisivo', symbol: '!', isMistake: false },
-  best: { label: 'Melhor lance', symbol: '★', isMistake: false },
-  book: { label: 'Teoria', symbol: '≡', isMistake: false },
-  excellent: { label: 'Excelente', symbol: '👍', isMistake: false },
-  good: { label: 'Bom', symbol: '✓', isMistake: false },
-  forced: { label: 'Forcado', symbol: '□', isMistake: false },
-  inaccuracy: { label: 'Imprecisao', symbol: '?!', isMistake: true },
-  mistake: { label: 'Erro', symbol: '?', isMistake: true },
-  'missed-win': { label: 'Chance perdida', symbol: '✕', isMistake: true },
-  blunder: { label: 'Erro grave', symbol: '??', isMistake: true },
+  brilliant: { phrase: 'é brilhante', label: 'Brilhante', symbol: '‼', isMistake: false },
+  great: { phrase: 'é decisivo', label: 'Lance decisivo', symbol: '!', isMistake: false },
+  best: { phrase: 'é o melhor', label: 'Melhor lance', symbol: '★', isMistake: false },
+  book: { phrase: 'é teoria', label: 'Teoria', symbol: '≡', isMistake: false },
+  excellent: {
+    phrase: 'é excelente',
+    label: 'Excelente',
+    symbol: '👍',
+    isMistake: false,
+  },
+  good: { phrase: 'é bom', label: 'Bom', symbol: '✓', isMistake: false },
+  forced: { phrase: 'é forçado', label: 'Forcado', symbol: '□', isMistake: false },
+  inaccuracy: {
+    phrase: 'é uma imprecisão',
+    label: 'Imprecisao',
+    symbol: '?!',
+    isMistake: true,
+  },
+  mistake: { phrase: 'é um erro', label: 'Erro', symbol: '?', isMistake: true },
+  'missed-win': {
+    phrase: 'é uma chance perdida',
+    label: 'Chance perdida',
+    symbol: '✕',
+    isMistake: true,
+  },
+  blunder: {
+    phrase: 'é um erro grave',
+    label: 'Erro grave',
+    symbol: '??',
+    isMistake: true,
+  },
 };
 
 /** Ordem de exibicao, do melhor para o pior. */

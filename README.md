@@ -19,8 +19,7 @@ _Melhor lance_, _Excelente_, _Bom_, _Teoria_, _Forçado_, _Imprecisão_, _Erro_,
 _Chance perdida_ ou _Erro grave_ — com selo no tabuleiro e seta do melhor lance.
 Aberturas conhecidas aparecem pelo nome e pelo código ECO.
 
-Ainda não existem: `Great` e `Brilliant` (dependem de MultiPV), explicações em
-texto (Chess Coach) e dashboard do jogador.
+Ainda não existem: explicações em texto (Chess Coach) e dashboard do jogador.
 
 O tabuleiro **continua jogável com a API desligada**; nesse caso o rodapé
 mostra "Sem salvar (offline)" e o jogo segue funcionando (ADR-004). A exceção

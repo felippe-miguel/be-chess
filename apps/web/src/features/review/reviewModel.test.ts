@@ -12,10 +12,13 @@ import {
   formatEvaluation,
   graphGeometry,
   keepValidAnalyses,
+  moveVerdicts,
+  nextPositionToAnalyze,
   evalBarReading,
   positionsToAnalyze,
   shouldAutoAnalyze,
   summarizeReviews,
+  withAnalysis,
   worstMoves,
   type PositionAnalysis,
 } from './reviewModel.js';
@@ -70,8 +73,20 @@ function analysis(
 /** As duas melhores linhas de uma posicao, so com o que o `great` le. */
 function twoLines(bestCp: number, secondCp: number): readonly CandidateMove[] {
   return [
-    { rank: 1, uci: 'e2e4' as Uci, san: 'e4' as San, cpWhitePov: bestCp },
-    { rank: 2, uci: 'd2d4' as Uci, san: 'd4' as San, cpWhitePov: secondCp },
+    {
+      rank: 1,
+      uci: 'e2e4' as Uci,
+      san: 'e4' as San,
+      cpWhitePov: bestCp,
+      continuationSan: ['e4'],
+    },
+    {
+      rank: 2,
+      uci: 'd2d4' as Uci,
+      san: 'd4' as San,
+      cpWhitePov: secondCp,
+      continuationSan: ['d4'],
+    },
   ];
 }
 
@@ -615,5 +630,102 @@ describe('keepValidAnalyses', () => {
       analysisAt(1, 'fen-de-outra-partida'),
     ];
     expect(keepValidAnalyses(positions, stale)).toEqual(analyzed.slice(0, 1));
+  });
+});
+
+describe('keepValidAnalyses with gaps', () => {
+  it('keeps a later position even when an earlier one is still pending', () => {
+    const positions = [0, 1, 2].map((ply) => ({ ply, fen: `fen-${ply}` as Fen }));
+    const sparse = [analysis(0, 10), analysis(2, 30)];
+
+    expect(keepValidAnalyses(positions, sparse)).toBe(sparse);
+  });
+});
+
+describe('nextPositionToAnalyze', () => {
+  const positions = [0, 1, 2, 3, 4].map((ply) => ({ ply }));
+
+  it('starts with the displayed position, not the oldest one', () => {
+    expect(nextPositionToAnalyze(positions, [], 4)?.ply).toBe(4);
+  });
+
+  it('then takes the position before it, which the classification needs', () => {
+    expect(nextPositionToAnalyze(positions, [analysis(4, 0)], 4)?.ply).toBe(3);
+  });
+
+  it('then fills the rest in game order', () => {
+    const done = [analysis(3, 0), analysis(4, 0)];
+    expect(nextPositionToAnalyze(positions, done, 4)?.ply).toBe(0);
+  });
+
+  it('returns undefined when everything is analyzed', () => {
+    const done = positions.map(({ ply }) => analysis(ply, 0));
+    expect(nextPositionToAnalyze(positions, done, 4)).toBeUndefined();
+  });
+});
+
+describe('withAnalysis', () => {
+  it('inserts in ply order', () => {
+    const result = withAnalysis([analysis(0, 0), analysis(2, 0)], analysis(1, 0));
+    expect(result.map(({ ply }) => ply)).toEqual([0, 1, 2]);
+  });
+
+  it('replaces the same ply without touching its neighbours', () => {
+    const result = withAnalysis([analysis(0, 5), analysis(1, 10)], analysis(1, 99));
+    expect(result.map(({ cpWhitePov }) => cpWhitePov)).toEqual([5, 99]);
+  });
+});
+
+describe('moveVerdicts', () => {
+  const FEN_AFTER = 'rnbqkbnr/pppppppp/8/8/8/P7/1PPPPPPP/RNBQKBNR b KQkq - 0 1' as Fen;
+  const history = [move(1, 'a2a3', 'a3')];
+
+  function line(uci: string, sans: readonly string[], cpWhitePov: number): CandidateMove {
+    return {
+      rank: 1,
+      uci: uci as Uci,
+      san: sans[0] as San,
+      cpWhitePov,
+      continuationSan: sans as readonly San[],
+    };
+  }
+
+  function verdictsFor(played: string, cpAfter: number) {
+    const analyses = [
+      analysis(0, 60, 'g1f3', [line('g1f3', ['Nf3', 'Nf6', 'c4'], 60)]),
+      {
+        ...analysis(1, cpAfter, 'e7e5', [line('e7e5', ['e5', 'Nc3'], cpAfter)]),
+        fen: FEN_AFTER,
+      },
+    ];
+    const [review] = buildMoveReviews([{ ...history[0]!, uci: played as Uci }], analyses);
+    return moveVerdicts(review!, analyses);
+  }
+
+  it('puts the played move next to the better one, each with its own line', () => {
+    expect(verdictsFor('a2a3', -120)).toEqual({
+      played: {
+        san: 'a3',
+        classification: 'mistake',
+        cpWhitePov: -120,
+        line: '1... e5 2. ♘c3',
+      },
+      better: {
+        san: 'Nf3',
+        classification: 'best',
+        cpWhitePov: 60,
+        line: '1... ♞f6 2. c4',
+      },
+    });
+  });
+
+  it('has no better move when the best one was played', () => {
+    expect(verdictsFor('g1f3', 60)?.better).toBeNull();
+  });
+
+  it('is null while one of the two positions is missing', () => {
+    const analyses = [analysis(0, 0), analysis(1, 0)];
+    const [review] = buildMoveReviews(history, analyses);
+    expect(moveVerdicts(review!, analyses.slice(1))).toBeNull();
   });
 });

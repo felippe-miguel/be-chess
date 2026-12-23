@@ -322,6 +322,7 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   const review = useGameReview({
     initialFen: game.initialFen,
     history: game.history,
+    viewPly: game.viewPly,
   });
 
   // Preview do melhor lance no tabuleiro. Ligado por default: quem roda o
@@ -340,12 +341,12 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     () =>
       boardOverlay({
         reviews: review.reviews,
-        analyses: review.analyses,
+        analyses: review.bestAnalyses,
         viewPly: game.viewPly,
         showBestMove,
         previewMove,
       }),
-    [review.reviews, review.analyses, game.viewPly, showBestMove, previewMove],
+    [review.reviews, review.bestAnalyses, game.viewPly, showBestMove, previewMove],
   );
 
   // Montado aqui, e nao no bloco de navegacao: as setas tem de funcionar com
@@ -540,7 +541,7 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   // A barra de vantagem le a MESMA analise do grafico do review, no ply que
   // esta na tela. Enquanto a analise daquele ply nao chega, segura a anterior
   // atenuada em vez de esvaziar — ver `evalBarReading`.
-  const evalBar = evalBarReading(review.analyses, game.viewPly);
+  const evalBar = evalBarReading(review.bestAnalyses, game.viewPly);
 
   // Na aba de review a barra lateral vira DUAS colunas: a de sempre, com
   // status, navegacao e lances, e uma so para o review. Sem isso o bloco de
@@ -712,6 +713,7 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
             <ReviewPanel
               status={review.status}
               analyses={review.analyses}
+              bestAnalyses={review.bestAnalyses}
               reviews={review.reviews}
               openings={review.openings}
               summary={review.summary}

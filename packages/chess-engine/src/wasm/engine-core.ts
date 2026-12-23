@@ -21,6 +21,7 @@ import type {
 import {
   buildIdentity,
   collectBestLines,
+  isCompleteIteration,
   parseBestMoveLine,
   parseInfoLine,
 } from '../uci.js';
@@ -51,17 +52,40 @@ function buildResult(
   };
 }
 
-/** Monta o comando `go` a partir do pedido. Movetime tem prioridade sobre depth. */
+/**
+ * Resultado acumulado ate agora, para `onUpdate` (ADR-031). Sem `bestmove`
+ * confirmado pelo UCI ainda, o lance da linha 1 do MultiPV e a melhor
+ * aproximacao disponivel nesse momento da busca.
+ */
+function buildPartialResult(infos: readonly EngineInfo[]): BestMoveResult {
+  const lines = collectBestLines(infos);
+  const top = lines.find((candidate) => candidate.multipv === 1) ?? lines[0];
+  return {
+    bestMove: top?.pv[0] ?? null,
+    lines,
+  };
+}
+
+/**
+ * Monta o comando `go` a partir do pedido. Os dois limites podem conviver: o
+ * UCI aceita `go depth X movetime Y` e para na busca na primeira condicao que
+ * bater — e exatamente o que o review precisa (ADR-030): mirar uma
+ * profundidade, mas sem deixar uma posicao complexa travar a analise.
+ */
 function buildGoCommand(request: BestMoveRequest): string {
-  if (request.movetimeMs !== undefined) {
-    return `go movetime ${request.movetimeMs}`;
-  }
+  const parts: string[] = ['go'];
   if (request.depth !== undefined) {
-    return `go depth ${request.depth}`;
+    parts.push('depth', String(request.depth));
   }
-  // Nenhum dos dois foi informado: um default pragmatico em vez de travar
-  // a busca indefinidamente.
-  return 'go movetime 1000';
+  if (request.movetimeMs !== undefined) {
+    parts.push('movetime', String(request.movetimeMs));
+  }
+  if (parts.length === 1) {
+    // Nenhum dos dois foi informado: um default pragmatico em vez de travar
+    // a busca indefinidamente.
+    return 'go movetime 1000';
+  }
+  return parts.join(' ');
 }
 
 class WasmChessEngine implements ChessEngine {
@@ -74,6 +98,8 @@ class WasmChessEngine implements ChessEngine {
   private identity: EngineIdentity | null = null;
   private initPromise: Promise<EngineIdentity> | null = null;
   private currentSearch: PendingSearch | null = null;
+  /** `stop` ja enviado e ainda sem `bestmove`: quem chegar depois espera o mesmo. */
+  private stopping: Promise<void> | null = null;
   private disposed = false;
 
   constructor(transport: EngineTransport, options: EngineCoreOptions) {
@@ -163,7 +189,9 @@ class WasmChessEngine implements ChessEngine {
     this.assertNotDisposed();
     await this.init();
 
-    if (this.currentSearch !== null) {
+    // Laco, e nao `if`: outro pedido que esperava o mesmo `stop` pode ter
+    // comecado a busca dele antes de este retomar.
+    while (this.currentSearch !== null) {
       await this.stopCurrentSearch();
     }
 
@@ -188,6 +216,12 @@ class WasmChessEngine implements ChessEngine {
         const info = parseInfoLine(line);
         if (info !== null) {
           infos.push(info);
+          if (request.onUpdate !== undefined && !info.isBound && info.line !== null) {
+            const partial = buildPartialResult(infos);
+            if (isCompleteIteration(partial.lines)) {
+              request.onUpdate(partial);
+            }
+          }
         }
       };
 
@@ -212,12 +246,16 @@ class WasmChessEngine implements ChessEngine {
     if (search === null) {
       return Promise.resolve();
     }
+    if (this.stopping !== null) {
+      return this.stopping;
+    }
 
-    return new Promise<void>((resolveStop) => {
+    this.stopping = new Promise<void>((resolveStop) => {
       this.lineHandler = (line) => {
         const bestMoveLine = parseBestMoveLine(line);
         if (bestMoveLine !== null) {
           this.currentSearch = null;
+          this.stopping = null;
           search.resolve(buildResult(bestMoveLine, search.infos));
           resolveStop();
           return;
@@ -229,6 +267,7 @@ class WasmChessEngine implements ChessEngine {
       };
       this.transport.send('stop');
     });
+    return this.stopping;
   }
 
   dispose(): void {

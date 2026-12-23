@@ -93,8 +93,8 @@ export function findLevel(id: string): StrengthLevel | undefined {
 /**
  * Traduz um nivel no pedido de busca correspondente: profundidade quando o
  * nivel a define, tempo caso contrario. Devolve exatamente UM dos dois
- * campos — nunca os dois juntos, porque o adaptador WASM daria prioridade a
- * `movetime` e a limitacao de profundidade seria silenciosamente ignorada
+ * campos — um nivel fraco quer profundidade 1 ou 2 sem teto de tempo que
+ * poderia cortar a busca antes, mascarando o erro que o nivel busca simular
  * (ADR-016).
  */
 export function searchRequestFor(

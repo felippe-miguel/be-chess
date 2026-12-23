@@ -842,6 +842,13 @@ outras duas seria comparar números produzidos com esforços diferentes — o me
 erro que o review evita no CPL. `buildCandidates` mantém só as linhas da maior
 profundidade recebida, e a lista aparece com dois itens em vez de três.
 
+**Addendum (ADR-030).** `CandidateMove` passou a trazer `continuationSan`: a
+variante inteira que a engine calculou para aquela linha, não só o primeiro
+lance — o chess.com mostra o mesmo tipo de prévia. O dado já existia em
+`EngineLine.pv` desde sempre; só faltava `buildCandidates` converter o resto da
+sequência para SAN em vez de descartar depois do primeiro lance. Truncado em 16
+plies (`CONTINUATION_PLIES`) porque é prévia de tela, não limite de cálculo.
+
 ## ADR-026 — `Great` é o melhor lance **mais** a ausência de um segundo, medida entre as duas primeiras linhas
 
 **Contexto.** Com o MultiPV da ADR-025, a segunda linha da engine passou a
@@ -997,6 +1004,93 @@ que o próprio sacrifício capturou.
 **Posição que não carrega devolve `null`, não exceção.** O material é um detalhe
 do rótulo, não o review: FEN que o chess.js recusa vira lance sem `brilliant`,
 e não uma tela quebrada.
+
+## ADR-030 — `go depth` e `go movetime` podem conviver no mesmo pedido
+
+**Contexto.** `ANALYSIS_DEPTH` fixo em 12 era conservador demais, e testar 17 e
+22 sem outro limite expôs o problema: o WASM single-thread (ADR-002) levava de
+2 a 10s por posição em 22, inviável para uma partida inteira. O chess.com
+mostra exatamente essa troca na própria tela de configuração — profundidade
+alvo com um "Tempo Máximo" de 5s — então o problema não era a profundidade em
+si, era não ter um teto.
+
+**Decisão.** `BestMoveRequest.depth` e `BestMoveRequest.movetimeMs` deixam de
+ser mutuamente exclusivos no adaptador WASM: `buildGoCommand` manda os dois ao
+Stockfish (`go depth X movetime Y`), que já sabe parar no primeiro limite que
+bater — nenhum protocolo novo, só parar de descartar um dos dois campos. O
+review passa a pedir `depth: 22, movetimeMs: 5_000`: mira a mesma profundidade
+que o chess.com anuncia, com o mesmo teto de tempo que ele expõe.
+
+**Por que não voltar para profundidade sozinha.** Profundidade sem teto deixa
+uma posição complexa travar a análise inteira; tempo sozinho (como os níveis de
+jogo contra o computador usam, ADR-016) mede posições com esforços diferentes,
+o que o CPL não pode tolerar (ADR-020). Os dois juntos dão o melhor dos dois:
+a régua é a mesma profundidade sempre que a posição permite, e o teto só entra
+quando ela não permite.
+
+**`searchRequestFor` (níveis de jogo) continua exclusivo.** Útil só para a
+análise, que já manda os dois campos à mão; o enfraquecimento por profundidade
+(ADR-016) continua querendo exatamente um limite — somar um teto de tempo ali
+cortaria a busca antes de produzir o erro típico que aquele nível simula.
+
+## ADR-031 — A posição em análise atualiza a cada avanço do aprofundamento iterativo, não só no fim da busca
+
+**Contexto.** Com o teto de 5s da ADR-030, cada posição ainda espera o teto
+inteiro quando é complexa — e nesse intervalo a tela ficava parada. O
+chess.com não tem esse problema porque não espera: repinta a avaliação e os
+três melhores lances a cada linha `info depth N ...` que chega durante a busca
+(o Stockfish já manda isso por natureza do aprofundamento iterativo — a cada
+profundidade nova, uma leitura completa da posição, cada vez mais confiável).
+O resultado final não muda; só a percepção de espera.
+
+**Decisão.** `BestMoveRequest` ganha `onUpdate`, chamado pelo adaptador WASM a
+cada iteração **fechada** — todas as linhas do MultiPV na mesma profundidade. No
+`useGameReview` essa leitura vive num estado próprio (`preview`), separado das
+análises concluídas: assim uma busca interrompida nunca passa por definitiva, e
+as médias da partida não oscilam. Se o teto de tempo corta uma iteração no meio,
+vale a última que fechou.
+
+**A posição na tela vem primeiro.** Só transmitir não bastou: em ordem de
+partida, o lance exibido esperava até 5s por cada posição pendente antes dele.
+`nextPositionToAnalyze` escolhe a exibida, depois a anterior a ela (necessária
+para classificar o lance), depois o resto. Por isso as análises podem ter
+buracos.
+
+**Uma engine por montagem.** Criar um worker a cada lance recarregava o WASM, e
+a busca antiga seguia até o teto disputando CPU. Agora a engine é reaproveitada
+e recebe `stop` — muda o "nenhum segundo motor vivo entre os lances" da
+ADR-027: ele fica vivo, mas ocioso.
+
+**Por que `bestMove` da atualização parcial é só aproximação.** O UCI só
+confirma o `bestmove` real na última linha da busca; antes disso,
+`buildPartialResult` usa o lance da linha 1 do MultiPV como palpite — quase
+sempre bate com o final, mas pode mudar entre uma profundidade e a próxima.
+É exatamente o "tremor até estabilizar" que o chess.com também mostra, não um
+bug.
+
+**Por que profundidade mínima, e não throttle.** As primeiras profundidades
+chegam juntas em dezenas de milissegundos e são ruído. Descartar o que é mais
+raso que 8 (`PREVIEW_MIN_DEPTH`) elimina a rajada sem temporizador.
+
+## ADR-032 — Passada rápida para a partida, análise funda só na posição da tela
+
+**Contexto.** Com 22 ou 5s em **todas** as posições (ADR-030), revisar 40 lances
+de cada lado levava até 7 minutos. O chess.com separa os dois trabalhos na
+própria configuração: "Revisão da Partida" (~1s) e "Análise" (máximo de 5s).
+
+**Decisão.** Duas buscas com papéis distintos. A **rápida** (`REVIEW_DEPTH`, 12)
+cobre a partida inteira e alimenta gráfico, CPL, classificação e precisão. A
+**funda** (`ANALYSIS_DEPTH` ou o teto) roda só na posição exibida, depois da
+rápida, e alimenta placar, seta e as três linhas. Navegar troca o alvo e
+interrompe a anterior; o que já foi aprofundado fica guardado.
+
+**Por que a funda não corrige a classificação.** O CPL compara duas posições: se
+uma está em 12 e a outra em 20, a diferença mede o esforço, não o lance, e o selo
+mudaria conforme o jogador navegasse. O preço é que o selo pode, às vezes,
+discordar do placar da análise funda.
+
+**Fora do `status`.** A análise funda não conta como "analisando": ela recomeça a
+cada navegação, e o botão do painel piscaria junto.
 
 ## Decisões pendentes
 

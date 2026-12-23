@@ -103,8 +103,7 @@ export interface StrengthLevel {
    * iniciante — ve a captura imediata e nao ve a resposta.
    *
    * `movetimeMs` continua obrigatorio e serve de fallback, mas e IGNORADO
-   * quando `depth` existe: quem emite o pedido manda um ou o outro, nunca os
-   * dois (o adaptador WASM da prioridade a `movetime`).
+   * quando `depth` existe: `searchRequestFor` manda um ou o outro, nunca os dois.
    */
   readonly depth?: number;
   /**
@@ -118,14 +117,27 @@ export interface StrengthLevel {
   readonly unlimited?: boolean;
 }
 
-/** Pedido de melhor lance para uma posicao. */
+/**
+ * Pedido de melhor lance para uma posicao.
+ *
+ * `depth` e `movetimeMs` podem vir juntos: a busca para no primeiro limite que
+ * bater, profundidade-alvo com um teto de tempo de seguranca (ADR-030).
+ */
 export interface BestMoveRequest {
   readonly fen: Fen;
-  /** Tempo de reflexao. Mutuamente exclusivo com `depth`. */
   readonly movetimeMs?: number;
   readonly depth?: number;
   /** Quantas linhas pedir. Default 1. */
   readonly multiPv?: number;
+  /**
+   * Chamado durante o aprofundamento iterativo, com o melhor resultado
+   * acumulado ate aquele ponto (ADR-031). So dispara com todas as linhas do
+   * MultiPV na mesma profundidade, para nunca entregar uma lista pela metade.
+   * `bestMove` aqui e so o lance que a linha 1 do MultiPV aponta no momento —
+   * uma aproximacao, nao o `bestmove` confirmado pelo UCI, que so chega no
+   * fim da busca e e sempre o valor final de `BestMoveResult`.
+   */
+  readonly onUpdate?: (partial: BestMoveResult) => void;
 }
 
 /** Resultado de uma busca. */

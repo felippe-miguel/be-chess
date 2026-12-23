@@ -1,7 +1,8 @@
 # ChessLab — Plano de Execução
 
-**Atualizado em:** 2026-12-20
-**Estado atual:** M1–M5 concluídas; M7 (classificação de lances) com as fatias A e C entregues e verificadas e a fatia B começada — MultiPV 3 e a lista dos melhores lances da posição já estão na tela, faltam `Great` e `Brilliant`. A M6 está adiada a pedido.
+**Atualizado em:** 2026-12-23
+**Estado atual:** M1–M5 e M7 (classificação de lances) concluídas. A M6 está
+adiada a pedido. Próxima da fila: M8 (Chess Coach).
 
 Este documento é o **mapa de execução**: o que já está pronto, o que está
 pendente e qual é o próximo passo, feature por feature.
@@ -22,26 +23,26 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 
 # 1. Panorama
 
-| #       | Milestone                     | Fase do `review.md` | Status                 |
-| ------- | ----------------------------- | ------------------- | ---------------------- |
-| **M1**  | Jogo hot-seat no navegador    | 1 + parte da 2      | ✅ concluída           |
-| **M2**  | Partida contra o computador   | 6 (antecipada)      | ✅ concluída           |
-| **M3**  | Persistência de partidas      | 2                   | ✅ concluída           |
-| **M4**  | Relógio de xadrez             | 2                   | ✅ concluída           |
-| **M5**  | Review no navegador           | 3                   | ✅ concluída           |
-| **M6**  | Análise no servidor           | 3                   | ⬜ adiada              |
-| **M7**  | Classificação de lances       | 4                   | 🔶 A e C ✅, B parcial |
-| **M8**  | Chess Coach (explicações)     | 4                   | ⬜ pendente            |
-| **M9**  | Player Analytics              | 5                   | ⬜ pendente            |
-| **M10** | Autenticação e contas         | 6 (antecipada)      | ⬜ pendente            |
-| **M11** | Linhas alternativas no review | 3                   | ⬜ pendente            |
+| #       | Milestone                     | Fase do `review.md` | Status       |
+| ------- | ----------------------------- | ------------------- | ------------ |
+| **M1**  | Jogo hot-seat no navegador    | 1 + parte da 2      | ✅ concluída |
+| **M2**  | Partida contra o computador   | 6 (antecipada)      | ✅ concluída |
+| **M3**  | Persistência de partidas      | 2                   | ✅ concluída |
+| **M4**  | Relógio de xadrez             | 2                   | ✅ concluída |
+| **M5**  | Review no navegador           | 3                   | ✅ concluída |
+| **M6**  | Análise no servidor           | 3                   | ⬜ adiada    |
+| **M7**  | Classificação de lances       | 4                   | ✅ concluída |
+| **M8**  | Chess Coach (explicações)     | 4                   | ⬜ pendente  |
+| **M9**  | Player Analytics              | 5                   | ⬜ pendente  |
+| **M10** | Autenticação e contas         | 6 (antecipada)      | ⬜ pendente  |
+| **M11** | Linhas alternativas no review | 3                   | ⬜ pendente  |
 
 **Pacotes:** de oito previstos no `review.md`, **quatro existem** —
 `chess-core`, `chess-engine`, `game-domain` e `database`. Os demais
 (`game-review`, `move-classification`, `chess-coach`, `shared`) nascem junto com
 o código que os justifica (ADR-007).
 
-**Sinal de saúde atual:** `pnpm test` → 32 arquivos / 579 testes passando, mais
+**Sinal de saúde atual:** `pnpm test` → 32 arquivos / 602 testes passando, mais
 19 pulados (a suíte de contrato do repositório Drizzle, que só roda com
 `DATABASE_TEST_URL` definida — ADR-014). `pnpm typecheck`, `pnpm lint`,
 `pnpm format:check` e `pnpm --filter @chesslab/web build` fazem parte do ciclo.
@@ -136,7 +137,7 @@ análise persistida. Só faz sentido depois que a M5 provou o formato do dado.
 11. [ ] `POST /api/v1/games/:id/analyses` enfileira e **retorna imediatamente**; progresso por polling
 12. [ ] UI passa a consumir a análise salva, com o review do navegador como fallback offline
 
-## 4.5. M7 — Classificação de lances ⬅ **milestone atual**
+## 4.5. M7 — Classificação de lances ✅ **concluída**
 
 Adiantada na frente da M6 a pedido: o review já mede, faltava ler. Dividida em
 duas fatias porque `Great` e `Brilliant` precisam de MultiPV e o resto não
@@ -155,7 +156,7 @@ melhor lance. Código em `apps/web/src/features/review/classification.ts` e
 review, não medição deste projeto. São parâmetro justamente para ajustar depois
 de olhar partida real.
 
-### Fatia B — MultiPV ⬜ pendente
+### Fatia B — MultiPV ✅ **concluída**
 
 1. [x] `multiPv: 3` no `bestMove()` do review e as linhas guardadas em
        `PositionAnalysis` (`candidates.ts`), mais a lista dos três melhores lances
@@ -164,7 +165,12 @@ de olhar partida real.
        mais o gap entre a primeira e a segunda linha, **ADR-026**
 3. [x] `Brilliant` (sacrifício material são) — material entregue medido depois
        da melhor resposta do adversário, em `sacrifice.ts`, **ADR-029**
-4. [ ] Medir quanto o MultiPV 3 atrasa a análise no WASM; se doer, é argumento para a M6
+4. [x] Medir quanto o MultiPV 3 atrasa a análise no WASM — log de tempo por
+       posição em `useGameReview.ts` (console do navegador). Testado com
+       `ANALYSIS_DEPTH` em 22 (o que o chess.com anuncia usar) e em 17: 2 a
+       10s por posição, pesado demais para uma partida inteira. Resolvido depois com 22 + teto de 5s e leitura ao vivo, só na posição da tela; a partida inteira segue em 12 (ADR-030 a ADR-032).
+       **O teto real é a profundidade, não o MultiPV** — argumento a favor de
+       adiantar a M6 (análise no servidor) se mais profundidade for desejada
 
 ### Fatia C — `Book` ✅ **concluída e verificada**
 
@@ -249,6 +255,13 @@ uso real mostrar que descartar o ramo no F5 incomoda.
 Fora de escopo até as milestones acima fecharem: puzzles personalizados,
 treinamento de aberturas e finais, integração com Lichess/Chess.com,
 multiplayer, matchmaking, rating, rankings, torneios.
+
+- **Importar partida via PGN**: permitir colar/enviar o PGN exportado de um
+  site externo (ex.: chess.com, Lichess) e rodar o review local sobre essa
+  partida, sem precisar tê-la jogado no ChessLab. Toca o Game Review (§2.4 do
+  `review.md`) — precisa de um parser de PGN e de um jeito de criar o registro
+  de `Game`/`GameMove` a partir dele, em vez de só a partir de lances jogados
+  ao vivo.
 
 > Partidas contra o Stockfish e níveis de dificuldade estavam nesta fase no
 > `review.md`, mas foram **antecipados na M2** — o adaptador WASM já estava

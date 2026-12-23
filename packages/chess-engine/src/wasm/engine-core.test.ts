@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { STRENGTH_OPTIONS } from '../engine.js';
 import { findLevel, resolveStrengthOptions, STRENGTH_LEVELS } from '../strength.js';
-import type { EngineIdentity } from '../types.js';
+import type { BestMoveResult, EngineIdentity } from '../types.js';
 import { createEngineFromTransport } from './engine-core.js';
 import type { EngineTransport } from './transport.js';
 
@@ -202,6 +202,102 @@ describe('createEngineFromTransport: bestMove', () => {
     expect(result.bestMove).toBeNull();
   });
 
+  it('calls onUpdate with the accumulated result as info lines arrive, before bestmove', async () => {
+    const { transport, engine } = await initializedEngine();
+    const updates: Array<BestMoveResult> = [];
+
+    const resultPromise = engine.bestMove({
+      fen: FEN,
+      movetimeMs: 100,
+      onUpdate: (partial) => {
+        updates.push(partial);
+      },
+    });
+    await flush();
+
+    transport.emit('info depth 8 score cp 15 pv d2d4 d7d5');
+    expect(updates).toHaveLength(1);
+    expect(updates[0]?.bestMove).toBe('d2d4');
+
+    transport.emit('info depth 10 score cp 20 pv e2e4 e7e5');
+    expect(updates).toHaveLength(2);
+    expect(updates[1]?.bestMove).toBe('e2e4');
+
+    transport.emit('bestmove e2e4 ponder e7e5');
+    await resultPromise;
+
+    // onUpdate nao dispara de novo para a linha final: so bestmove resolve.
+    expect(updates).toHaveLength(2);
+  });
+
+  it('holds onUpdate while the MultiPV lines are at different depths', async () => {
+    const { transport, engine } = await initializedEngine();
+    const depths: number[][] = [];
+
+    const resultPromise = engine.bestMove({
+      fen: FEN,
+      depth: 9,
+      multiPv: 2,
+      onUpdate: (partial) => {
+        depths.push(partial.lines.map((line) => line.depth));
+      },
+    });
+    await flush();
+
+    transport.emit('info depth 8 multipv 1 score cp 20 pv e2e4');
+    transport.emit('info depth 8 multipv 2 score cp 15 pv d2d4');
+    transport.emit('info depth 9 multipv 1 score cp 22 pv e2e4');
+    expect(depths).toEqual([[8], [8, 8]]);
+
+    transport.emit('info depth 9 multipv 2 score cp 16 pv d2d4');
+    expect(depths.at(-1)).toEqual([9, 9]);
+
+    transport.emit('bestmove e2e4');
+    await resultPromise;
+  });
+
+  it('does not call onUpdate for bound (lowerbound/upperbound) info lines', async () => {
+    const { transport, engine } = await initializedEngine();
+    const updates: Array<BestMoveResult> = [];
+
+    const resultPromise = engine.bestMove({
+      fen: FEN,
+      movetimeMs: 100,
+      onUpdate: (partial) => {
+        updates.push(partial);
+      },
+    });
+    await flush();
+
+    transport.emit('info depth 10 score cp 20 lowerbound pv e2e4');
+    expect(updates).toHaveLength(0);
+
+    transport.emit('bestmove e2e4');
+    await resultPromise;
+  });
+
+  it('sends depth alone as "go depth N"', async () => {
+    const { transport, engine } = await initializedEngine();
+
+    const resultPromise = engine.bestMove({ fen: FEN, depth: 12 });
+    await flush();
+    expect(transport.sent).toContain('go depth 12');
+
+    transport.emit('bestmove e2e4');
+    await resultPromise;
+  });
+
+  it('combines depth and movetimeMs in the same "go": whichever limit hits first stops the search', async () => {
+    const { transport, engine } = await initializedEngine();
+
+    const resultPromise = engine.bestMove({ fen: FEN, depth: 22, movetimeMs: 5000 });
+    await flush();
+    expect(transport.sent).toContain('go depth 22 movetime 5000');
+
+    transport.emit('bestmove e2e4');
+    await resultPromise;
+  });
+
   it('honours multiPv via "setoption name MultiPV"', async () => {
     const { transport, engine } = await initializedEngine();
 
@@ -234,6 +330,33 @@ describe('createEngineFromTransport: bestMove', () => {
   it('stop() with no search in flight resolves immediately', async () => {
     const { engine } = await initializedEngine();
     await expect(engine.stop()).resolves.toBeUndefined();
+  });
+
+  it('settles every caller when stop() and bestMove() overlap on the same search', async () => {
+    const { transport, engine } = await initializedEngine();
+
+    const first = engine.bestMove({ fen: FEN, depth: 22 });
+    await flush();
+    const second = engine.bestMove({ fen: FEN, depth: 12 });
+    await flush();
+    const stopped = engine.stop();
+    const third = engine.bestMove({ fen: FEN, depth: 13 });
+    await flush();
+    expect(transport.sent.filter((command) => command === 'stop')).toHaveLength(1);
+
+    transport.emit('bestmove e2e4');
+    await first;
+    await stopped;
+    await flush();
+
+    // O segundo comeca e e logo substituido pelo terceiro.
+    transport.emit('bestmove d2d4');
+    expect((await second).bestMove).toBe('d2d4');
+    await flush();
+    expect(transport.sent.at(-1)).toBe('go depth 13');
+
+    transport.emit('bestmove g1f3');
+    expect((await third).bestMove).toBe('g1f3');
   });
 
   it('a second bestMove supersedes the first, and both promises settle', async () => {
