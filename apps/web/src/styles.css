@@ -1125,6 +1125,35 @@ h3 {
   background: var(--color-surface);
 }
 
+.review-candidate-row {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.review-candidate-row .review-candidate {
+  min-width: 0;
+}
+
+.review-candidate-play {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+.variation-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+
+.variation-line button {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.85rem;
+}
+
+.variation-line button[aria-current='true'] {
+  border-color: var(--color-accent);
+}
+
 /* Linha vazia com a altura de um candidato de verdade: a lista guarda o lugar
    enquanto a posicao e medida, sem fingir que ha lance ali (ADR-027). */
 .review-candidate-placeholder {

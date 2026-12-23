@@ -73,14 +73,14 @@ export const ANALYSIS_MOVETIME_CAP_MS = 5_000;
  * Leituras mais rasas que isto nao vao para a tela: chegam todas nos primeiros
  * ~40ms, mudam de lance a cada uma e so gerariam render.
  */
-const PREVIEW_MIN_DEPTH = 8;
+export const PREVIEW_MIN_DEPTH = 8;
 
 /**
  * Forca maxima: analisar com uma engine propositalmente enfraquecida daria um
  * "melhor lance" que nao e o melhor. `movetimeMs` so existe para satisfazer o
  * tipo — a busca aqui e sempre limitada por profundidade.
  */
-const ANALYSIS_LEVEL: StrengthLevel = {
+export const ANALYSIS_LEVEL: StrengthLevel = {
   id: 'analysis',
   label: 'Analise (forca total)',
   elo: 3200,
@@ -106,7 +106,7 @@ function toAnalysis(position: Position, reading: BestMoveResult): PositionAnalys
 }
 
 /** Uma busca, com `onReading` a cada profundidade fechada a partir de `minDepth`. */
-async function measure(
+export async function measure(
   engine: ChessEngine,
   position: Position,
   depth: number,

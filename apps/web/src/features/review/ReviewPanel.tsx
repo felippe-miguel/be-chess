@@ -61,6 +61,8 @@ interface ReviewPanelProps {
   /** Candidato cuja seta esta no tabuleiro agora, ou null. */
   previewMove: Uci | null;
   onPreviewMoveChange: (previewMove: Uci | null) => void;
+  /** Comeca uma linha alternativa com um dos melhores lances. */
+  onPlayMove: (uci: Uci) => void;
   /** Lance do resumo sob o mouse. Precisa ser estavel: e dependencia de efeito. */
   onHoverMoveChange: (hoverMove: MoveAtPly | null) => void;
 }
@@ -92,6 +94,7 @@ export function ReviewPanel({
   previewMove,
   onPreviewMoveChange,
   onHoverMoveChange,
+  onPlayMove,
 }: ReviewPanelProps) {
   const isRunning = status === 'running';
   const currentReview = reviews.find((review) => review.ply === viewPly);
@@ -263,6 +266,7 @@ export function ReviewPanel({
         reserveSpace={bestAnalyses.length > 0}
         previewMove={previewMove}
         onPreviewMoveChange={onPreviewMoveChange}
+        onPlayMove={onPlayMove}
       />
 
       {viewedOpening !== null ? (
@@ -388,12 +392,13 @@ function EvalChip({ cpWhitePov }: { cpWhitePov: number }) {
  * lance que ja foi jogado. Clicar desenha a seta daquele lance no tabuleiro e
  * abre a linha inteira; clicar de novo desfaz os dois.
  */
-function CandidateMoves({
+export function CandidateMoves({
   fen,
   candidates,
   reserveSpace,
   previewMove,
   onPreviewMoveChange,
+  onPlayMove,
 }: {
   /** Posicao de onde as linhas partem, para numerar os lances. */
   fen: Fen | null;
@@ -401,6 +406,7 @@ function CandidateMoves({
   reserveSpace: boolean;
   previewMove: Uci | null;
   onPreviewMoveChange: (previewMove: Uci | null) => void;
+  onPlayMove: (uci: Uci) => void;
 }) {
   if (candidates.length === 0 && !reserveSpace) {
     return null;
@@ -418,7 +424,7 @@ function CandidateMoves({
             ))
           : null}
         {candidates.map((candidate) => (
-          <li key={candidate.uci}>
+          <li key={candidate.uci} className="review-candidate-row">
             <button
               type="button"
               className="review-candidate"
@@ -433,6 +439,17 @@ function CandidateMoves({
                   ? candidate.san
                   : formatLine(fen, candidate.continuationSan)}
               </span>
+            </button>
+            <button
+              type="button"
+              className="review-candidate-play"
+              title="Jogar este lance numa linha alternativa"
+              aria-label={`Jogar ${candidate.san} numa linha alternativa`}
+              onClick={() => {
+                onPlayMove(candidate.uci);
+              }}
+            >
+              ▶
             </button>
           </li>
         ))}

@@ -14,7 +14,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import type { Color, Uci } from '@chesslab/chess-core';
+import { chessRules } from '@chesslab/chess-core';
+import type { Color, Fen, Uci } from '@chesslab/chess-core';
 import { findLevel, STRENGTH_LEVELS } from '@chesslab/chess-engine';
 import type { StrengthLevel } from '@chesslab/chess-engine';
 
@@ -51,11 +52,16 @@ import { EvalBar } from '../review/EvalBar.js';
 import { ReviewPanel, type MoveAtPly } from '../review/ReviewPanel.js';
 import { evalBarReading } from '../review/reviewModel.js';
 import { useGameReview } from '../review/useGameReview.js';
+import { useVariation } from '../review/useVariation.js';
+import { useVariationAnalysis } from '../review/useVariationAnalysis.js';
+import { VariationPanel } from '../review/VariationPanel.js';
 import { MoveList } from './MoveList.js';
 import { PgnPanel } from './PgnPanel.js';
 import { PromotionDialog } from './PromotionDialog.js';
 import { useChessGame, type ImportPgnResult } from './useChessGame.js';
 import { SoundPanel } from '../sound/SoundPanel.js';
+import { soundForMove } from '../sound/moveSound.js';
+import { playSound } from '../sound/soundPlayer.js';
 import { useMoveSounds } from '../sound/useMoveSounds.js';
 import { SidePanelSection } from '../layout/SidePanelSection.js';
 import { SideTabs } from '../layout/SideTabs.js';
@@ -339,40 +345,119 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   // checkbox esta no painel de review e a seta, no tabuleiro.
   const [showBestMove, setShowBestMove] = useState(true);
 
-  // Candidato escolhido na lista de melhores lances, preso ao ply em que foi
-  // escolhido: navegar a partida descarta a selecao sozinho, sem effect de
-  // limpeza — a seta de "Cf3" do lance 10 nao faz sentido no lance 11.
-  const [preview, setPreview] = useState<{ ply: number; uci: Uci } | null>(null);
+  // Linha alternativa (M11). O som dela sai daqui porque o historico da
+  // partida nao muda.
+  const variation = useVariation(game, (move) => {
+    if (soundEnabled) {
+      const after = chessRules.createGame({ fen: move.fenAfter }).snapshot();
+      playSound(soundForMove(move, after.isGameOver));
+    }
+  });
+  const branch = variation.current;
+
+  // Candidato escolhido na lista de melhores lances, preso a posicao em que foi
+  // escolhido: navegar descarta a selecao sozinho, sem effect de limpeza — a
+  // seta de "Cf3" do lance 10 nao faz sentido no lance 11.
+  const [preview, setPreview] = useState<{ fen: Fen; uci: Uci } | null>(null);
   const previewMove =
-    preview !== null && preview.ply === game.viewPly ? preview.uci : null;
+    preview !== null && preview.fen === variation.board.displayedFen ? preview.uci : null;
 
   // Lance do resumo sob o mouse. Separado do candidato clicado, que volta a
   // aparecer quando o mouse sai. O ply e o do lance do resumo: ao vivo, o
   // painel congelado ainda fala do lance anterior, e a seta dele nao vale aqui.
   const [hover, setHover] = useState<MoveAtPly | null>(null);
-  const hoverMove = hover !== null && hover.ply === game.viewPly ? hover.uci : null;
+  const hoverMove =
+    branch === null && hover !== null && hover.ply === game.viewPly ? hover.uci : null;
   const arrowMove = hoverMove ?? previewMove;
 
+  // No inicio do ramo a posicao ainda e a da partida, e o review pode ja ter
+  // a analise dela.
+  const trunkAnalysis =
+    branch?.cursor === 0
+      ? review.bestAnalyses.find((analysis) => analysis.ply === game.viewPly)
+      : undefined;
+  const explored = useVariationAnalysis(
+    branch === null || trunkAnalysis !== undefined
+      ? null
+      : {
+          ply: game.viewPly + branch.cursor,
+          fen: variation.board.displayedFen,
+          mateDelivered: variation.board.snapshot.reason === 'checkmate',
+        },
+  );
+  const branchAnalysis = trunkAnalysis ?? explored.analysis;
+
+  // No ramo nao ha selo: so a seta, lida da analise da posicao explorada.
+  const isBranch = branch !== null;
   const overlay = useMemo(
     () =>
-      boardOverlay({
-        reviews: review.reviews,
-        analyses: review.bestAnalyses,
-        viewPly: game.viewPly,
-        showBestMove,
-        previewMove: arrowMove,
-      }),
-    [review.reviews, review.bestAnalyses, game.viewPly, showBestMove, arrowMove],
+      boardOverlay(
+        isBranch
+          ? {
+              reviews: [],
+              analyses: branchAnalysis === undefined ? [] : [branchAnalysis],
+              viewPly: branchAnalysis?.ply ?? 0,
+              showBestMove,
+              previewMove: arrowMove,
+            }
+          : {
+              reviews: review.reviews,
+              analyses: review.bestAnalyses,
+              viewPly: game.viewPly,
+              showBestMove,
+              previewMove: arrowMove,
+            },
+      ),
+    [
+      isBranch,
+      branchAnalysis,
+      review.reviews,
+      review.bestAnalyses,
+      game.viewPly,
+      showBestMove,
+      arrowMove,
+    ],
   );
+
+  // Navegar pela partida larga o ramo; com ele aberto, as setas andam nele.
+  function goToPly(ply: number): void {
+    variation.exit();
+    game.goToPly(ply);
+  }
+  const nav =
+    branch === null
+      ? {
+          historyLength: game.history.length,
+          viewPly: game.viewPly,
+          first: game.first,
+          prev: game.prev,
+          next: game.next,
+          last: game.last,
+        }
+      : {
+          historyLength: game.viewPly + branch.moves.length,
+          viewPly: game.viewPly + branch.cursor,
+          first: () => {
+            goToPly(0);
+          },
+          prev: () => {
+            if (branch.cursor > 0) {
+              variation.goTo(branch.cursor - 1);
+            } else {
+              goToPly(game.viewPly - 1);
+            }
+          },
+          next: () => {
+            variation.goTo(branch.cursor + 1);
+          },
+          last: () => {
+            variation.goTo(branch.moves.length);
+          },
+        };
 
   // Montado aqui, e nao no bloco de navegacao: as setas tem de funcionar com
   // qualquer aba da barra lateral aberta.
-  useHistoryKeys({
-    first: game.first,
-    prev: game.prev,
-    next: game.next,
-    last: game.last,
-  });
+  useHistoryKeys(nav);
 
   const remoteClock = persistence.remoteGame?.clock ?? null;
   const { displayed: clockDisplayed } = useGameClock({
@@ -569,13 +654,30 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
         ? 'Tempo esgotado! Partida encerrada por tempo.'
         : null;
 
+  // No fim de uma partida em andamento o lance e de verdade; em qualquer outra
+  // posicao do review, ele abre uma linha alternativa.
+  const isFinished =
+    game.snapshot.isGameOver || timeoutOutcome !== null || declaredResult !== null;
+  const canExplore = sideTab === 'review' && !resuming && (!game.isLive || isFinished);
+  const isExploring = branch !== null || canExplore;
+  const board = isExploring ? variation.board : game;
+  const promotion = isExploring ? variation : game;
+
   const moveCountHint =
     game.history.length === 0 ? null : `${String(game.history.length)} lances`;
 
   // A barra de vantagem le a MESMA analise do grafico do review, no ply que
   // esta na tela. Enquanto a analise daquele ply nao chega, segura a anterior
   // atenuada em vez de esvaziar — ver `evalBarReading`.
-  const evalBar = evalBarReading(review.bestAnalyses, game.viewPly);
+  // Ao vivo a barra nao se atenua entre um lance e a avaliacao dele: seria um
+  // pisca-pisca por lance. Ela so espera, e anda quando o numero chega.
+  const trunkBar = evalBarReading(review.bestAnalyses, game.viewPly);
+  const evalBar =
+    branch === null
+      ? { ...trunkBar, isStale: trunkBar.isStale && !review.isLive }
+      : branchAnalysis === undefined
+        ? { cpWhitePov: trunkBar.cpWhitePov, isStale: true }
+        : { cpWhitePov: branchAnalysis.cpWhitePov, isStale: false };
 
   // Na aba de review a barra lateral vira DUAS colunas: a de sempre, com
   // status, navegacao e lances, e uma so para o review. Sem isso o bloco de
@@ -588,27 +690,31 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
       <div className="board-column">
         <EvalBar
           cpWhitePov={evalBar.cpWhitePov}
-          // Ao vivo a barra nao se atenua entre um lance e a avaliacao dele:
-          // seria mais um pisca-pisca por lance, pela mesma razao que o painel
-          // para de anunciar "analisando". Ela so espera, e anda quando o
-          // numero chega.
-          isStale={evalBar.isStale && !review.isLive}
+          isStale={evalBar.isStale}
           orientation={game.orientation}
         />
-        <BoardPanel game={game} canHumanMove={canHumanMove} overlay={overlay} />
+        <BoardPanel
+          game={board}
+          {...(isExploring ? {} : { canHumanMove })}
+          overlay={overlay}
+        />
       </div>
       <div className="side-panel">
         <GameStatus
-          snapshot={game.snapshot}
+          snapshot={branch === null ? game.snapshot : variation.board.snapshot}
           viewPly={game.viewPly}
           historyLength={game.history.length}
           isLive={game.isLive}
           goToLive={game.last}
+          canExplore={canExplore}
+          onExitVariation={branch === null ? null : variation.exit}
           remoteOutcome={
-            timeoutOutcome ??
-            (declaredResult === null
+            branch !== null
               ? null
-              : `${describeDeclaredResult(declaredResult)}.`)
+              : (timeoutOutcome ??
+                (declaredResult === null
+                  ? null
+                  : `${describeDeclaredResult(declaredResult)}.`))
           }
           players={
             persistence.remoteGame === null
@@ -624,7 +730,13 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
           />
         ) : null}
 
-        <SideTabs active={sideTab} onSelect={setSideTab} />
+        <SideTabs
+          active={sideTab}
+          onSelect={(tab) => {
+            variation.exit();
+            setSideTab(tab);
+          }}
+        />
 
         {sideTab === 'game' ? (
           <>
@@ -687,20 +799,13 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
         {sideTab === 'review' ? (
           <>
             <SidePanelSection title="Navegacao">
-              <MoveNavigation
-                historyLength={game.history.length}
-                viewPly={game.viewPly}
-                first={game.first}
-                prev={game.prev}
-                next={game.next}
-                last={game.last}
-              />
+              <MoveNavigation {...nav} />
             </SidePanelSection>
             <SidePanelSection title="Lances" hint={moveCountHint} defaultOpen={false}>
               <MoveList
                 history={game.history}
                 viewPly={game.viewPly}
-                goToPly={game.goToPly}
+                goToPly={goToPly}
                 classifications={review.classificationByPly}
               />
             </SidePanelSection>
@@ -754,38 +859,59 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
       {hasReviewColumn ? (
         <div className="side-panel side-panel-review">
           <SidePanelSection title="Review da partida">
-            <ReviewPanel
-              status={review.status}
-              analyses={review.analyses}
-              bestAnalyses={review.bestAnalyses}
-              reviews={review.reviews}
-              openings={review.openings}
-              summary={review.summary}
-              progress={review.progress}
-              errorMessage={review.errorMessage}
-              historyLength={game.history.length}
-              viewPly={game.viewPly}
-              goToPly={game.goToPly}
-              start={review.start}
-              cancel={review.cancel}
-              isLive={review.isLive}
-              onLiveChange={review.setLive}
-              showBestMove={showBestMove}
-              onShowBestMoveChange={setShowBestMove}
-              previewMove={previewMove}
-              onPreviewMoveChange={(uci) => {
-                setPreview(uci === null ? null : { ply: game.viewPly, uci });
-              }}
-              onHoverMoveChange={setHover}
-            />
+            {branch !== null ? (
+              <VariationPanel
+                variation={branch}
+                analysis={branchAnalysis}
+                failed={explored.failed}
+                showBestMove={showBestMove}
+                onShowBestMoveChange={setShowBestMove}
+                previewMove={previewMove}
+                onPreviewMoveChange={(uci) => {
+                  setPreview(
+                    uci === null ? null : { fen: variation.board.displayedFen, uci },
+                  );
+                }}
+                onPlayMove={variation.playUci}
+                goTo={variation.goTo}
+              />
+            ) : (
+              <ReviewPanel
+                status={review.status}
+                analyses={review.analyses}
+                bestAnalyses={review.bestAnalyses}
+                reviews={review.reviews}
+                openings={review.openings}
+                summary={review.summary}
+                progress={review.progress}
+                errorMessage={review.errorMessage}
+                historyLength={game.history.length}
+                viewPly={game.viewPly}
+                goToPly={goToPly}
+                start={review.start}
+                cancel={review.cancel}
+                isLive={review.isLive}
+                onLiveChange={review.setLive}
+                showBestMove={showBestMove}
+                onShowBestMoveChange={setShowBestMove}
+                previewMove={previewMove}
+                onPreviewMoveChange={(uci) => {
+                  setPreview(
+                    uci === null ? null : { fen: variation.board.displayedFen, uci },
+                  );
+                }}
+                onHoverMoveChange={setHover}
+                onPlayMove={variation.playUci}
+              />
+            )}
           </SidePanelSection>
         </div>
       ) : null}
-      {game.pendingPromotion !== null ? (
+      {promotion.pendingPromotion !== null ? (
         <PromotionDialog
-          color={game.snapshot.turn}
-          onSelect={game.confirmPromotion}
-          onCancel={game.cancelPromotion}
+          color={board.snapshot.turn}
+          onSelect={promotion.confirmPromotion}
+          onCancel={promotion.cancelPromotion}
         />
       ) : null}
     </div>
