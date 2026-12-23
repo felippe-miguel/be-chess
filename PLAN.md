@@ -4,7 +4,8 @@
 **Estado atual:** M1–M5 e M7 (classificação de lances) concluídas. A M6 está
 adiada a pedido. A M8 (Chess Coach) tem a fatia A
 entregue e conferida, e a importação de PGN está completa. A M11 (linhas
-alternativas no review) está concluída na versão enxuta (ADR-038).
+alternativas no review) está concluída na versão enxuta (ADR-038). A M10
+(contas, ADR-039) está concluída e conferida.
 
 Este documento é o **mapa de execução**: o que já está pronto, o que está
 pendente e qual é o próximo passo, feature por feature.
@@ -36,7 +37,7 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 | **M7**  | Classificação de lances       | 4                   | ✅ concluída |
 | **M8**  | Chess Coach (explicações)     | 4                   | 🟡 fatia A   |
 | **M9**  | Player Analytics              | 5                   | ⬜ pendente  |
-| **M10** | Autenticação e contas         | 6 (antecipada)      | ⬜ pendente  |
+| **M10** | Autenticação e contas         | 6 (antecipada)      | ✅ concluída |
 | **M11** | Linhas alternativas no review | 3                   | ✅ concluída |
 
 **Pacotes:** de oito previstos no `review.md`, **quatro existem** —
@@ -44,8 +45,8 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 (`game-review`, `move-classification`, `chess-coach`, `shared`) nascem junto com
 o código que os justifica (ADR-007).
 
-**Sinal de saúde atual:** `pnpm test` → 35 arquivos / 660 testes passando, mais
-19 pulados (a suíte de contrato do repositório Drizzle, que só roda com
+**Sinal de saúde atual:** `pnpm test` → 36 arquivos / 675 testes passando, mais
+23 pulados (a suíte de contrato do repositório Drizzle, que só roda com
 `DATABASE_TEST_URL` definida — ADR-014). `pnpm typecheck`, `pnpm lint`,
 `pnpm format:check` e `pnpm --filter @chesslab/web build` fazem parte do ciclo.
 
@@ -87,7 +88,7 @@ quando a milestone vizinha tocar o mesmo código.
 | `try_files $uri $uri/ /index.html` faz asset estático ausente voltar como `index.html` com status 200, então `response.ok` não detecta o problema (mordeu na M7 fatia C) | `infrastructure/docker/nginx.conf`              | quando outro asset for buscado com `fetch`       |
 | Proxy `/api` do `vite.config.ts` vale só em `vite dev`                                                                                                                   | ADR-010                                         | antes de deploy remoto                           |
 | Nenhum teste de renderização nem e2e, e **não haverá** por nossa mão: teste de interação com a tela é verificação manual do Felippe, não trabalho de agente              | ADR-008                                         | não se aplica (decidido na M4)                   |
-| `x-player-id` identifica mas não autentica: um cliente pode enviar o id de outro e ler as partidas dele                                                                  | ADR-011                                         | M10 (autenticação)                               |
+| Login sem limite de tentativas, e sem HTTPS a senha trafega aberta na rede                                                                                               | `apps/api/src/routes/auth.ts`                   | antes de expor fora da rede local                |
 | Elo dos degraus `novice` e `easy` é aproximação **não calibrada** — nenhuma partida de teste mediu rating real                                                           | `packages/chess-engine/src/strength.ts`         | quando houver partidas suficientes para calibrar |
 | Partida cronometrada não joga offline: sem API não há relógio autoritativo, e o tabuleiro trava até a sincronização voltar (ADR-017)                                     | `apps/web/src/features/game/clockDisplay.ts`    | se incomodar no uso real                         |
 | Bandeira caída com material insuficiente para dar mate deveria ser empate, não derrota — hoje é sempre derrota de quem caiu                                              | `packages/game-domain/src/game.ts`              | quando alguém reclamar                           |
@@ -207,29 +208,21 @@ Atualizar a base é manual e raro: `node apps/web/scripts/generate-openings.mjs`
 3. [ ] Dashboard do jogador, histórico de partidas e de análises
 4. [ ] Identificação de padrões de erro e recomendações de treinamento
 
-## 4.8. M10 — Autenticação e contas
+## 4.8. M10 — Autenticação e contas ✅ **concluída e verificada**
 
-**Objetivo.** Trocar o `x-player-id` por identidade de verdade, para que
-histórico de partidas e análises pertençam a um usuário e não a um
-`localStorage`. Antecipada da Fase 6 a pedido: sem isso, M9 (Player Analytics)
-agrega dados de ninguém.
+**Objetivo.** Trocar o `x-player-id` por identidade de verdade, para que o
+histórico pertença a um usuário e não a um `localStorage`. Porquês e limites na
+**ADR-039**; contrato em `apps/api/src/routes/auth.ts` e `apps/api/src/auth/`.
 
-Hoje `x-player-id` identifica mas não autentica (ADR-011) — qualquer cliente
-pode mandar o id de outro e ler as partidas dele. O schema já modela `Player`
-com `username`, então a tabela não muda de forma, só ganha credencial.
-
-**Versão enxuta primeiro:** e-mail + senha com hash e sessão por cookie
-assinado, sem OAuth, sem verificação de e-mail, sem recuperação de senha. Isso
-já fecha a dívida da ADR-011 e destrava a M9.
-
-1. [ ] Credencial no `Player` (hash de senha; `username` já existe)
-2. [ ] `POST /api/v1/auth/register` e `POST /api/v1/auth/login`, sessão em cookie `httpOnly`
-3. [ ] Middleware que resolve o jogador da sessão e **aposenta o `x-player-id`** como fonte de identidade
-4. [ ] Autorização nos endpoints de partida: só o dono (ou um dos dois jogadores) lê e altera
-5. [ ] Migração dos ids anônimos existentes — adotar a partida ao registrar, ou aceitar a perda e documentar
-6. [ ] UI: registro, login, logout e estado de sessão
-7. [ ] Histórico por usuário: partidas e análises listadas pela identidade da sessão
-8. [ ] _Depois, se fizer falta:_ OAuth (Google/GitHub), recuperação de senha, convidado persistente
+1. [x] Credencial no `Player` (`email` + hash de senha) e tabela `sessions`
+2. [x] `register`, `login`, `logout` e `me`, com sessão em cookie `httpOnly`
+3. [x] Rotas de partida pela sessão; o `x-player-id` deixou de ser identidade
+4. [x] Só o dono lê e altera a partida
+5. [x] Registrar adota as partidas anônimas daquele navegador
+6. [x] Tela de conta (`#/conta`); sem sessão, o histórico pede login
+7. [x] Histórico por usuário
+8. [x] Conferir na tela
+9. [ ] _Depois, se fizer falta:_ OAuth, recuperação de senha, limite de tentativas
 
 > Não entra aqui: multiplayer, matchmaking, rating e rankings continuam na
 > Fase 6. Autenticação é pré-requisito deles, não a feature deles.
