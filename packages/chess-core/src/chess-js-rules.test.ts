@@ -107,12 +107,13 @@ describe('move', () => {
     for (const san of ['e4', 'a6', 'e5', 'd5']) {
       expect(game.move(san)).not.toBeNull();
     }
-    expect(game.legalMoves().some((m) => m.san === 'exd6')).toBe(true);
+    expect(game.legalMoves().find((m) => m.san === 'exd6')?.isCapture).toBe(true);
 
     const applied = game.move('exd6');
 
     expect(applied).not.toBeNull();
     expect(applied?.isEnPassant).toBe(true);
+    expect(applied?.isCapture).toBe(true);
     expect(applied?.captured).toBe('p');
   });
 

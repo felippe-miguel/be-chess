@@ -117,7 +117,7 @@ function buildLegalMove(move: ChessJsMove): LegalMove {
     san: move.san,
     uci,
     ...(promotion !== undefined && { promotion }),
-    isCapture: move.isCapture(),
+    isCapture: isCapture(move),
   };
 }
 
@@ -135,7 +135,7 @@ function buildAppliedMove(move: ChessJsMove, ply: number): AppliedMove {
     color: move.color,
     ...(captured !== undefined && { captured }),
     ...(promotion !== undefined && { promotion }),
-    isCapture: move.isCapture(),
+    isCapture: isCapture(move),
     isEnPassant: move.isEnPassant(),
     isCastle: move.isKingsideCastle() || move.isQueensideCastle(),
     isCheck: isCheckAfter(move),
@@ -143,6 +143,11 @@ function buildAppliedMove(move: ChessJsMove, ply: number): AppliedMove {
     fenBefore: move.before,
     fenAfter: move.after,
   };
+}
+
+/** O `isCapture()` do chess.js responde `false` no en passant. */
+function isCapture(move: ChessJsMove): boolean {
+  return move.isCapture() || move.isEnPassant();
 }
 
 /**
