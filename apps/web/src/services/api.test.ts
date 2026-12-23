@@ -21,6 +21,8 @@ function makeGame(overrides: Partial<GameDto> = {}): GameDto {
     opponentType: 'human',
     playerColor: null,
     engine: null,
+    whiteName: null,
+    blackName: null,
     initialFen: 'startpos',
     currentFen: 'startpos',
     status: 'in_progress',

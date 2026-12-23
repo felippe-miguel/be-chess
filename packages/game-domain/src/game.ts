@@ -132,6 +132,8 @@ export function prepareGame(
     opponentType: input.opponentType,
     playerColor: metadata.value.playerColor,
     engine: metadata.value.engine,
+    whiteName: null,
+    blackName: null,
     initialFen,
     timeControl: timeControl.value,
     ...state,
@@ -395,12 +397,20 @@ export function importPgn(
 
   const initialFen = history[0]?.fenBefore ?? STARTING_FEN;
   // PGN importado nao traz relogio: partida nasce sem controle de tempo.
-  const state = deriveState(game, null);
+  const derived = deriveState(game, null);
+  // O tabuleiro manda: o cabecalho so decide o que a posicao nao mostra.
+  const headers = game.pgnHeaders();
+  const state: GameStateFields =
+    derived.status === 'in_progress' && headers.result !== null
+      ? { ...derived, status: 'finished', result: headers.result }
+      : derived;
 
   const seed: GameSeed = {
     opponentType: input.opponentType,
     playerColor: metadata.value.playerColor,
     engine: metadata.value.engine,
+    whiteName: headers.white,
+    blackName: headers.black,
     initialFen,
     timeControl: null,
     ...state,

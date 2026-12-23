@@ -14,12 +14,13 @@ interface GameStatusProps {
   isLive: boolean;
   goToLive: () => void;
   /**
-   * Mensagem de fim de partida por tempo, confirmada pelo servidor - tem
-   * prioridade sobre o desfecho local (`describeOutcome`), porque uma
-   * partida pode acabar por tempo sem que o tabuleiro local saiba de
-   * xeque-mate/afogamento. `null`/`undefined` = sem fim por tempo.
+   * Fim de partida que o tabuleiro local nao enxerga: queda de bandeira ou
+   * resultado declarado no PGN importado. Tem prioridade sobre o desfecho local
+   * (`describeOutcome`). `null`/`undefined` = nenhum dos dois.
    */
-  timeoutOutcome?: string | null;
+  remoteOutcome?: string | null;
+  /** "alice × bob" numa partida importada com nomes. */
+  players?: string | null;
 }
 
 export function GameStatus({
@@ -28,13 +29,15 @@ export function GameStatus({
   historyLength,
   isLive,
   goToLive,
-  timeoutOutcome,
+  remoteOutcome,
+  players,
 }: GameStatusProps) {
-  const outcome = timeoutOutcome ?? describeOutcome(snapshot);
+  const outcome = remoteOutcome ?? describeOutcome(snapshot);
   const turnText = snapshot.turn === 'w' ? 'Vez das brancas' : 'Vez das pretas';
 
   return (
     <div className="game-status">
+      {players ? <p className="game-status-players">{players}</p> : null}
       {outcome !== null ? (
         <p className="game-status-outcome">{outcome}</p>
       ) : (

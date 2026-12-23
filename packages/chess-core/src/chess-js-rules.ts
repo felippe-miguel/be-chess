@@ -10,6 +10,7 @@ import type {
   GameStateSnapshot,
   LegalMove,
   MoveInput,
+  PgnHeaders,
   Piece,
   PieceType,
   PromotionPiece,
@@ -18,6 +19,7 @@ import type {
 
 const PIECE_TYPES: readonly PieceType[] = ['p', 'n', 'b', 'r', 'q', 'k'];
 const PROMOTION_PIECES: readonly PromotionPiece[] = ['n', 'b', 'r', 'q'];
+const OUTCOMES: readonly GameOutcome[] = ['1-0', '0-1', '1/2-1/2'];
 
 /** Narrows a raw chess.js piece-type string into our own `PieceType`. */
 function toPieceType(value: string): PieceType {
@@ -167,6 +169,12 @@ function isCheckmateAfter(move: ChessJsMove): boolean {
   return new Chess(move.after).isCheckmate();
 }
 
+/** `?` e como o PGN escreve "desconhecido". */
+function headerValue(value: string | undefined): string | null {
+  const trimmed = value?.trim() ?? '';
+  return trimmed === '' || trimmed === '?' ? null : trimmed;
+}
+
 class ChessJsGame implements ChessGame {
   private readonly chess: Chess;
   private appliedMoves: AppliedMove[] = [];
@@ -264,6 +272,15 @@ class ChessJsGame implements ChessGame {
 
   toPgn(): string {
     return this.chess.pgn();
+  }
+
+  pgnHeaders(): PgnHeaders {
+    const headers = this.chess.getHeaders();
+    return {
+      white: headerValue(headers.White),
+      black: headerValue(headers.Black),
+      result: OUTCOMES.find((outcome) => outcome === headers.Result) ?? null,
+    };
   }
 }
 

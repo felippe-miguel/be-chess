@@ -49,10 +49,17 @@ export interface GameRecord {
   opponentType: OpponentType;
   playerColor: Color | null;
   engine: EngineMetadata | null;
+  /** Nomes do cabecalho do PGN; null em partida jogada aqui. */
+  whiteName: string | null;
+  blackName: string | null;
   initialFen: Fen;
   currentFen: Fen;
   status: GameStatus;
   result: GameOutcome | null;
+  /**
+   * Null com a partida terminada quando o resultado veio so do cabecalho do PGN
+   * importado: abandono, acordo ou tempo, que a posicao nao mostra.
+   */
   resultReason: GameEndReason | null;
   timeControl: TimeControl | null;
   /**
@@ -94,6 +101,8 @@ export interface GameSeed extends GameStateFields {
   opponentType: OpponentType;
   playerColor: Color | null;
   engine: EngineMetadata | null;
+  whiteName: string | null;
+  blackName: string | null;
   initialFen: Fen;
   timeControl: TimeControl | null;
 }

@@ -32,6 +32,8 @@ function buildSeed(overrides: Partial<GameSeed> = {}): GameSeed {
     opponentType: 'human',
     playerColor: null,
     engine: null,
+    whiteName: null,
+    blackName: null,
     initialFen: STARTING_FEN,
     currentFen: STARTING_FEN,
     status: 'in_progress',
@@ -237,12 +239,14 @@ export function defineGameRepositoryContract(
 
       const { game, moves: importedMoves } = await repository.importGame(
         playerId,
-        buildSeed(),
+        buildSeed({ whiteName: 'alice', blackName: 'bob' }),
         moves,
       );
 
       expect(importedMoves.map((move) => move.ply)).toEqual([1, 2]);
       const found = await repository.findGame(playerId, game.id);
+      expect(found?.game.whiteName).toBe('alice');
+      expect(found?.game.blackName).toBe('bob');
       expect(found?.moves.map((move) => move.uci)).toEqual(['e2e4', 'e7e5']);
     });
 

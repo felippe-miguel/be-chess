@@ -37,6 +37,16 @@ export type GameOverReason =
   | 'threefold_repetition'
   | 'fifty_move_rule';
 
+/**
+ * O que o cabecalho de um PGN declara. Campo ausente, vazio ou `?` vira null,
+ * assim como o resultado `*` (partida sem desfecho).
+ */
+export interface PgnHeaders {
+  white: string | null;
+  black: string | null;
+  result: GameOutcome | null;
+}
+
 export interface Piece {
   type: PieceType;
   color: Color;

@@ -17,6 +17,7 @@ import {
   type ApiClient,
   type CreateGameBody,
   type GameDto,
+  type GameWithMoves,
   type MoveDto,
 } from '../../services/api.js';
 import {
@@ -56,6 +57,8 @@ export interface UseGamePersistence {
   serverNow: string | null;
   /** Cria a partida no servidor e passa a sincroniza-la. Chamado por `startNewGame`. */
   startGame(input: CreateGameBody): Promise<void>;
+  /** Salva um PGN ja carregado no tabuleiro como partida nova. */
+  importGame(pgn: string): Promise<void>;
   /** Carrega a partida ativa gravada no storage para dentro do tabuleiro. */
   resumeActiveGame(): Promise<ResumedGame | null>;
   /**
@@ -86,6 +89,9 @@ export function useGamePersistence({
   // valor mais recente sem entrar nas deps.
   const gameIdRef = useRef<string | null>(null);
   const syncedPlyRef = useRef(0);
+  // Muda a cada partida aberta. Resposta que chega de uma sessao anterior e
+  // descartada: sem isso ela religaria a sincronizacao a partida errada.
+  const sessionRef = useRef(0);
   const initialFenRef = useRef<Fen>(game.initialFen);
   initialFenRef.current = game.initialFen;
 
@@ -187,33 +193,74 @@ export function useGamePersistence({
     }
   }, [enabled]);
 
-  async function startGame(input: CreateGameBody): Promise<void> {
+  /**
+   * Troca a partida sincronizada pela que `create` abrir no servidor.
+   *
+   * Desliga a partida anterior **antes** da requisicao, e nao quando ela
+   * responde: quem chama ja trocou o tabuleiro, e uma sincronizacao nesse
+   * intervalo levaria o historico novo para a partida antiga — com o tabuleiro
+   * zerado, apagando todos os lances dela.
+   *
+   * Entra na mesma fila da sincronizacao para que um lance ainda em voo termine
+   * de ser salvo na partida a que pertence.
+   */
+  function openGame(
+    create: () => Promise<GameWithMoves>,
+    failureMessage: string,
+  ): Promise<void> {
+    sessionRef.current += 1;
+    const session = sessionRef.current;
+    gameIdRef.current = null;
+    setGameId(null);
+    setRemoteGame(null);
+    setServerNow(null);
     setStatus('syncing');
     setErrorMessage(null);
-    try {
-      const created = await clientRef.current.createGame(input);
-      gameIdRef.current = created.game.id;
-      syncedPlyRef.current = created.moves.length;
-      setGameId(created.game.id);
-      setRemoteGame(created.game);
-      setServerNow(created.serverNow);
-      writeActiveGameId(created.game.id);
-      setStatus('synced');
-      // O efeito que observa o historico pulou toda mudanca ocorrida
-      // enquanto a partida ainda nao existia no servidor (`gameIdRef` nulo).
-      // Um sync explicito aqui recupera os lances que o usuario jogou nesse
-      // intervalo, em vez de esperar o proximo lance para faze-lo.
-      enqueueSync(runSync);
-    } catch (error) {
-      gameIdRef.current = null;
-      setGameId(null);
-      setStatus('offline');
-      setErrorMessage(
-        error instanceof ApiError
-          ? error.message
-          : 'Nao foi possivel criar a partida no servidor.',
-      );
-    }
+
+    enqueueSync(async () => {
+      if (session !== sessionRef.current) {
+        return;
+      }
+      try {
+        const created = await create();
+        if (session !== sessionRef.current) {
+          return;
+        }
+        gameIdRef.current = created.game.id;
+        syncedPlyRef.current = created.moves.length;
+        setGameId(created.game.id);
+        setRemoteGame(created.game);
+        setServerNow(created.serverNow);
+        writeActiveGameId(created.game.id);
+        setStatus('synced');
+        // O efeito que observa o historico pulou toda mudanca ocorrida
+        // enquanto a partida ainda nao existia no servidor (`gameIdRef` nulo).
+        // Um sync explicito aqui recupera os lances que o usuario jogou nesse
+        // intervalo, em vez de esperar o proximo lance para faze-lo.
+        enqueueSync(runSync);
+      } catch (error) {
+        if (session !== sessionRef.current) {
+          return;
+        }
+        setStatus('offline');
+        setErrorMessage(error instanceof ApiError ? error.message : failureMessage);
+      }
+    });
+    return syncChainRef.current;
+  }
+
+  function startGame(input: CreateGameBody): Promise<void> {
+    return openGame(
+      () => clientRef.current.createGame(input),
+      'Nao foi possivel criar a partida no servidor.',
+    );
+  }
+
+  function importGame(pgn: string): Promise<void> {
+    return openGame(
+      () => clientRef.current.importPgn({ pgn }),
+      'Nao foi possivel salvar a partida importada no servidor.',
+    );
   }
 
   async function resumeActiveGame(): Promise<ResumedGame | null> {
@@ -221,8 +268,13 @@ export function useGamePersistence({
     if (activeId === null) {
       return null;
     }
+    const session = sessionRef.current;
     try {
       const found = await clientRef.current.findGame(activeId);
+      if (session !== sessionRef.current) {
+        // O usuario abriu outra partida enquanto esta carregava: a dele vence.
+        return null;
+      }
       if (found === null) {
         clearActiveGameId();
         return null;
@@ -282,6 +334,7 @@ export function useGamePersistence({
     remoteGame,
     serverNow,
     startGame,
+    importGame,
     resumeActiveGame,
     claimTimeout,
   };

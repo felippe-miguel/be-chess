@@ -15,6 +15,13 @@
       "when": 1796329095942,
       "tag": "0001_silly_golden_guardian",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798047598009,
+      "tag": "0002_panoramic_golden_guardian",
+      "breakpoints": true
     }
   ]
 }

@@ -52,6 +52,8 @@ interface GameDto {
   opponentType: OpponentType;
   playerColor: Color | null;
   engine: EngineMetadata | null;
+  whiteName: string | null;
+  blackName: string | null;
   initialFen: string;
   currentFen: string;
   status: GameStatus;
@@ -80,6 +82,8 @@ function toGameDto(game: GameRecord): GameDto {
     opponentType: game.opponentType,
     playerColor: game.playerColor,
     engine: game.engine,
+    whiteName: game.whiteName,
+    blackName: game.blackName,
     initialFen: game.initialFen,
     currentFen: game.currentFen,
     status: game.status,

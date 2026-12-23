@@ -2,8 +2,9 @@
 
 **Atualizado em:** 2026-12-23
 **Estado atual:** M1–M5 e M7 (classificação de lances) concluídas. A M6 está
-adiada a pedido. Em andamento: M8 (Chess Coach), com a fatia A no código e a
-conferência na tela pendente.
+adiada a pedido. A M8 (Chess Coach) tem a fatia A
+entregue, e a importação de PGN está completa. Próxima da fila: M11 (linhas
+alternativas no review).
 
 Este documento é o **mapa de execução**: o que já está pronto, o que está
 pendente e qual é o próximo passo, feature por feature.
@@ -43,7 +44,7 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 (`game-review`, `move-classification`, `chess-coach`, `shared`) nascem junto com
 o código que os justifica (ADR-007).
 
-**Sinal de saúde atual:** `pnpm test` → 34 arquivos / 646 testes passando, mais
+**Sinal de saúde atual:** `pnpm test` → 34 arquivos / 655 testes passando, mais
 19 pulados (a suíte de contrato do repositório Drizzle, que só roda com
 `DATABASE_TEST_URL` definida — ADR-014). `pnpm typecheck`, `pnpm lint`,
 `pnpm format:check` e `pnpm --filter @chesslab/web build` fazem parte do ciclo.
@@ -263,16 +264,12 @@ Fora de escopo até as milestones acima fecharem: puzzles personalizados,
 treinamento de aberturas e finais, integração com Lichess/Chess.com,
 multiplayer, matchmaking, rating, rankings, torneios.
 
-- **Importar partida via PGN** (ex.: exportado do chess.com) para revisar aqui.
-  **Boa parte já existe**: o painel "PGN" carrega a partida no tabuleiro
-  (`useChessGame.importPgn`), e a API tem `POST /games/import`, com `importPgn`
-  no `game-domain`. Um PGN no formato do chess.com, com `[%clk]`, é aceito.
-  Falta:
-  1. [ ] Conferir na tela o fluxo importar → analisar com uma partida real
-  2. [ ] Salvar a importação: a tela não chama `POST /games/import`
-  3. [ ] Ler o resultado do cabeçalho (`Result`): `deriveState` só olha a
-         posição, então abandono ou queda de bandeira vira partida em andamento
-  4. [ ] Mostrar os nomes dos jogadores (`White`/`Black`), hoje descartados
+- **Importar partida via PGN** (ex.: exportado do chess.com) para revisar aqui
+  (ADR-037, antecipada):
+  1. [x] Conferir na tela o fluxo importar → analisar com uma partida real
+  2. [x] Salvar a importação
+  3. [x] Ler o resultado do cabeçalho (`Result`)
+  4. [x] Mostrar os nomes dos jogadores (`White`/`Black`)
 
 > Partidas contra o Stockfish e níveis de dificuldade estavam nesta fase no
 > `review.md`, mas foram **antecipados na M2** — o adaptador WASM já estava

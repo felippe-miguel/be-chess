@@ -55,10 +55,14 @@ export interface GameDto {
   opponentType: OpponentType;
   playerColor: PlayerColor | null;
   engine: EngineMetadataDto | null;
+  /** Nomes do cabecalho do PGN importado; null em partida jogada aqui. */
+  whiteName: string | null;
+  blackName: string | null;
   initialFen: string;
   currentFen: string;
   status: GameStatus;
   result: GameOutcomeDto | null;
+  /** Null com a partida terminada: resultado declarado no PGN importado. */
   resultReason: GameEndReasonDto | null;
   /** null = partida sem relogio. */
   timeControl: TimeControlDto | null;
