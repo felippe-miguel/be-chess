@@ -1163,6 +1163,31 @@ da **mesma peça** que foi jogada.
 **Descartado.** Voltar o tabuleiro um lance durante o hover: as peças ficariam
 no lugar certo, mas o tabuleiro inteiro animaria a cada passada do mouse.
 
+## ADR-036 — O coach explica lendo as linhas da análise, e cala quando não acha motivo concreto
+
+**Contexto.** O review diz que um lance é um erro e mostra a linha da engine,
+mas ligar os dois ("ah, o cavalo ficou solto") fica por conta de quem lê. O
+plano previa um pacote próprio, seis detectores táticos, heurísticas
+estratégicas e uma tela de relatório.
+
+**Decisão.** `coach.ts`, ao lado do review no `web`, compara duas linhas que a
+passada rápida já calculou: a que segue o lance jogado e a do melhor lance. Mate
+e afogamento vêm primeiro; depois, a captura que mais rende, contando só o
+material que **não volta até o fim da linha**. Garfo é o nome dado ao lance que preparou essa captura, quando
+ele atacava dois alvos. Só é culpa do lance o que o melhor lance evitaria. Sem
+motivo concreto, não há frase.
+
+**Justificativa.** Procurar padrão na posição ("há uma peça atacada") acusa
+ameaça que não funciona. Partir do material que de fato cai na linha da engine
+garante que a frase descreve algo que acontece. Fica no `web` pela mesma razão
+da classificação (ADR-020).
+
+**Limite aceito.** Erro posicional fica sem explicação, e a frase é tão boa
+quanto a profundidade da passada rápida.
+
+**Descartado.** Frase genérica para erro sem motivo encontrado ("havia um lance
+melhor"): o selo já diz isso, e ela ensinaria a ignorar as outras.
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.
