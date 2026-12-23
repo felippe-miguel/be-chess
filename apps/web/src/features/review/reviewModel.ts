@@ -6,7 +6,7 @@
  * `useGameReview.ts`; este modulo so recebe o resultado pronto.
  */
 import { chessRules } from '@chesslab/chess-core';
-import type { AppliedMove, Color, Fen, Uci } from '@chesslab/chess-core';
+import type { AppliedMove, Color, Fen, San, Uci } from '@chesslab/chess-core';
 
 import {
   classifyMove,
@@ -17,7 +17,7 @@ import {
   type ClassificationThresholds,
   type MoveClassification,
 } from './classification.js';
-import { alternativeDropCp, type CandidateMove } from './candidates.js';
+import { alternativeDropCp, formatLine, type CandidateMove } from './candidates.js';
 import { centipawnLoss, clampCp, EVAL_CLAMP_CP, MATE_SCORE_CP } from './evaluation.js';
 import { sacrificedCp } from './sacrifice.js';
 import type { OpeningEntry } from './openingBook.js';
@@ -349,6 +349,68 @@ export function analysisAtPly(
   return analyses.find((analysis) => analysis.ply === ply);
 }
 
+/** Um lance do resumo: o jogado ou o que era melhor. */
+export interface MoveVerdict {
+  readonly san: San;
+  readonly classification: MoveClassification;
+  /** Avaliacao que o lance deixa, convencao das brancas. */
+  readonly cpWhitePov: number;
+  /** Como a partida seguiria depois dele, ja numerada. Vazia no mate. */
+  readonly line: string;
+}
+
+/** Rotulos em que apontar um lance melhor nao diz nada ao jogador. */
+const WITHOUT_BETTER: ReadonlySet<MoveClassification> = new Set([
+  'brilliant',
+  'book',
+  'forced',
+]);
+
+/**
+ * O lance jogado contra o melhor da posicao anterior. `better` e `null` quando
+ * o jogado ja era o melhor, ou quando a comparacao nao cabe (teoria, lance
+ * unico).
+ *
+ * Recebe as analises da passada rapida, as mesmas do rotulo: com a funda de um
+ * lado so, o numero poderia contradizer o selo (ADR-032).
+ */
+export function moveVerdicts(
+  review: MoveReview,
+  analyses: readonly PositionAnalysis[],
+): { readonly played: MoveVerdict; readonly better: MoveVerdict | null } | null {
+  const before = analysisAtPly(analyses, review.ply - 1);
+  const after = analysisAtPly(analyses, review.ply);
+  if (before === undefined || after === undefined) {
+    return null;
+  }
+
+  const played: MoveVerdict = {
+    san: review.san,
+    classification: review.classification,
+    cpWhitePov: review.cpAfter,
+    line: formatLine(after.fen, after.candidates[0]?.continuationSan ?? []),
+  };
+  const best = before.candidates.find((candidate) => candidate.uci === review.bestMove);
+  if (
+    best === undefined ||
+    review.playedBest ||
+    WITHOUT_BETTER.has(review.classification)
+  ) {
+    return { played, better: null };
+  }
+  return {
+    played,
+    better: {
+      san: best.san,
+      classification: 'best',
+      cpWhitePov: review.cpBefore,
+      // Depois de qualquer lance da mesma posicao, a vez e a numeracao sao as
+      // mesmas: o FEN do lance jogado serve para numerar os dois.
+      line: formatLine(after.fen, best.continuationSan.slice(1)),
+    },
+  };
+}
+
 /** O que a barra de vantagem mostra na posicao exibida. */
 export interface EvalBarReading {
   /** Avaliacao a exibir, ou `null` quando nao ha nenhuma analise anterior. */
@@ -434,29 +496,49 @@ function mateInFromCp(cpWhitePov: number): number | null {
 }
 
 /**
- * As analises que continuam descrevendo a partida atual: o maior prefixo em
- * que ply e FEN ainda batem com as posicoes a analisar.
+ * As analises que continuam descrevendo a partida atual: aquelas cujo ply e
+ * FEN ainda batem com uma posicao a analisar.
  *
  * Existe porque jogar um lance novo nao invalida o que ja foi avaliado — a
  * partida so cresce, e a posicao do ply 7 e a mesma antes e depois do ply 8.
- * Desfazer um lance ou comecar outra partida quebra o prefixo no ponto da
- * divergencia, e so dali em diante as avaliacoes sao descartadas.
+ *
+ * Pode haver buracos: a posicao na tela e analisada antes das anteriores (ver
+ * `nextPositionToAnalyze`), entao isto e um filtro, nao um prefixo.
  */
 export function keepValidAnalyses(
   positions: readonly { ply: number; fen: Fen }[],
   analyses: readonly PositionAnalysis[],
 ): readonly PositionAnalysis[] {
-  let kept = 0;
-  while (kept < analyses.length && kept < positions.length) {
-    const position = positions[kept];
-    const analysis = analyses[kept];
-    if (position === undefined || analysis === undefined) {
-      break;
-    }
-    if (position.ply !== analysis.ply || position.fen !== analysis.fen) {
-      break;
-    }
-    kept += 1;
-  }
-  return kept === analyses.length ? analyses : analyses.slice(0, kept);
+  const fenByPly = new Map(positions.map((position) => [position.ply, position.fen]));
+  const kept = analyses.filter((analysis) => fenByPly.get(analysis.ply) === analysis.fen);
+  return kept.length === analyses.length ? analyses : kept;
+}
+
+/**
+ * Qual posicao analisar agora: a que esta na tela; depois a anterior a ela,
+ * que e o que falta para classificar o lance exibido; depois as demais, na
+ * ordem da partida. `undefined` quando nao sobra nenhuma.
+ */
+export function nextPositionToAnalyze<T extends { readonly ply: number }>(
+  positions: readonly T[],
+  analyses: readonly PositionAnalysis[],
+  viewPly: number,
+): T | undefined {
+  const analyzed = new Set(analyses.map((analysis) => analysis.ply));
+  const pending = positions.filter((position) => !analyzed.has(position.ply));
+  return (
+    pending.find((position) => position.ply === viewPly) ??
+    pending.find((position) => position.ply === viewPly - 1) ??
+    pending[0]
+  );
+}
+
+/** Coloca uma analise na lista, substituindo a do mesmo ply e mantendo a ordem. */
+export function withAnalysis(
+  analyses: readonly PositionAnalysis[],
+  next: PositionAnalysis,
+): readonly PositionAnalysis[] {
+  return [...analyses.filter((analysis) => analysis.ply !== next.ply), next].sort(
+    (a, b) => a.ply - b.ply,
+  );
 }

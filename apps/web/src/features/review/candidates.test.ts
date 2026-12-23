@@ -7,6 +7,7 @@ import {
   alternativeDropCp,
   buildCandidates,
   CANDIDATE_COUNT,
+  formatLine,
   type CandidateMove,
 } from './candidates.js';
 import { MATE_SCORE_CP } from './evaluation.js';
@@ -33,10 +34,37 @@ describe('buildCandidates', () => {
     ]);
 
     expect(candidates).toEqual([
-      { rank: 1, uci: 'e2e4', san: 'e4', cpWhitePov: 40 },
-      { rank: 2, uci: 'd2d4', san: 'd4', cpWhitePov: 30 },
-      { rank: 3, uci: 'g1f3', san: 'Nf3', cpWhitePov: 20 },
+      { rank: 1, uci: 'e2e4', san: 'e4', cpWhitePov: 40, continuationSan: ['e4', 'e5'] },
+      { rank: 2, uci: 'd2d4', san: 'd4', cpWhitePov: 30, continuationSan: ['d4', 'd5'] },
+      { rank: 3, uci: 'g1f3', san: 'Nf3', cpWhitePov: 20, continuationSan: ['Nf3'] },
     ]);
+  });
+
+  it('includes the full calculated variation in continuationSan, not just the first move', () => {
+    const candidates = buildCandidates(STARTING_FEN, [
+      line(1, ['e2e4', 'e7e5', 'g1f3', 'b8c6'], 40),
+    ]);
+
+    expect(candidates[0]?.continuationSan).toEqual(['e4', 'e5', 'Nf3', 'Nc6']);
+  });
+
+  it('truncates the continuation instead of showing the whole search depth', () => {
+    const candidates = buildCandidates(STARTING_FEN, [
+      line(
+        1,
+        // Cavalos indo e voltando: 20 lances legais.
+        Array.from({ length: 5 }, () => ['g1f3', 'g8f6', 'f3g1', 'f6g8']).flat(),
+        40,
+      ),
+    ]);
+
+    expect(candidates[0]?.continuationSan).toHaveLength(16);
+  });
+
+  it('stops the continuation at the first move that no longer validates', () => {
+    const candidates = buildCandidates(STARTING_FEN, [line(1, ['e2e4', 'lance'], 40)]);
+
+    expect(candidates[0]?.continuationSan).toEqual(['e4']);
   });
 
   it('is empty without lines', () => {
@@ -88,7 +116,13 @@ describe('buildCandidates', () => {
   it('converts the score to the white point of view (ADR-005)', () => {
     const candidates = buildCandidates(BLACK_TO_MOVE, [line(1, ['e7e5'], 30)]);
 
-    expect(candidates[0]).toEqual({ rank: 1, uci: 'e7e5', san: 'e5', cpWhitePov: -30 });
+    expect(candidates[0]).toEqual({
+      rank: 1,
+      uci: 'e7e5',
+      san: 'e5',
+      cpWhitePov: -30,
+      continuationSan: ['e5'],
+    });
   });
 
   it('keeps the SAN of a capture and of a check', () => {
@@ -122,9 +156,38 @@ describe('buildCandidates', () => {
   });
 });
 
+describe('formatLine', () => {
+  it('numbers the moves starting with white', () => {
+    expect(formatLine(STARTING_FEN, ['e4', 'e5', 'Nf3', 'Nc6'])).toBe(
+      '1. e4 e5 2. ♘f3 ♞c6',
+    );
+  });
+
+  it('opens with an ellipsis when black moves first', () => {
+    const fen = 'rnbqk1nr/pp1ppp1p/4P1p1/2p5/8/8/PPPP1PPP/RNBQK1NR b KQkq - 0 4' as Fen;
+    expect(formatLine(fen, ['dxe6', 'Nf3', 'Bg7'])).toBe('4... dxe6 5. ♘f3 ♝g7');
+  });
+
+  it('keeps castling and check, and draws the promoted piece', () => {
+    expect(formatLine(STARTING_FEN, ['O-O', 'O-O-O', 'exd8=Q+'])).toBe(
+      '1. O-O O-O-O 2. exd8=♕+',
+    );
+  });
+
+  it('is empty for an empty line', () => {
+    expect(formatLine(STARTING_FEN, [])).toBe('');
+  });
+});
+
 describe('alternativeDropCp', () => {
   function candidate(rank: number, cpWhitePov: number): CandidateMove {
-    return { rank, uci: 'e2e4' as Uci, san: 'e4' as San, cpWhitePov };
+    return {
+      rank,
+      uci: 'e2e4' as Uci,
+      san: 'e4' as San,
+      cpWhitePov,
+      continuationSan: ['e4'],
+    };
   }
 
   it('measures the drop from the mover point of view for white', () => {

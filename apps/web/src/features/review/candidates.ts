@@ -18,6 +18,12 @@ import { sideToMoveFromFen, toWhitePovCp } from './evaluation.js';
 /** Quantas linhas pedir a engine. Tres cabe no painel sem rolar. */
 export const CANDIDATE_COUNT = 3;
 
+/**
+ * Quantos lances da variante mostrar, contando o primeiro. E limite de tela, nao
+ * de calculo: a sequencia inteira vem da mesma busca.
+ */
+const CONTINUATION_PLIES = 16;
+
 /** Um dos melhores lances de uma posicao, pronto para a tela. */
 export interface CandidateMove {
   /** Posicao no ranking: 1 e o melhor lance. */
@@ -27,6 +33,13 @@ export interface CandidateMove {
   readonly san: San;
   /** Avaliacao da posicao **depois** do lance, convencao das brancas (ADR-005). */
   readonly cpWhitePov: number;
+  /**
+   * A variante inteira que a engine calculou para essa linha, em SAN,
+   * comecando pelo proprio `san`. Truncada em `CONTINUATION_PLIES`; para na
+   * primeira jogada que nao valida (a PV do UCI pode citar um lance alem do
+   * fim de uma linha que a busca ja abandonou).
+   */
+  readonly continuationSan: readonly San[];
 }
 
 /**
@@ -70,28 +83,77 @@ export function buildCandidates(
 
   const candidates: CandidateMove[] = [];
   for (const line of ordered) {
+    const continuationSan: San[] = [];
+    for (const uci of line.pv.slice(0, CONTINUATION_PLIES)) {
+      const input = parseUci(uci);
+      if (input === null) {
+        break;
+      }
+      const applied = game.move(input);
+      if (applied === null) {
+        break;
+      }
+      continuationSan.push(applied.san);
+    }
+    // Desfaz so o que este candidato aplicou, para o proximo partir da mesma
+    // posicao exibida.
+    for (let undone = 0; undone < continuationSan.length; undone += 1) {
+      game.undo();
+    }
+
+    const first = continuationSan[0];
     const uci = line.pv[0];
-    if (uci === undefined) {
+    if (first === undefined || uci === undefined) {
       continue;
     }
-    const input = parseUci(uci);
-    if (input === null) {
-      continue;
-    }
-    const applied = game.move(input);
-    if (applied === null) {
-      continue;
-    }
-    game.undo();
 
     candidates.push({
       rank: candidates.length + 1,
       uci,
-      san: applied.san,
+      san: first,
       cpWhitePov: toWhitePovCp(line.score, sideToMove),
+      continuationSan,
     });
   }
   return candidates;
+}
+
+const FIGURINES: Record<Color, Record<string, string>> = {
+  w: { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' },
+  b: { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞' },
+};
+
+/** Troca a letra da peca pela figura. `O` do roque nao esta no conjunto. */
+export function withFigurines(san: San, color: Color): string {
+  return san.replace(/[KQRBN]/g, (letter) => FIGURINES[color][letter] ?? letter);
+}
+
+/**
+ * Escreve uma sequencia de lances como numa planilha: `4... dxe6 5. ♘f3 ♝g7`.
+ *
+ * Numera a partir do FEN, porque a linha comeca no meio da partida e as pretas
+ * podem ser as primeiras a jogar. As pecas viram figuras para nao depender de
+ * idioma (o `N` do SAN e o cavalo, que em portugues seria `C`).
+ */
+export function formatLine(fen: Fen, line: readonly San[]): string {
+  const fields = fen.split(' ');
+  let color: Color = sideToMoveFromFen(fen);
+  let moveNumber = Number(fields[5] ?? 1);
+
+  const parts: string[] = [];
+  line.forEach((san, index) => {
+    if (color === 'w') {
+      parts.push(`${String(moveNumber)}.`);
+    } else if (index === 0) {
+      parts.push(`${String(moveNumber)}...`);
+    }
+    parts.push(withFigurines(san, color));
+    if (color === 'b') {
+      moveNumber += 1;
+    }
+    color = color === 'w' ? 'b' : 'w';
+  });
+  return parts.join(' ');
 }
 
 /**

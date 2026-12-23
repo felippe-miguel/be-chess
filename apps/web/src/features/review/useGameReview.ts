@@ -11,8 +11,8 @@
  * reanalisar custa alguns segundos e nenhuma migration.
  *
  * Dentro da aba, porem, ela sobrevive a lances novos: a partida so cresce,
- * entao as posicoes ja avaliadas continuam valendo e `start()` retoma do
- * primeiro ply sem avaliacao. Alternar entre jogar e revisar nao refaz a
+ * entao as posicoes ja avaliadas continuam valendo e `start()` so faz as que
+ * faltam, comecando pela que esta na tela (ADR-031). Alternar entre jogar e revisar nao refaz a
  * partida inteira.
  *
  * E e justamente isso que o **review ao vivo** (`isLive`) aproveita: ligado,
@@ -23,7 +23,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { AppliedMove, Fen } from '@chesslab/chess-core';
 import { createWasmChessEngine } from '@chesslab/chess-engine/wasm';
-import type { StrengthLevel } from '@chesslab/chess-engine';
+import {
+  isCompleteIteration,
+  type BestMoveResult,
+  type ChessEngine,
+  type StrengthLevel,
+} from '@chesslab/chess-engine';
 
 import { ENGINE_WORKER_URL } from '../engine/useEngine.js';
 import { buildCandidates, CANDIDATE_COUNT } from './candidates.js';
@@ -34,10 +39,12 @@ import { fetchOpeningBook } from './openingBookSource.js';
 import {
   buildMoveReviews,
   keepValidAnalyses,
+  nextPositionToAnalyze,
   onlyLegalMovePlies,
   positionsToAnalyze,
   shouldAutoAnalyze,
   summarizeReviews,
+  withAnalysis,
   type MoveReview,
   type PositionAnalysis,
   type ReviewStatus,
@@ -47,12 +54,26 @@ import {
 export type { ReviewStatus } from './reviewModel.js';
 
 /**
- * Profundidade fixa da analise. Review nao e partida: o que importa e que
- * todas as posicoes sejam medidas com a mesma regua, senao o CPL compara
- * numeros produzidos com esforcos diferentes. 12 mantem uma partida de 40
- * lances na casa de poucos segundos no WASM.
+ * Passada rapida, sobre a partida inteira: e dela que saem o grafico, o CPL e
+ * a classificacao. Todas as posicoes sao medidas com a mesma regua, senao o CPL
+ * compararia numeros produzidos com esforcos diferentes (ADR-032).
  */
-export const ANALYSIS_DEPTH = 12;
+export const REVIEW_DEPTH = 12;
+
+/**
+ * Analise funda, so da posicao na tela: alimenta o placar e as tres linhas,
+ * nunca a classificacao. Para em 22 ou no teto, o que vier primeiro (ADR-030).
+ */
+export const ANALYSIS_DEPTH = 22;
+
+/** Teto por posicao: 22 sozinho passava de 10s no WASM single-thread (ADR-030). */
+export const ANALYSIS_MOVETIME_CAP_MS = 5_000;
+
+/**
+ * Leituras mais rasas que isto nao vao para a tela: chegam todas nos primeiros
+ * ~40ms, mudam de lance a cada uma e so gerariam render.
+ */
+const PREVIEW_MIN_DEPTH = 8;
 
 /**
  * Forca maxima: analisar com uma engine propositalmente enfraquecida daria um
@@ -66,6 +87,67 @@ const ANALYSIS_LEVEL: StrengthLevel = {
   movetimeMs: 1_000,
   unlimited: true,
 };
+
+type Position = ReturnType<typeof positionsToAnalyze>[number];
+
+function toAnalysis(position: Position, reading: BestMoveResult): PositionAnalysis {
+  const best = reading.lines[0];
+  // Posicao terminal: a engine responde `bestmove (none)` e nenhuma linha.
+  // Quem joga nao tem lance, e a avaliacao vem da regra, nao da busca.
+  const score = best?.score ?? terminalScore(position.mateDelivered);
+  return {
+    ply: position.ply,
+    fen: position.fen,
+    cpWhitePov: toWhitePovCp(score, sideToMoveFromFen(position.fen)),
+    bestMove: reading.bestMove,
+    candidates: buildCandidates(position.fen, reading.lines),
+    depth: best?.depth ?? 0,
+  };
+}
+
+/** Uma busca, com `onReading` a cada profundidade fechada a partir de `minDepth`. */
+async function measure(
+  engine: ChessEngine,
+  position: Position,
+  depth: number,
+  minDepth: number,
+  onReading: (analysis: PositionAnalysis) => void,
+): Promise<PositionAnalysis> {
+  const startedAt = performance.now();
+  const elapsedMs = (): number => Math.round(performance.now() - startedAt);
+  const seen: { firstMs: number | null; complete: BestMoveResult | null } = {
+    firstMs: null,
+    complete: null,
+  };
+
+  const result = await engine.bestMove({
+    fen: position.fen,
+    depth,
+    movetimeMs: ANALYSIS_MOVETIME_CAP_MS,
+    // Pedir as N melhores linhas em vez de uma so: e o que alimenta a lista de
+    // melhores lances da posicao exibida. Custa busca mais lenta (a engine poda
+    // menos com MultiPV), nao busca a mais.
+    multiPv: CANDIDATE_COUNT,
+    onUpdate: (partial) => {
+      seen.complete = partial;
+      if ((partial.lines[0]?.depth ?? 0) >= minDepth) {
+        seen.firstMs ??= elapsedMs();
+        onReading(toAnalysis(position, partial));
+      }
+    },
+  });
+
+  // O teto de tempo pode cortar no meio de uma iteracao, com as linhas em
+  // profundidades diferentes; ai vale a ultima que fechou.
+  const analysis = toAnalysis(
+    position,
+    isCompleteIteration(result.lines) ? result : (seen.complete ?? result),
+  );
+  console.debug(
+    `[review] ply ${position.ply}, alvo ${depth}: primeira leitura ${seen.firstMs ?? '-'}ms, total ${elapsedMs()}ms, chegou a ${analysis.depth}`,
+  );
+  return analysis;
+}
 
 /**
  * Uma copia so por aba, compartilhada entre montagens do hook. Sem isso,
@@ -90,8 +172,14 @@ function loadOpeningBook(): Promise<OpeningBook | null> {
 
 export interface UseGameReviewResult {
   status: ReviewStatus;
-  /** Avaliacao por posicao, na ordem do tabuleiro (ply 0 primeiro). */
+  /** Passada rapida por posicao, na ordem do tabuleiro (ply 0 primeiro). */
   analyses: readonly PositionAnalysis[];
+  /**
+   * As mesmas posicoes com a melhor leitura disponivel de cada uma, inclusive a
+   * da busca em curso. Para o placar e as linhas; nao serve para comparar
+   * posicoes entre si, porque as profundidades diferem.
+   */
+  bestAnalyses: readonly PositionAnalysis[];
   /** Avaliacao por lance jogado. Vazio enquanto nao ha duas posicoes prontas. */
   reviews: readonly MoveReview[];
   /** Classificacao indexada por ply, para a lista de lances. */
@@ -121,14 +209,22 @@ const FAILURE_MESSAGE =
 export interface UseGameReviewOptions {
   initialFen: Fen;
   history: readonly AppliedMove[];
+  /** Ply exibido no tabuleiro: e a posicao analisada primeiro. */
+  viewPly: number;
 }
 
 export function useGameReview({
   initialFen,
   history,
+  viewPly,
 }: UseGameReviewOptions): UseGameReviewResult {
   const [status, setStatus] = useState<ReviewStatus>('idle');
-  const [analyses, setAnalyses] = useState<readonly PositionAnalysis[]>([]);
+  // So analises concluidas: `settled` da passada rapida, `deep` da funda. A
+  // leitura provisoria da busca em curso fica em `preview`: misturadas, uma
+  // busca interrompida passaria por definitiva.
+  const [settled, setSettled] = useState<readonly PositionAnalysis[]>([]);
+  const [deep, setDeep] = useState<readonly PositionAnalysis[]>([]);
+  const [preview, setPreview] = useState<PositionAnalysis | null>(null);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [openingBook, setOpeningBook] = useState<OpeningBook | null>(null);
@@ -150,24 +246,111 @@ export function useGameReview({
 
   // Lido pelo `start()` e pelo efeito abaixo sem virar dependencia: ambos
   // precisam do que ja foi avaliado, nao de reagir a cada posicao que chega.
-  const analysesRef = useRef(analyses);
-  analysesRef.current = analyses;
+  const settledRef = useRef(settled);
+  settledRef.current = settled;
+  const viewPlyRef = useRef(viewPly);
+  viewPlyRef.current = viewPly;
 
-  // Historico mudou (lance novo, desfazer, partida nova): fica o maior
-  // prefixo que ainda descreve a partida no tabuleiro. Um lance novo preserva
+  // Uma engine por montagem, reaproveitada entre lances: criar uma a cada
+  // `start()` recarregava o WASM antes da primeira leitura.
+  const engineRef = useRef<{ engine: ChessEngine; ready: Promise<void> } | null>(null);
+
+  function acquireEngine(): { engine: ChessEngine; ready: Promise<void> } {
+    if (engineRef.current === null) {
+      const engine = createWasmChessEngine({ workerUrl: ENGINE_WORKER_URL });
+      engineRef.current = { engine, ready: engine.setStrength(ANALYSIS_LEVEL) };
+    }
+    return engineRef.current;
+  }
+
+  /** Invalida a execucao corrente e libera a CPU ja, sem esperar o teto. */
+  function interrupt(): void {
+    runIdRef.current += 1;
+    setPreview(null);
+    void engineRef.current?.engine.stop();
+  }
+
+  // Historico mudou (lance novo, desfazer, partida nova): fica o que ainda
+  // descreve a partida no tabuleiro. Um lance novo preserva
   // tudo — a posicao do ply 7 nao muda porque o ply 8 foi jogado; desfazer ou
   // comecar outra partida corta no ponto da divergencia.
   useEffect(() => {
     const positions = positionsToAnalyze(initialFen, history);
-    const kept = keepValidAnalyses(positions, analysesRef.current);
+    const kept = keepValidAnalyses(positions, settledRef.current);
 
-    runIdRef.current += 1;
-    analysesRef.current = kept;
-    setAnalyses(kept);
+    interrupt();
+    settledRef.current = kept;
+    setSettled(kept);
+    setDeep((current) => keepValidAnalyses(positions, current));
     setErrorMessage(null);
     setStatus(kept.length === positions.length ? 'done' : 'idle');
     setProgress({ done: kept.length, total: positions.length });
   }, [history, initialFen]);
+
+  // O que aprofundar: a posicao na tela, depois que a passada rapida cobriu a
+  // partida toda. Antes disso a engine esta ocupada classificando os lances.
+  const deepTarget = useMemo(() => {
+    const positions = positionsToAnalyze(initialFen, history);
+    if (
+      status !== 'done' ||
+      keepValidAnalyses(positions, settled).length !== positions.length ||
+      deep.some((analysis) => analysis.ply === viewPly)
+    ) {
+      return null;
+    }
+    return positions.find((position) => position.ply === viewPly) ?? null;
+  }, [initialFen, history, status, settled, deep, viewPly]);
+
+  // Navegar, jogar ou pedir nova analise troca o alvo, e a limpeza para a busca
+  // que ficou velha.
+  useEffect(() => {
+    if (deepTarget === null) {
+      return;
+    }
+    const runId = runIdRef.current;
+    let isActive = true;
+    let isSearching = false;
+    const isCurrent = (): boolean => isActive && runIdRef.current === runId;
+    const { engine, ready } = acquireEngine();
+
+    void (async () => {
+      try {
+        await ready;
+        if (!isCurrent()) {
+          return;
+        }
+        isSearching = true;
+        const analysis = await measure(
+          engine,
+          deepTarget,
+          ANALYSIS_DEPTH,
+          // A passada rapida ja esta na tela: mostrar menos que ela seria recuar.
+          REVIEW_DEPTH + 1,
+          (reading) => {
+            if (isCurrent()) {
+              setPreview(reading);
+            }
+          },
+        );
+        isSearching = false;
+        if (isCurrent()) {
+          setDeep((current) => withAnalysis(current, analysis));
+          setPreview(null);
+        }
+      } catch {
+        // Sem a analise funda, a tela segue com a passada rapida.
+        isSearching = false;
+      }
+    })();
+
+    return () => {
+      isActive = false;
+      setPreview(null);
+      if (isSearching) {
+        void engine.stop();
+      }
+    };
+  }, [deepTarget]);
 
   // A base de aberturas nao depende de `start()`: carrega uma vez e fica
   // disponivel para classificar assim que as avaliacoes chegarem.
@@ -210,6 +393,8 @@ export function useGameReview({
   useEffect(() => {
     return () => {
       runIdRef.current += 1;
+      engineRef.current?.engine.dispose();
+      engineRef.current = null;
     };
   }, []);
 
@@ -226,12 +411,12 @@ export function useGameReview({
   }
 
   function cancel(): void {
-    runIdRef.current += 1;
+    interrupt();
     setStatus((current) => (current === 'running' ? 'done' : current));
   }
 
   function start(): void {
-    runIdRef.current += 1;
+    interrupt();
     const runId = runIdRef.current;
 
     const positions = positionsToAnalyze(initialFenRef.current, historyRef.current);
@@ -239,68 +424,62 @@ export function useGameReview({
     // inteira avaliada, o botao vira "Analisar de novo" e refaz tudo — e o
     // unico jeito de pedir uma releitura depois de uma analise interrompida
     // ou de uma mudanca de profundidade.
-    const kept = analysesRef.current.length < positions.length ? analysesRef.current : [];
-    const pending = positions.slice(kept.length);
+    const kept = settledRef.current.length < positions.length ? settledRef.current : [];
 
     setStatus('running');
-    setAnalyses(kept);
-    analysesRef.current = kept;
+    setSettled(kept);
+    settledRef.current = kept;
+    if (kept.length === 0) {
+      setDeep([]);
+    }
     setErrorMessage(null);
     setProgress({ done: kept.length, total: positions.length });
 
-    const engine = createWasmChessEngine({ workerUrl: ENGINE_WORKER_URL });
+    const { engine, ready } = acquireEngine();
 
     void (async () => {
       try {
-        await engine.init();
-        await engine.setStrength(ANALYSIS_LEVEL);
+        await ready;
 
-        for (const position of pending) {
-          if (runIdRef.current !== runId) {
+        while (runIdRef.current === runId) {
+          const position = nextPositionToAnalyze(
+            positions,
+            settledRef.current,
+            viewPlyRef.current,
+          );
+          if (position === undefined) {
+            setStatus('done');
             return;
           }
 
-          const result = await engine.bestMove({
-            fen: position.fen,
-            depth: ANALYSIS_DEPTH,
-            // Pedir as N melhores linhas em vez de uma so: e o que alimenta a
-            // lista de melhores lances da posicao exibida. Custa busca mais
-            // lenta (a engine poda menos com MultiPV), nao busca a mais.
-            multiPv: CANDIDATE_COUNT,
-          });
+          const analysis = await measure(
+            engine,
+            position,
+            REVIEW_DEPTH,
+            PREVIEW_MIN_DEPTH,
+            (reading) => {
+              if (runIdRef.current === runId && reading.ply === viewPlyRef.current) {
+                setPreview(reading);
+              }
+            },
+          );
           if (runIdRef.current !== runId) {
             return;
           }
-
-          const best = result.lines[0];
-          // Posicao terminal: a engine responde `bestmove (none)` e nenhuma
-          // linha. Quem joga nao tem lance, e a avaliacao vem da regra, nao
-          // da busca.
-          const score = best?.score ?? terminalScore(position.mateDelivered);
-
-          const analysis: PositionAnalysis = {
-            ply: position.ply,
-            fen: position.fen,
-            cpWhitePov: toWhitePovCp(score, sideToMoveFromFen(position.fen)),
-            bestMove: result.bestMove,
-            candidates: buildCandidates(position.fen, result.lines),
-            depth: best?.depth ?? ANALYSIS_DEPTH,
-          };
-
-          setAnalyses((current) => [...current, analysis]);
-          setProgress((current) => ({ ...current, done: current.done + 1 }));
-        }
-
-        if (runIdRef.current === runId) {
-          setStatus('done');
+          const next = withAnalysis(settledRef.current, analysis);
+          settledRef.current = next;
+          setSettled(next);
+          setPreview(null);
+          setProgress({ done: next.length, total: positions.length });
         }
       } catch {
         if (runIdRef.current === runId) {
+          engine.dispose();
+          engineRef.current = null;
+          setPreview(null);
           setStatus('failed');
           setErrorMessage(FAILURE_MESSAGE);
         }
-      } finally {
-        engine.dispose();
       }
     })();
   }
@@ -319,9 +498,16 @@ export function useGameReview({
     [initialFen, history, openingBook],
   );
 
+  const bestAnalyses = useMemo(
+    () => [...deep, ...(preview === null ? [] : [preview])].reduce(withAnalysis, settled),
+    [settled, deep, preview],
+  );
+
+  // So da passada rapida: misturar profundidades mudaria o CPL de um lance
+  // conforme o jogador navegasse (ADR-032).
   const reviews = useMemo(
-    () => buildMoveReviews(history, analyses, { forcedPlies, openingsByPly: openings }),
-    [history, analyses, forcedPlies, openings],
+    () => buildMoveReviews(history, settled, { forcedPlies, openingsByPly: openings }),
+    [history, settled, forcedPlies, openings],
   );
 
   const classificationByPly = useMemo(
@@ -331,7 +517,8 @@ export function useGameReview({
 
   return {
     status,
-    analyses,
+    analyses: settled,
+    bestAnalyses,
     reviews,
     classificationByPly,
     openings,
