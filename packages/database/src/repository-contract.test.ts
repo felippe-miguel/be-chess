@@ -20,7 +20,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeDb, createDb } from './client.js';
 import { DrizzleGameRepository } from './drizzle-game-repository.js';
 import { InMemoryGameRepository } from './in-memory-game-repository.js';
-import type { GameRepository } from './repository.js';
+import type { AccountRepository, GameRepository } from './repository.js';
+
+type Repository = GameRepository & AccountRepository;
 
 const FEN_AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 
@@ -76,22 +78,70 @@ function buildState(overrides: Partial<GameStateFields> = {}): GameStateFields {
  */
 export function defineGameRepositoryContract(
   label: string,
-  createRepository: (() => GameRepository | Promise<GameRepository>) | null,
+  createRepository: (() => Repository | Promise<Repository>) | null,
   teardown?: () => Promise<void>,
 ): void {
   const describeFn = createRepository === null ? describe.skip : describe;
 
   describeFn(`GameRepository — contrato (${label})`, () => {
-    let repository: GameRepository;
+    let repository: Repository;
 
     beforeAll(async () => {
-      repository = await (
-        createRepository as () => GameRepository | Promise<GameRepository>
-      )();
+      repository = await (createRepository as () => Repository | Promise<Repository>)();
     });
 
     afterAll(async () => {
       await teardown?.();
+    });
+
+    // E-mail unico por teste: o banco real guarda o que os testes anteriores gravaram.
+    const newEmail = () => `${randomUUID()}@teste.local`;
+
+    it('registra uma conta, recusa o e-mail repetido e a encontra', async () => {
+      const email = newEmail();
+      const account = await repository.registerAccount(email, 'hash-1', null);
+      expect(account?.email).toBe(email);
+
+      expect(await repository.registerAccount(email, 'hash-2', null)).toBeNull();
+      expect(await repository.findAccountByEmail(email)).toEqual({
+        ...account,
+        passwordHash: 'hash-1',
+      });
+      expect(await repository.findAccountByEmail(newEmail())).toBeNull();
+    });
+
+    it('o registro adota o jogador anonimo com as partidas, e so uma vez', async () => {
+      const anonymousId = randomUUID();
+      await repository.upsertPlayer(anonymousId);
+      const game = await repository.createGame(anonymousId, buildSeed());
+
+      const owner = await repository.registerAccount(newEmail(), 'h', anonymousId);
+      expect(owner?.id).toBe(anonymousId);
+      expect(await repository.findGame(anonymousId, game.id)).not.toBeNull();
+
+      const second = await repository.registerAccount(newEmail(), 'h', anonymousId);
+      expect(second?.id).not.toBe(anonymousId);
+    });
+
+    it('id anonimo desconhecido nao e adotado', async () => {
+      const unknown = randomUUID();
+      const account = await repository.registerAccount(newEmail(), 'h', unknown);
+      expect(account?.id).not.toBe(unknown);
+    });
+
+    it('sessao vale ate vencer ou ser apagada', async () => {
+      const account = await repository.registerAccount(newEmail(), 'h', null);
+      const token = randomUUID();
+      const expiresAt = new Date('2030-01-01T00:00:00Z');
+      await repository.createSession(token, account!.id, expiresAt);
+
+      const before = new Date('2029-12-31T00:00:00Z');
+      expect(await repository.findSessionAccount(token, before)).toEqual(account);
+      expect(await repository.findSessionAccount(token, expiresAt)).toBeNull();
+      expect(await repository.findSessionAccount(randomUUID(), before)).toBeNull();
+
+      await repository.deleteSession(token);
+      expect(await repository.findSessionAccount(token, before)).toBeNull();
     });
 
     it('cria uma partida e a rele em seguida', async () => {

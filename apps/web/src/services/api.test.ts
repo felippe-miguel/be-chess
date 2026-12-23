@@ -37,11 +37,37 @@ function makeGame(overrides: Partial<GameDto> = {}): GameDto {
 }
 
 describe('createApiClient', () => {
-  it('sends x-player-id and content-type headers on a request with a body', async () => {
+  const account = { id: PLAYER_ID, email: 'ana@teste.local' };
+  const credentials = { email: account.email, password: 'senha-de-teste' };
+
+  it('register sends the legacy anonymous id, login does not', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(200, { account }));
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
+
+    expect(await client.register(credentials)).toEqual(account);
+    await client.login(credentials);
+
+    const calls = fetchImpl.mock.calls as unknown as [string, RequestInit][];
+    expect(calls[0]?.[0]).toBe('/api/v1/auth/register');
+    expect(calls[0]?.[1].headers).toHaveProperty('x-player-id', PLAYER_ID);
+    expect(calls[1]?.[0]).toBe('/api/v1/auth/login');
+    expect(calls[1]?.[1].headers).not.toHaveProperty('x-player-id');
+  });
+
+  it('me returns null without a session', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(401, { error: { code: 'UNAUTHENTICATED', message: 'x' } }),
+    );
+    const client = createApiClient({ legacyPlayerId: null, fetchImpl });
+
+    expect(await client.me()).toBeNull();
+  });
+
+  it('sends the content-type header on a request with a body', async () => {
     const game = makeGame();
     const body: GameWithMoves = { game, moves: [], serverNow: SERVER_NOW };
     const fetchImpl = vi.fn(async () => jsonResponse(201, body));
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     await client.createGame({ opponentType: 'human' });
 
@@ -50,14 +76,14 @@ describe('createApiClient', () => {
     expect(url).toBe('/api/v1/games');
     expect(init.method).toBe('POST');
     const headers = init.headers as Record<string, string>;
-    expect(headers['x-player-id']).toBe(PLAYER_ID);
+    expect(headers['x-player-id']).toBeUndefined();
     expect(headers['content-type']).toBe('application/json');
     expect(init.body).toBe(JSON.stringify({ opponentType: 'human' }));
   });
 
-  it('sends only x-player-id on a GET request without a body', async () => {
+  it('sends no identity or content-type header on a GET request', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(200, { games: [] }));
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     await client.listGames();
 
@@ -65,13 +91,12 @@ describe('createApiClient', () => {
     expect(url).toBe('/api/v1/games');
     expect(init.method).toBe('GET');
     const headers = init.headers as Record<string, string>;
-    expect(headers['x-player-id']).toBe(PLAYER_ID);
-    expect(headers['content-type']).toBeUndefined();
+    expect(headers).toEqual({});
   });
 
   it('includes limit and offset as query params', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(200, { games: [] }));
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     await client.listGames({ limit: 10, offset: 5 });
 
@@ -92,7 +117,7 @@ describe('createApiClient', () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse(201, { move, game, serverNow: SERVER_NOW }),
     );
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     const result = await client.appendMove('game-1', { uci: 'e2e4', expectedPly: 1 });
 
@@ -108,7 +133,7 @@ describe('createApiClient', () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse(200, { game, moves: [], serverNow: SERVER_NOW }),
     );
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     await client.truncateMoves('game-1', 3);
 
@@ -119,7 +144,7 @@ describe('createApiClient', () => {
 
   it('exportPgn returns the pgn string from the response', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(200, { pgn: '1. e4 e5' }));
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     const pgn = await client.exportPgn('game-1');
 
@@ -131,7 +156,7 @@ describe('createApiClient', () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse(201, { game, moves: [], serverNow: SERVER_NOW }),
     );
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     await client.importPgn({ pgn: '1. e4 e5' });
 
@@ -146,7 +171,7 @@ describe('createApiClient', () => {
         error: { code: 'GAME_NOT_FOUND', message: 'Partida nao encontrada.' },
       }),
     );
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     const result = await client.findGame('missing-game');
 
@@ -157,7 +182,7 @@ describe('createApiClient', () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse(500, { error: { code: 'INTERNAL', message: 'Erro interno.' } }),
     );
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     await expect(client.findGame('game-1')).rejects.toBeInstanceOf(ApiError);
   });
@@ -166,7 +191,7 @@ describe('createApiClient', () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse(409, { error: { code: 'PLY_CONFLICT', message: 'Conflito de ply.' } }),
     );
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     try {
       await client.appendMove('game-1', { uci: 'e2e4', expectedPly: 1 });
@@ -180,24 +205,22 @@ describe('createApiClient', () => {
 
   it('falls back to a generic ApiError when the error body is not the expected envelope', async () => {
     const fetchImpl = vi.fn(async () => new Response('not json', { status: 500 }));
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     await expect(client.listGames()).rejects.toMatchObject({
       status: 500,
     });
   });
 
-  it('deleteGame issues a DELETE with the player header and no body', async () => {
+  it('deleteGame issues a DELETE with no body', async () => {
     const fetchImpl = vi.fn(async () => new Response(null, { status: 204 }));
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     await client.deleteGame('game-1');
 
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('/api/v1/games/game-1');
     expect(init.method).toBe('DELETE');
-    const headers = init.headers as Record<string, string>;
-    expect(headers['x-player-id']).toBe(PLAYER_ID);
     expect(init.body).toBeUndefined();
   });
 
@@ -207,7 +230,7 @@ describe('createApiClient', () => {
         error: { code: 'GAME_NOT_FOUND', message: 'Partida nao encontrada.' },
       }),
     );
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     await expect(client.deleteGame('missing-game')).resolves.toBeUndefined();
   });
@@ -216,7 +239,7 @@ describe('createApiClient', () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse(500, { error: { code: 'INTERNAL', message: 'Erro interno.' } }),
     );
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     await expect(client.deleteGame('game-1')).rejects.toBeInstanceOf(ApiError);
   });
@@ -226,7 +249,7 @@ describe('createApiClient', () => {
     const fetchImpl = vi.fn(async () => {
       throw networkError;
     });
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     await expect(client.listGames()).rejects.toBe(networkError);
   });
@@ -236,7 +259,7 @@ describe('createApiClient', () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse(200, { game, moves: [], serverNow: SERVER_NOW }),
     );
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     const result = await client.claimTimeout('game-1');
 
@@ -252,7 +275,7 @@ describe('createApiClient', () => {
         error: { code: 'NO_FLAG_FALL', message: 'Ainda havia tempo.' },
       }),
     );
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     const result = await client.claimTimeout('game-1');
 
@@ -263,7 +286,7 @@ describe('createApiClient', () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse(500, { error: { code: 'INTERNAL', message: 'Erro interno.' } }),
     );
-    const client = createApiClient({ playerId: PLAYER_ID, fetchImpl });
+    const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     await expect(client.claimTimeout('game-1')).rejects.toBeInstanceOf(ApiError);
   });

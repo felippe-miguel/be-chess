@@ -5,10 +5,11 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
+import { AccountView } from './features/account/AccountView.js';
 import { GamesHistoryView } from './features/history/GamesHistoryView.js';
 import { useHashRoute } from './features/navigation/useHashRoute.js';
 import { GameView } from './features/game/GameView.js';
-import { createApiClient } from './services/api.js';
+import { createApiClient, type AccountDto } from './services/api.js';
 import { clearActiveGameId, writeActiveGameId } from './services/activeGame.js';
 
 export function App() {
@@ -29,6 +30,19 @@ export function App() {
   // teria nenhum efeito visivel. Nao e um acidente — e o mecanismo por tras
   // de `openSavedGame`.
   const [gameViewKey, setGameViewKey] = useState(0);
+
+  // `undefined` enquanto a sessao e consultada: o boot do `GameView` precisa
+  // saber se ha conta antes de decidir o que retomar.
+  const [account, setAccount] = useState<AccountDto | null | undefined>(undefined);
+
+  useEffect(() => {
+    client
+      .me()
+      .then(setAccount)
+      .catch(() => {
+        setAccount(null);
+      });
+  }, [client]);
 
   function openSavedGame(id: string): void {
     writeActiveGameId(id);
@@ -62,6 +76,31 @@ export function App() {
     setGameViewKey((value) => value + 1);
   }
 
+  if (account === undefined) {
+    return <p className="history-empty">Carregando...</p>;
+  }
+
+  // O historico e da conta: sem ela, a rota cai na tela de entrar.
+  if (route.name === 'account' || (route.name === 'history' && account === null)) {
+    return (
+      <AccountView
+        client={client}
+        account={account}
+        onSignedIn={(signedIn) => {
+          setAccount(signedIn);
+          if (route.name === 'account') {
+            backToGame();
+          }
+        }}
+        onSignedOut={() => {
+          clearActiveGameId();
+          setAccount(null);
+        }}
+        onBack={backToGame}
+      />
+    );
+  }
+
   if (route.name === 'history') {
     return (
       <GamesHistoryView
@@ -73,5 +112,15 @@ export function App() {
     );
   }
 
-  return <GameView key={gameViewKey} client={client} onOpenHistory={openHistory} />;
+  return (
+    <GameView
+      key={gameViewKey}
+      client={client}
+      signedIn={account !== null}
+      onOpenHistory={openHistory}
+      onOpenAccount={() => {
+        navigate({ name: 'account' });
+      }}
+    />
+  );
 }

@@ -8,9 +8,9 @@ Plataforma de xadrez com foco em **análise de partidas, aprendizado e evoluçã
 
 ✅ **Review com classificação de lances entregue.** O jogo é totalmente jogável
 no front-end ("hot-seat" e **contra o computador**, com Stockfish em WASM e
-nível de dificuldade selecionável), as partidas são **persistidas no
-PostgreSQL** (a partida em andamento é retomada ao recarregar a página, e há uma
-tela de histórico) e existe **relógio de xadrez** com bullet 1+0, blitz 3+2 e
+nível de dificuldade selecionável), as partidas de quem tem **conta** são
+**persistidas no PostgreSQL** (a partida em andamento é retomada ao recarregar a
+página, e há uma tela de histórico) e existe **relógio de xadrez** com bullet 1+0, blitz 3+2 e
 rápida 10+0.
 
 A **análise de partidas** roda no próprio navegador: gráfico de avaliação
@@ -23,10 +23,9 @@ material perdido.
 
 Ainda não existem: explicações de erro posicional e dashboard do jogador.
 
-O tabuleiro **continua jogável com a API desligada**; nesse caso o rodapé
-mostra "Sem salvar (offline)" e o jogo segue funcionando (ADR-004). A exceção
-é a partida **com relógio**: o servidor é a autoridade sobre o tempo
-(ADR-017), então ela exige a API no ar.
+O tabuleiro **continua jogável sem conta ou com a API desligada**; nesses casos
+nada é salvo (ADR-004, ADR-039). Relógio também não há: o servidor é a
+autoridade sobre o tempo (ADR-017).
 
 O estado detalhado de cada feature, o que está pendente e os próximos passos
 estão em [`PLAN.md`](./PLAN.md). A visão completa e o escopo funcional estão em
@@ -235,8 +234,11 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   Por isso partida cronometrada **exige a API no ar** — sem ela, o tabuleiro
   não aceita lances novos até a sincronização voltar.
 
-- **Partida salva automaticamente**: cada lance é sincronizado com a API. O
-  rodapé mostra "Partida salva" / "Salvando..." / "Sem salvar (offline)".
+- **Conta**: "Entrar para salvar", no rodapé, abre `#/conta` para entrar ou
+  criar uma conta com e-mail e senha (ADR-039). Criar a conta leva junto as
+  partidas que este navegador salvou antes de as contas existirem.
+- **Partida salva automaticamente**: com a conta aberta, cada lance é
+  sincronizado com a API. O rodapé mostra "Partida salva" / "Salvando..." / "Sem salvar (offline)".
   Recarregar a página retoma a partida no mesmo ponto, com modo, lado e
   nível restaurados.
 - **Partidas salvas**: o botão no rodapé abre `#/partidas`, com o histórico

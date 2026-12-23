@@ -136,12 +136,16 @@ export function flaggedColorFromResult(
 export function describeMissingClock(
   hasTimeControl: boolean,
   apiOnline: boolean,
+  signedIn: boolean,
 ): string {
   if (!hasTimeControl) {
     return 'Esta partida nao tem relogio. Escolha um controle de tempo na aba "Novo jogo" — trocar reinicia a partida.';
   }
   if (!apiOnline) {
     return 'O relogio e mantido pelo servidor: sem a API no ar, nao ha contagem.';
+  }
+  if (!signedIn) {
+    return 'O relogio e mantido pelo servidor: entre na sua conta para ter contagem.';
   }
   return 'Sincronizando o relogio com o servidor...';
 }

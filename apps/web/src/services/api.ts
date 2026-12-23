@@ -6,7 +6,7 @@
  * `fetchImpl` e injetavel (default `globalThis.fetch`) para que este modulo
  * seja testavel em Node puro, sem servidor de verdade.
  */
-import { getOrCreatePlayerId } from './playerId.js';
+import { readLegacyPlayerId } from './playerId.js';
 
 export type OpponentType = 'human' | 'engine';
 export type PlayerColor = 'w' | 'b';
@@ -116,7 +116,22 @@ export class ApiError extends Error {
   }
 }
 
+export interface AccountDto {
+  id: string;
+  email: string;
+}
+
+export interface Credentials {
+  email: string;
+  password: string;
+}
+
 export interface ApiClient {
+  /** Conta da sessao corrente; `null` quando nao ha sessao (401). */
+  me(): Promise<AccountDto | null>;
+  register(credentials: Credentials): Promise<AccountDto>;
+  login(credentials: Credentials): Promise<AccountDto>;
+  logout(): Promise<void>;
   createGame(input: CreateGameBody): Promise<GameWithMoves>;
   listGames(options?: { limit?: number; offset?: number }): Promise<GameDto[]>;
   /** `null` quando a partida nao existe (404) — ausencia nao e erro. */
@@ -147,8 +162,11 @@ export interface ApiClient {
 export interface CreateApiClientOptions {
   /** @default '/api/v1' */
   baseUrl?: string;
-  /** @default getOrCreatePlayerId() */
-  playerId?: string;
+  /**
+   * Id anonimo de antes das contas, enviado so no registro (ADR-039).
+   * @default readLegacyPlayerId()
+   */
+  legacyPlayerId?: string | null;
   /** @default globalThis.fetch — e o que torna isto testavel em Node */
   fetchImpl?: typeof fetch;
 }
@@ -172,14 +190,16 @@ function isErrorEnvelope(value: unknown): value is ErrorEnvelope {
 
 export function createApiClient(options: CreateApiClientOptions = {}): ApiClient {
   const baseUrl = options.baseUrl ?? '/api/v1';
-  const playerId = options.playerId ?? getOrCreatePlayerId();
+  const legacyPlayerId =
+    options.legacyPlayerId === undefined ? readLegacyPlayerId() : options.legacyPlayerId;
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
 
   async function request<T>(
     path: string,
-    init: { method?: string; body?: unknown } = {},
+    init: { method?: string; body?: unknown; headers?: Record<string, string> } = {},
   ): Promise<T> {
-    const headers: Record<string, string> = { 'x-player-id': playerId };
+    // A sessao vai no cookie, que o navegador anexa sozinho (mesma origem).
+    const headers: Record<string, string> = { ...init.headers };
     const requestInit: RequestInit = {
       method: init.method ?? 'GET',
       headers,
@@ -219,6 +239,41 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
   }
 
   return {
+    async me(): Promise<AccountDto | null> {
+      try {
+        const { account } = await request<{ account: AccountDto }>('/auth/me');
+        return account;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          return null;
+        }
+        throw error;
+      }
+    },
+
+    async register(credentials: Credentials): Promise<AccountDto> {
+      const { account } = await request<{ account: AccountDto }>('/auth/register', {
+        method: 'POST',
+        body: credentials,
+        ...(legacyPlayerId === null
+          ? {}
+          : { headers: { 'x-player-id': legacyPlayerId } }),
+      });
+      return account;
+    },
+
+    async login(credentials: Credentials): Promise<AccountDto> {
+      const { account } = await request<{ account: AccountDto }>('/auth/login', {
+        method: 'POST',
+        body: credentials,
+      });
+      return account;
+    },
+
+    async logout(): Promise<void> {
+      await request<void>('/auth/logout', { method: 'POST' });
+    },
+
     async createGame(input: CreateGameBody): Promise<GameWithMoves> {
       return request<GameWithMoves>('/games', { method: 'POST', body: input });
     },

@@ -24,11 +24,13 @@ import {
   type OpponentType,
 } from '@chesslab/game-domain';
 import type { Color, GameOutcome } from '@chesslab/chess-core';
-import type { GameRepository } from '@chesslab/database';
+import type { AccountRepository, GameRepository } from '@chesslab/database';
+import { requireAccount } from '../auth/session.js';
 import { HttpError } from '../http-error.js';
+import { parseOrThrow } from '../parse.js';
 
 export interface GameRoutesOptions {
-  repository: GameRepository;
+  repository: GameRepository & AccountRepository;
 }
 
 // --- DTOs de resposta (camelCase, datas como string ISO 8601) -------------
@@ -115,29 +117,6 @@ function toMoveDto(move: MoveRecord): MoveDto {
   };
 }
 
-// --- Identidade do jogador (ADR-011) ---------------------------------------
-//
-// O header `x-player-id` IDENTIFICA o jogador, nao o AUTENTICA: qualquer
-// cliente pode enviar o id de outro jogador e a API nao tem, nesta fase,
-// como detectar isso. E uma limitacao aceita pelo ADR-011 — autenticacao de
-// verdade e tarefa da Fase 6.
-
-const playerIdHeaderSchema = z.string().uuid();
-
-function getPlayerId(request: FastifyRequest): string {
-  const header = request.headers['x-player-id'];
-  const value = Array.isArray(header) ? header[0] : header;
-  const result = playerIdHeaderSchema.safeParse(value);
-  if (!result.success) {
-    throw new HttpError(
-      400,
-      'INVALID_PLAYER_ID',
-      'Header "x-player-id" ausente ou nao e um UUID valido.',
-    );
-  }
-  return result.data;
-}
-
 // --- Traducao de erro do dominio para o envelope HTTP ----------------------
 
 const DOMAIN_ERROR_STATUS: Record<DomainErrorCode, number> = {
@@ -168,15 +147,6 @@ function throwDomainError(request: FastifyRequest, error: DomainError): never {
     );
   }
   throw new HttpError(DOMAIN_ERROR_STATUS[error.code], error.code, error.message);
-}
-
-/** Valida `data` contra `schema`; em falha, lanca 400 `VALIDATION_ERROR` com mensagem legivel. */
-function parseOrThrow<T>(schema: z.ZodType<T>, data: unknown): T {
-  const result = schema.safeParse(data);
-  if (!result.success) {
-    throw new HttpError(400, 'VALIDATION_ERROR', z.prettifyError(result.error));
-  }
-  return result.data;
 }
 
 // --- Schemas de entrada ------------------------------------------------
@@ -234,9 +204,14 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
 ) => {
   const { repository } = opts;
 
+  // Toda rota daqui exige sessao, e a partida so existe para o dono (ADR-039).
+  async function getPlayerId(request: FastifyRequest): Promise<string> {
+    return (await requireAccount(repository, request)).id;
+  }
+
   fastify.post('/games', async (request, reply) => {
     const now = new Date();
-    const playerId = getPlayerId(request);
+    const playerId = await getPlayerId(request);
     const body = parseOrThrow(createGameBodySchema, request.body);
 
     const prepared = prepareGame({
@@ -250,7 +225,6 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
       throwDomainError(request, prepared.error);
     }
 
-    await repository.upsertPlayer(playerId);
     const game = await repository.createGame(playerId, prepared.value);
 
     reply.status(201);
@@ -258,7 +232,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
   });
 
   fastify.get('/games', async (request) => {
-    const playerId = getPlayerId(request);
+    const playerId = await getPlayerId(request);
     const query = parseOrThrow(listGamesQuerySchema, request.query);
 
     const games = await repository.listGames(playerId, {
@@ -271,7 +245,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
 
   fastify.get<{ Params: GameIdParams }>('/games/:id', async (request, reply) => {
     const now = new Date();
-    const playerId = getPlayerId(request);
+    const playerId = await getPlayerId(request);
     const found = await repository.findGame(playerId, request.params.id);
     if (found === null) {
       throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
@@ -287,7 +261,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
 
   fastify.post<{ Params: GameIdParams }>('/games/:id/moves', async (request, reply) => {
     const now = new Date();
-    const playerId = getPlayerId(request);
+    const playerId = await getPlayerId(request);
     const body = parseOrThrow(appendMoveBodySchema, request.body);
 
     const found = await repository.findGame(playerId, request.params.id);
@@ -347,7 +321,6 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
       throwDomainError(request, appended.error);
     }
 
-    await repository.upsertPlayer(playerId);
     const persisted = await repository.appendMove(
       game.id,
       appended.value.move,
@@ -376,7 +349,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
 
   fastify.delete<{ Params: GameIdParams }>('/games/:id/moves', async (request, reply) => {
     const now = new Date();
-    const playerId = getPlayerId(request);
+    const playerId = await getPlayerId(request);
     const query = parseOrThrow(truncateMovesQuerySchema, request.query);
 
     const found = await repository.findGame(playerId, request.params.id);
@@ -390,7 +363,6 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
       throwDomainError(request, truncated.error);
     }
 
-    await repository.upsertPlayer(playerId);
     await repository.truncateMoves(game.id, query.fromPly, truncated.value.state);
 
     const refreshed = await repository.findGame(playerId, game.id);
@@ -411,7 +383,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
   // partida de outro jogador — devolver 403 revelaria que o id existe, so
   // que pertence a outra pessoa.
   fastify.delete<{ Params: GameIdParams }>('/games/:id', async (request, reply) => {
-    const playerId = getPlayerId(request);
+    const playerId = await getPlayerId(request);
     const deleted = await repository.deleteGame(playerId, request.params.id);
     if (!deleted) {
       throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
@@ -423,7 +395,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
 
   fastify.post('/games/import', async (request, reply) => {
     const now = new Date();
-    const playerId = getPlayerId(request);
+    const playerId = await getPlayerId(request);
     const body = parseOrThrow(importGameBodySchema, request.body);
 
     const imported = importPgn(body.pgn, {
@@ -435,7 +407,6 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
       throwDomainError(request, imported.error);
     }
 
-    await repository.upsertPlayer(playerId);
     const { game, moves } = await repository.importGame(
       playerId,
       imported.value.seed,
@@ -457,7 +428,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
   // deixou o status `finished`.
   fastify.post<{ Params: GameIdParams }>('/games/:id/timeout', async (request, reply) => {
     const now = new Date();
-    const playerId = getPlayerId(request);
+    const playerId = await getPlayerId(request);
 
     const found = await repository.findGame(playerId, request.params.id);
     if (found === null) {
@@ -485,7 +456,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
   });
 
   fastify.get<{ Params: GameIdParams }>('/games/:id/pgn', async (request, reply) => {
-    const playerId = getPlayerId(request);
+    const playerId = await getPlayerId(request);
     const found = await repository.findGame(playerId, request.params.id);
     if (found === null) {
       throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');

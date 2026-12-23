@@ -252,6 +252,8 @@ foi resolvida pelo ADR-023.
 
 ## ADR-011 — Identidade do jogador é um UUID local, sem autenticação
 
+> Substituída pela ADR-039.
+
 **Contexto.** A M3 persiste partidas, mas autenticação só entra na Fase 6. Ainda
 assim, `games` precisa de um dono desde a primeira migration — a alternativa é
 uma migration de dados depois.
@@ -1231,6 +1233,36 @@ viver, e nenhum selo nos lances do ramo.
 
 **Descartado.** Árvore com vários ramos e variantes na lista de lances, e
 persistir variantes: esperam o uso pedir.
+
+## ADR-039 — Conta por e-mail e senha, com sessão guardada no banco
+
+**Contexto.** O `x-player-id` da ADR-011 identificava sem autenticar: quem
+soubesse o UUID de outro lia e alterava as partidas dele. A M9 também precisa
+que o histórico pertença a alguém, e não a um `localStorage`.
+
+**Decisão.** Conta com e-mail e senha (scrypt do próprio Node). O login cria um
+token aleatório, entregue em cookie `httpOnly` `SameSite=Lax`; a tabela
+`sessions` guarda o SHA-256 dele, com validade de 30 dias. Todas as rotas de
+partida exigem sessão. Sem conta o tabuleiro continua jogável, só não salva.
+
+No registro, o navegador manda o antigo `x-player-id` uma última vez: se for de
+um jogador ainda sem conta, é ele que ganha a credencial, e as partidas vão
+junto.
+
+**Por que não cookie assinado.** Era o plano original, mas exige um segredo no
+deploy: com o repositório público não há default seguro, e gerar um no boot
+derrubaria as sessões a cada atualização. A tabela custa uma consulta por
+requisição, não pede configuração e faz o logout revogar de verdade.
+
+**Limites aceitos.** Sem verificação de e-mail, recuperação de senha ou limite
+de tentativas de login. O cookie só é `Secure` quando a requisição chega por
+HTTPS, então na rede local em HTTP a senha e a sessão trafegam abertas. Só o
+navegador em que a conta é criada leva as partidas anônimas. O registro é
+aberto a quem alcançar a API, e quem souber um UUID anônimo ainda sem conta
+pode adotá-lo, o que já era verdade antes.
+
+**Descartado.** OAuth, `@fastify/cookie` e biblioteca de autenticação: um cookie
+e um hash cabem no que o Node já traz.
 
 ## Decisões pendentes
 

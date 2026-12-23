@@ -198,9 +198,17 @@ export interface GameViewProps {
   client: ApiClient;
   /** Navega para a tela de historico de partidas (ver `App.tsx`, ADR-015). */
   onOpenHistory(): void;
+  onOpenAccount(): void;
+  /** Sem conta se joga, mas nada vai para o servidor (ADR-039). */
+  signedIn: boolean;
 }
 
-export function GameView({ client, onOpenHistory }: GameViewProps) {
+export function GameView({
+  client,
+  onOpenHistory,
+  onOpenAccount,
+  signedIn,
+}: GameViewProps) {
   const game = useChessGame();
   const apiStatus = useApiHealth();
 
@@ -268,7 +276,7 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   const persistence = useGamePersistence({
     game,
     client,
-    enabled: apiStatus === 'online',
+    enabled: apiStatus === 'online' && signedIn,
   });
   const persistenceRef = useRef(persistence);
   persistenceRef.current = persistence;
@@ -472,7 +480,10 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   // retomar ou desistir por agora) vive em `decideBoot` (`bootPersistence.ts`,
   // ADR-008) - extraida de proposito para ser testavel fora do React.
   useEffect(() => {
-    const bootDecision = decideBoot(apiStatus, bootHandledRef.current);
+    const bootDecision = decideBoot(
+      signedIn ? apiStatus : 'offline',
+      bootHandledRef.current,
+    );
     if (bootDecision === 'wait') {
       return;
     }
@@ -753,6 +764,7 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
                   {describeMissingClock(
                     timeControlPresetId !== 'none',
                     apiStatus === 'online',
+                    signedIn,
                   )}
                 </p>
               )}
@@ -848,6 +860,9 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
         <footer className="api-status">
           <button type="button" className="history-link" onClick={onOpenHistory}>
             Partidas salvas
+          </button>
+          <button type="button" className="history-link" onClick={onOpenAccount}>
+            {signedIn ? 'Conta' : 'Entrar para salvar'}
           </button>
           <span>
             {[apiStatusText(apiStatus), persistenceStatusText(persistence.status)]

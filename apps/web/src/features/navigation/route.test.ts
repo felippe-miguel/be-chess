@@ -77,6 +77,7 @@ describe('round-trip parseRoute(routeToHash(route))', () => {
   const routes: Route[] = [
     { name: 'game' },
     { name: 'history' },
+    { name: 'account' },
     { name: 'savedGame', id: 'abc-123' },
     { name: 'savedGame', id: 'id com espaco & caracteres/estranhos' },
   ];
