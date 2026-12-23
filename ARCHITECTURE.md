@@ -1209,6 +1209,29 @@ quando ela responde. O intervalo levava o tabuleiro novo para a partida antiga.
 **Limite aceito.** Exportar uma partida importada não devolve nomes nem resultado
 declarado. Relógio (`[%clk]`) é aceito e ignorado.
 
+## ADR-038 — A linha alternativa é um ramo linear, à parte da partida e sem classificação
+
+**Contexto.** No review faltava jogar outro lance e ver como teria sido (M11).
+
+**Decisão.** Um ramo só, linear e em memória, preso ao histórico e ao ply de
+onde saiu. A partida (`useChessGame`) não é tocada. Ele começa pelo tabuleiro,
+numa posição passada ou numa partida encerrada, ou pelo botão de um candidato;
+no fim de uma partida em andamento o lance no tabuleiro continua sendo de
+verdade. A posição do ramo tem engine própria e cache por FEN.
+
+**Justificativa.** Ramo dentro do histórico misturaria o que se salva com o que
+só se olha. A engine separada evita reescrever o laço do review, que já decide
+entre passada rápida e análise funda.
+
+**Consequência.** Navegar pela partida ou trocar de aba descarta o ramo. Um
+lance diferente no meio dele descarta o que vinha depois.
+
+**Limite aceito.** Um segundo worker do Stockfish na memória enquanto a aba
+viver, e nenhum selo nos lances do ramo.
+
+**Descartado.** Árvore com vários ramos e variantes na lista de lances, e
+persistir variantes: esperam o uso pedir.
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.
