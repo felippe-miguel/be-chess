@@ -1144,6 +1144,25 @@ chess.com caiu de 8,4% para 2,4% da altura.
 usar: chega mais perto (0,9%), mas vira uma reta quando a partida passa do teto,
 e seria uma segunda régua ao lado da dos rótulos.
 
+## ADR-035 — O resumo do lance desenha a seta do lance sob o mouse, mesmo na posição posterior
+
+**Contexto.** O resumo diz "♜e8 era melhor", mas achar a torre e a casa ficava
+por conta do leitor. O ADR-021 tinha descartado desenhar a alternativa sobre a
+posição posterior ao lance.
+
+**Decisão.** Passar o mouse no selo ou na frase de uma das linhas do resumo
+desenha a seta daquele lance, no lugar da seta atual, e tirar o mouse a
+devolve. Vale para o lance jogado e para o melhor. A seta fixa continua sendo a
+do melhor lance na posição exibida: o ADR-021 segue valendo para ela.
+
+**Justificativa.** A objeção do ADR-021 era a seta sem contexto. Aqui quem lê
+acabou de apontar para o nome do lance, e ela some com o mouse. O caso ruim
+também é menor do que parecia: a origem só fica vazia quando o melhor lance era
+da **mesma peça** que foi jogada.
+
+**Descartado.** Voltar o tabuleiro um lance durante o hover: as peças ficariam
+no lugar certo, mas o tabuleiro inteiro animaria a cada passada do mouse.
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.

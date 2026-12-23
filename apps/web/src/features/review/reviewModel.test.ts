@@ -731,12 +731,14 @@ describe('moveVerdicts', () => {
   it('puts the played move next to the better one, each with its own line', () => {
     expect(verdictsFor('a2a3', -120)).toEqual({
       played: {
+        uci: 'a2a3',
         san: 'a3',
         classification: 'mistake',
         cpWhitePov: -120,
         line: '1... e5 2. ♘c3',
       },
       better: {
+        uci: 'g1f3',
         san: 'Nf3',
         classification: 'best',
         cpWhitePov: 60,

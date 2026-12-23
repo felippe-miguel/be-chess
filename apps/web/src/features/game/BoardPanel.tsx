@@ -44,11 +44,11 @@ const LAST_MOVE_STYLE: CSSProperties = { backgroundColor: 'rgba(250, 204, 21, 0.
 const CHECK_STYLE: CSSProperties = { backgroundColor: 'rgba(239, 68, 68, 0.8)' };
 
 /**
- * Cor da seta do melhor lance. E uma so, e nao uma por categoria: a seta
- * sempre representa a mesma coisa — o que a engine jogaria na posicao da
- * tela. Quem varia por categoria e o selo, e aquele usa classe CSS.
+ * Cor da seta do review. E uma so, e nao uma por categoria: ha no maximo uma
+ * seta por vez, a do melhor lance ou a do lance apontado no painel. Quem varia
+ * por categoria e o selo, e aquele usa classe CSS.
  */
-const BEST_MOVE_ARROW_COLOR = 'rgba(96, 165, 250, 0.85)';
+const REVIEW_ARROW_COLOR = 'rgba(96, 165, 250, 0.85)';
 
 const NO_OVERLAY: BoardOverlay = { mark: null, arrow: null };
 
@@ -177,7 +177,7 @@ export function BoardPanel({
             {
               startSquare: arrow.from,
               endSquare: arrow.to,
-              color: BEST_MOVE_ARROW_COLOR,
+              color: REVIEW_ARROW_COLOR,
             },
           ],
     [arrow],

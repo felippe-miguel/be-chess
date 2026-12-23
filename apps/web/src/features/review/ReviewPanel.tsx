@@ -6,7 +6,7 @@
  *
  * Nenhum calculo aqui — tudo vem pronto de `useGameReview` e `reviewModel`.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { Fen, Uci } from '@chesslab/chess-core';
 
@@ -60,6 +60,14 @@ interface ReviewPanelProps {
   /** Candidato cuja seta esta no tabuleiro agora, ou null. */
   previewMove: Uci | null;
   onPreviewMoveChange: (previewMove: Uci | null) => void;
+  /** Lance do resumo sob o mouse. Precisa ser estavel: e dependencia de efeito. */
+  onHoverMoveChange: (hoverMove: MoveAtPly | null) => void;
+}
+
+/** Um lance preso ao ply em que a seta dele faz sentido. */
+export interface MoveAtPly {
+  readonly ply: number;
+  readonly uci: Uci;
 }
 
 export function ReviewPanel({
@@ -82,6 +90,7 @@ export function ReviewPanel({
   onShowBestMoveChange,
   previewMove,
   onPreviewMoveChange,
+  onHoverMoveChange,
 }: ReviewPanelProps) {
   const isRunning = status === 'running';
   const currentReview = reviews.find((review) => review.ply === viewPly);
@@ -207,9 +216,17 @@ export function ReviewPanel({
       <div className="review-verdicts">
         {verdicts !== null ? (
           <>
-            <VerdictRow verdict={verdicts.played} viewPly={viewedReview?.ply ?? 0} />
+            <VerdictRow
+              verdict={verdicts.played}
+              ply={viewedReview?.ply ?? 0}
+              onHoverMoveChange={onHoverMoveChange}
+            />
             {verdicts.better !== null ? (
-              <VerdictRow verdict={verdicts.better} viewPly={viewedReview?.ply ?? 0} />
+              <VerdictRow
+                verdict={verdicts.better}
+                ply={viewedReview?.ply ?? 0}
+                onHoverMoveChange={onHoverMoveChange}
+              />
             ) : null}
           </>
         ) : (
@@ -286,18 +303,53 @@ function formatAccuracy(accuracy: number): string {
   return `${accuracy.toFixed(1)}%`;
 }
 
-/** "e6 é um erro", com a avaliacao que o lance deixa e como a partida seguiria. */
-function VerdictRow({ verdict, viewPly }: { verdict: MoveVerdict; viewPly: number }) {
-  const { san, classification, cpWhitePov, line } = verdict;
+/**
+ * "e6 é um erro", com a avaliacao que o lance deixa e como a partida seguiria.
+ * Passar o mouse no selo ou na frase desenha a seta do lance no tabuleiro.
+ */
+function VerdictRow({
+  verdict,
+  ply,
+  onHoverMoveChange,
+}: {
+  verdict: MoveVerdict;
+  ply: number;
+  onHoverMoveChange: (hoverMove: MoveAtPly | null) => void;
+}) {
+  const { uci, san, classification, cpWhitePov, line } = verdict;
+
+  // Efeito, e nao direto nos eventos: navegar pelo teclado com o mouse parado
+  // aqui troca o lance da linha, ou a desmonta, sem disparar `mouseleave`.
+  const [isHovered, setIsHovered] = useState(false);
+  useEffect(() => {
+    if (!isHovered) {
+      return;
+    }
+    onHoverMoveChange({ ply, uci });
+    return () => {
+      onHoverMoveChange(null);
+    };
+  }, [isHovered, ply, uci, onHoverMoveChange]);
+
   return (
     <p className={`review-verdict class-badge-${classification}`}>
       <EvalChip cpWhitePov={cpWhitePov} />
-      <span className={`class-badge class-badge-${classification}`}>
-        <ClassificationIcon classification={classification} />
-      </span>
-      <span className="review-verdict-text">
-        {withFigurines(san, viewPly % 2 === 1 ? 'w' : 'b')}{' '}
-        {CLASSIFICATION_DISPLAY[classification].phrase}
+      <span
+        className="review-verdict-move"
+        onMouseEnter={() => {
+          setIsHovered(true);
+        }}
+        onMouseLeave={() => {
+          setIsHovered(false);
+        }}
+      >
+        <span className={`class-badge class-badge-${classification}`}>
+          <ClassificationIcon classification={classification} />
+        </span>
+        <span className="review-verdict-text">
+          {withFigurines(san, ply % 2 === 1 ? 'w' : 'b')}{' '}
+          {CLASSIFICATION_DISPLAY[classification].phrase}
+        </span>
       </span>
       <span className="review-candidate-line review-verdict-line" title={line}>
         {line}

@@ -392,6 +392,7 @@ export function analysisAtPly(
 
 /** Um lance do resumo: o jogado ou o que era melhor. */
 export interface MoveVerdict {
+  readonly uci: Uci;
   readonly san: San;
   readonly classification: MoveClassification;
   /** Avaliacao que o lance deixa, convencao das brancas. */
@@ -426,6 +427,7 @@ export function moveVerdicts(
   }
 
   const played: MoveVerdict = {
+    uci: review.uci,
     san: review.san,
     classification: review.classification,
     cpWhitePov: review.cpAfter,
@@ -442,6 +444,7 @@ export function moveVerdicts(
   return {
     played,
     better: {
+      uci: best.uci,
       san: best.san,
       classification: 'best',
       cpWhitePov: review.cpBefore,
