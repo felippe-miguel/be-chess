@@ -337,3 +337,13 @@ export function collectBestLines(infos: readonly EngineInfo[]): readonly EngineL
 
   return [...byMultiPv.values()].sort((a, b) => a.multipv - b.multipv);
 }
+
+/**
+ * `true` quando todas as linhas estao na mesma profundidade, isto e, quando a
+ * iteracao do aprofundamento fechou. No meio dela a linha 1 ja esta uma
+ * profundidade a frente das outras, e as avaliacoes nao sao comparaveis.
+ */
+export function isCompleteIteration(lines: readonly EngineLine[]): boolean {
+  const depth = lines[0]?.depth;
+  return depth !== undefined && lines.every((line) => line.depth === depth);
+}
