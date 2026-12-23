@@ -4,10 +4,12 @@ import {
   closeDb,
   createDb,
   DrizzleGameRepository,
+  type AccountRepository,
   type GameRepository,
 } from '@chesslab/database';
 import { healthRoutes } from './routes/health.js';
 import { gameRoutes } from './routes/games.js';
+import { authRoutes } from './routes/auth.js';
 import { loadConfig } from './config.js';
 
 interface ErrorEnvelope {
@@ -24,7 +26,7 @@ export interface BuildAppOptions {
    * do Fastify. Os testes injetam `InMemoryGameRepository` para nunca
    * depender de um Postgres rodando.
    */
-  repository?: GameRepository;
+  repository?: GameRepository & AccountRepository;
 }
 
 function resolveLoggerOptions(nodeEnv: string): boolean | Record<string, unknown> {
@@ -101,6 +103,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   });
 
   await app.register(healthRoutes, { prefix: '/api/v1', version: config.API_VERSION });
+  await app.register(authRoutes, { prefix: '/api/v1', repository });
   await app.register(gameRoutes, { prefix: '/api/v1', repository });
 
   return app;

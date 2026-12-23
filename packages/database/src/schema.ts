@@ -20,18 +20,36 @@ import type { Color, Fen, GameOutcome, San, Uci } from '@chesslab/chess-core';
 import type { GameEndReason } from '@chesslab/game-domain';
 
 /**
- * Jogador local, identificado por um UUID gerado no cliente (ADR-011).
+ * Jogador, com ou sem conta (ADR-039).
  *
- * `id` nao tem default no banco: e o cliente quem gera o UUID na primeira
- * visita e o envia em toda requisicao, entao a API faz upsert usando esse id
- * — gerar aqui seria descartado a cada upsert. Sem autenticacao nesta fase:
- * o id identifica, nao autentica.
+ * `id` nao tem default no banco: as linhas anonimas da ADR-011 nasceram com o
+ * UUID do cliente, e o registro reaproveita esse id para as partidas virem
+ * junto. `email` e `passwordHash` sao nulos juntos numa linha anonima.
  */
-export const players = pgTable('players', {
-  id: uuid('id').primaryKey(),
-  displayName: text('display_name'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const players = pgTable(
+  'players',
+  {
+    id: uuid('id').primaryKey(),
+    displayName: text('display_name'),
+    email: text('email'),
+    passwordHash: text('password_hash'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('players_email_idx').on(table.email)],
+);
+
+/** Sessao de login (ADR-039). Guarda o hash do token: o banco nao serve de cookie. */
+export const sessions = pgTable(
+  'sessions',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    playerId: uuid('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [index('sessions_player_id_idx').on(table.playerId)],
+);
 
 /**
  * Uma partida, seja contra outro humano (hot-seat) ou contra o Stockfish

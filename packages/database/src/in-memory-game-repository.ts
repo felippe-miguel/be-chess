@@ -7,6 +7,8 @@
  * `repository-contract.test.ts`: qualquer divergencia em relacao ao
  * `DrizzleGameRepository` e bug deste duble.
  */
+import { randomUUID } from 'node:crypto';
+
 import type {
   ClockState,
   GameId,
@@ -17,11 +19,22 @@ import type {
   PlayerId,
 } from '@chesslab/game-domain';
 
-import type { AppendMoveResult, GameRepository } from './repository.js';
+import type {
+  Account,
+  AccountRepository,
+  AppendMoveResult,
+  GameRepository,
+} from './repository.js';
 
 interface StoredGame {
   game: GameRecord;
   moves: MoveRecord[];
+}
+
+interface StoredPlayer {
+  displayName: string | null;
+  email: string | null;
+  passwordHash: string | null;
 }
 
 /** Copia defensiva de um `ClockState`: e um objeto, guardar referencia vazaria mutacao do chamador para o "banco". */
@@ -39,8 +52,9 @@ function cloneGame(game: GameRecord): GameRecord {
   return { ...game, timeControl: game.timeControl, clock: cloneClock(game.clock) };
 }
 
-export class InMemoryGameRepository implements GameRepository {
-  private readonly players = new Map<PlayerId, string | null>();
+export class InMemoryGameRepository implements GameRepository, AccountRepository {
+  private readonly players = new Map<PlayerId, StoredPlayer>();
+  private readonly sessions = new Map<string, { playerId: PlayerId; expiresAt: Date }>();
   private readonly games = new Map<GameId, StoredGame>();
   private nextGameId = 1;
 
@@ -52,8 +66,56 @@ export class InMemoryGameRepository implements GameRepository {
 
   async upsertPlayer(id: PlayerId, displayName: string | null = null): Promise<void> {
     if (!this.players.has(id)) {
-      this.players.set(id, displayName);
+      this.players.set(id, { displayName, email: null, passwordHash: null });
     }
+  }
+
+  async registerAccount(
+    email: string,
+    passwordHash: string,
+    anonymousId: PlayerId | null,
+  ): Promise<Account | null> {
+    if ((await this.findAccountByEmail(email)) !== null) {
+      return null;
+    }
+    const claimable =
+      anonymousId !== null && this.players.get(anonymousId)?.email === null;
+    const id = claimable ? anonymousId : randomUUID();
+    const displayName = this.players.get(id)?.displayName ?? null;
+    this.players.set(id, { displayName, email, passwordHash });
+    return { id, email };
+  }
+
+  async findAccountByEmail(
+    email: string,
+  ): Promise<(Account & { passwordHash: string }) | null> {
+    for (const [id, player] of this.players) {
+      if (player.email === email && player.passwordHash !== null) {
+        return { id, email, passwordHash: player.passwordHash };
+      }
+    }
+    return null;
+  }
+
+  async createSession(
+    tokenHash: string,
+    playerId: PlayerId,
+    expiresAt: Date,
+  ): Promise<void> {
+    this.sessions.set(tokenHash, { playerId, expiresAt });
+  }
+
+  async findSessionAccount(tokenHash: string, now: Date): Promise<Account | null> {
+    const session = this.sessions.get(tokenHash);
+    if (session === undefined || session.expiresAt <= now) {
+      return null;
+    }
+    const email = this.players.get(session.playerId)?.email ?? null;
+    return email === null ? null : { id: session.playerId, email };
+  }
+
+  async deleteSession(tokenHash: string): Promise<void> {
+    this.sessions.delete(tokenHash);
   }
 
   async createGame(playerId: PlayerId, seed: GameSeed): Promise<GameRecord> {

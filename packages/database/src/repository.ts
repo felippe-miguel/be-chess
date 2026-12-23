@@ -24,8 +24,36 @@ import type {
 export type AppendMoveResult =
   { ok: true; move: MoveRecord } | { ok: false; reason: 'ply_conflict' };
 
+/** Jogador com conta, como a API o expoe. */
+export interface Account {
+  id: PlayerId;
+  email: string;
+}
+
+/** Contas e sessoes (ADR-039). Senha e token chegam aqui ja em hash. */
+export interface AccountRepository {
+  /**
+   * Cria a conta. Se `anonymousId` for de um jogador sem conta, e ele que
+   * ganha a credencial (e as partidas vem junto). `null` = e-mail em uso.
+   */
+  registerAccount(
+    email: string,
+    passwordHash: string,
+    anonymousId: PlayerId | null,
+  ): Promise<Account | null>;
+
+  findAccountByEmail(email: string): Promise<(Account & { passwordHash: string }) | null>;
+
+  createSession(tokenHash: string, playerId: PlayerId, expiresAt: Date): Promise<void>;
+
+  /** Conta dona da sessao; `null` se o token nao existe ou venceu antes de `now`. */
+  findSessionAccount(tokenHash: string, now: Date): Promise<Account | null>;
+
+  deleteSession(tokenHash: string): Promise<void>;
+}
+
 export interface GameRepository {
-  /** Upsert por `id` (o id vem do cliente, ADR-011): nao sobrescreve um jogador existente. */
+  /** Jogador anonimo (ADR-011), que hoje so existe no historico: nao sobrescreve um existente. */
   upsertPlayer(id: PlayerId, displayName?: string | null): Promise<void>;
 
   /** Cria uma partida nova a partir de um `GameSeed` ja validado pelo dominio. */

@@ -1,55 +1,26 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { createMemoryStorage } from './storage.js';
-import { getOrCreatePlayerId, PLAYER_ID_KEY } from './playerId.js';
+import { PLAYER_ID_KEY, readLegacyPlayerId } from './playerId.js';
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ID = '11111111-1111-4111-8111-111111111111';
 
-describe('getOrCreatePlayerId', () => {
-  it('creates a valid UUID on the first call and persists it', () => {
+describe('readLegacyPlayerId', () => {
+  it('le o id gravado antes das contas', () => {
     const storage = createMemoryStorage();
-    const id = getOrCreatePlayerId(storage);
-    expect(id).toMatch(UUID_PATTERN);
-    expect(storage.getItem(PLAYER_ID_KEY)).toBe(id);
+    storage.setItem(PLAYER_ID_KEY, ID);
+    expect(readLegacyPlayerId(storage)).toBe(ID);
   });
 
-  it('is stable across calls', () => {
+  it('nao cria id num navegador novo', () => {
     const storage = createMemoryStorage();
-    const first = getOrCreatePlayerId(storage);
-    const second = getOrCreatePlayerId(storage);
-    expect(second).toBe(first);
+    expect(readLegacyPlayerId(storage)).toBeNull();
+    expect(storage.getItem(PLAYER_ID_KEY)).toBeNull();
   });
 
-  it('discards and replaces a corrupted stored value', () => {
+  it('ignora um valor corrompido', () => {
     const storage = createMemoryStorage();
     storage.setItem(PLAYER_ID_KEY, 'not-a-uuid');
-    const id = getOrCreatePlayerId(storage);
-    expect(id).toMatch(UUID_PATTERN);
-    expect(id).not.toBe('not-a-uuid');
-    expect(storage.getItem(PLAYER_ID_KEY)).toBe(id);
-  });
-});
-
-describe('getOrCreatePlayerId sem secure context', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  // Fora de secure context (HTTP simples, host que nao e localhost) o
-  // navegador nao expoe crypto.randomUUID — so getRandomValues. Ver o
-  // fallback em playerId.ts.
-  it('gera UUID v4 valido quando crypto.randomUUID nao existe', () => {
-    vi.stubGlobal('crypto', {
-      getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
-    });
-    expect(globalThis.crypto.randomUUID).toBeUndefined();
-
-    const storage = createMemoryStorage();
-    const id = getOrCreatePlayerId(storage);
-
-    expect(id).toMatch(UUID_PATTERN);
-    expect(id[14]).toBe('4');
-    expect('89ab').toContain(id[19]);
-    expect(storage.getItem(PLAYER_ID_KEY)).toBe(id);
+    expect(readLegacyPlayerId(storage)).toBeNull();
   });
 });

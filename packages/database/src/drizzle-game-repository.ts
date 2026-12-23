@@ -4,7 +4,9 @@
  * — inclusive o metadado de engine aninhado — e responsabilidade exclusiva
  * daqui.
  */
-import { and, asc, desc, eq, gte } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+
+import { and, asc, desc, eq, gt, gte, isNull } from 'drizzle-orm';
 import type {
   ClockState,
   EngineMetadata,
@@ -18,9 +20,14 @@ import type {
 } from '@chesslab/game-domain';
 
 import type { Database } from './client.js';
-import { gameMoves, games, players } from './schema.js';
+import { gameMoves, games, players, sessions } from './schema.js';
 import type { Game, GameMove } from './schema.js';
-import type { AppendMoveResult, GameRepository } from './repository.js';
+import type {
+  Account,
+  AccountRepository,
+  AppendMoveResult,
+  GameRepository,
+} from './repository.js';
 
 /** Codigo SQLSTATE do Postgres para violacao de unique constraint. */
 const UNIQUE_VIOLATION_SQLSTATE = '23505';
@@ -210,8 +217,70 @@ function rowToMoveRecord(row: GameMove): MoveRecord {
   };
 }
 
-export class DrizzleGameRepository implements GameRepository {
+export class DrizzleGameRepository implements GameRepository, AccountRepository {
   constructor(private readonly db: Database) {}
+
+  async registerAccount(
+    email: string,
+    passwordHash: string,
+    anonymousId: PlayerId | null,
+  ): Promise<Account | null> {
+    try {
+      if (anonymousId !== null) {
+        // O `is null` no proprio update impede tomar a conta de outra pessoa.
+        const [claimed] = await this.db
+          .update(players)
+          .set({ email, passwordHash })
+          .where(and(eq(players.id, anonymousId), isNull(players.email)))
+          .returning({ id: players.id });
+        if (claimed !== undefined) {
+          return { id: claimed.id, email };
+        }
+      }
+      const id = randomUUID();
+      await this.db.insert(players).values({ id, email, passwordHash });
+      return { id, email };
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  async findAccountByEmail(
+    email: string,
+  ): Promise<(Account & { passwordHash: string }) | null> {
+    const [row] = await this.db.select().from(players).where(eq(players.email, email));
+    if (row === undefined || row.passwordHash === null) {
+      return null;
+    }
+    return { id: row.id, email, passwordHash: row.passwordHash };
+  }
+
+  async createSession(
+    tokenHash: string,
+    playerId: PlayerId,
+    expiresAt: Date,
+  ): Promise<void> {
+    await this.db.insert(sessions).values({ tokenHash, playerId, expiresAt });
+  }
+
+  async findSessionAccount(tokenHash: string, now: Date): Promise<Account | null> {
+    const [row] = await this.db
+      .select({ id: players.id, email: players.email })
+      .from(sessions)
+      .innerJoin(players, eq(players.id, sessions.playerId))
+      .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)));
+    if (row === undefined || row.email === null) {
+      return null;
+    }
+    return { id: row.id, email: row.email };
+  }
+
+  async deleteSession(tokenHash: string): Promise<void> {
+    await this.db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
+  }
 
   async upsertPlayer(id: PlayerId, displayName: string | null = null): Promise<void> {
     await this.db

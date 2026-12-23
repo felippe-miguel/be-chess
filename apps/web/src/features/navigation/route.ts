@@ -5,7 +5,10 @@
  */
 
 export type Route =
-  { name: 'game' } | { name: 'history' } | { name: 'savedGame'; id: string };
+  | { name: 'game' }
+  | { name: 'history' }
+  | { name: 'account' }
+  | { name: 'savedGame'; id: string };
 
 /**
  * Interpreta `location.hash`. Aceita com ou sem `#` inicial, com ou sem `/`
@@ -23,6 +26,9 @@ export function parseRoute(hash: string): Route {
   if (segments.length === 0) {
     return { name: 'game' };
   }
+  if (segments.length === 1 && segments[0] === 'conta') {
+    return { name: 'account' };
+  }
   if (segments.length === 1 && segments[0] === 'partidas') {
     return { name: 'history' };
   }
@@ -39,6 +45,8 @@ export function routeToHash(route: Route): string {
       return '#/';
     case 'history':
       return '#/partidas';
+    case 'account':
+      return '#/conta';
     case 'savedGame':
       return `#/partidas/${encodeURIComponent(route.id)}`;
     default: {

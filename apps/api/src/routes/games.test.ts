@@ -49,6 +49,17 @@ interface MoveDto {
   clockRemainingMs: number | null;
 }
 
+/** Registra uma conta nova e devolve o cookie da sessao dela. */
+async function signIn(app: FastifyInstance): Promise<string> {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/register',
+    payload: { email: `${randomUUID()}@teste.local`, password: 'senha-de-teste' },
+  });
+  expect(response.statusCode).toBe(201);
+  return String(response.headers['set-cookie']).split(';')[0]!;
+}
+
 interface ErrorEnvelope {
   error: { code: string; message: string };
 }
@@ -61,19 +72,19 @@ interface GameWithServerNow {
 
 describe('games routes', () => {
   let app: FastifyInstance;
-  let playerId: string;
+  let cookie: string;
 
   beforeEach(async () => {
     app = await buildApp({ repository: new InMemoryGameRepository() });
-    playerId = randomUUID();
+    cookie = await signIn(app);
   });
 
   afterEach(async () => {
     await app.close();
   });
 
-  function headers(id: string = playerId): Record<string, string> {
-    return { 'x-player-id': id };
+  function headers(session: string = cookie): Record<string, string> {
+    return { cookie: session };
   }
 
   async function createHotSeatGame(): Promise<GameDto> {
@@ -152,34 +163,37 @@ describe('games routes', () => {
     });
   });
 
-  // --- identidade do jogador ------------------------------------------
+  // --- sessao ----------------------------------------------------------
 
-  it('devolve 400 INVALID_PLAYER_ID quando o header x-player-id esta ausente', async () => {
-    const response = await app.inject({ method: 'GET', url: '/api/v1/games' });
-    expect(response.statusCode).toBe(400);
-    expect((response.json() as ErrorEnvelope).error.code).toBe('INVALID_PLAYER_ID');
-  });
-
-  it('devolve 400 INVALID_PLAYER_ID quando o header x-player-id nao e um UUID', async () => {
+  it('devolve 401 sem cookie de sessao, mesmo com o antigo x-player-id', async () => {
     const response = await app.inject({
       method: 'GET',
       url: '/api/v1/games',
-      headers: headers('nao-e-um-uuid'),
+      headers: { 'x-player-id': randomUUID() },
     });
-    expect(response.statusCode).toBe(400);
-    expect((response.json() as ErrorEnvelope).error.code).toBe('INVALID_PLAYER_ID');
+    expect(response.statusCode).toBe(401);
+    expect((response.json() as ErrorEnvelope).error.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('devolve 401 com um token de sessao inventado', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/games',
+      headers: { cookie: 'chesslab_session=inventado' },
+    });
+    expect(response.statusCode).toBe(401);
   });
 
   // --- escopo por jogador ------------------------------------------------
 
   it('404 ao buscar a partida de outro jogador, e ela nao aparece no GET /games do primeiro', async () => {
     const game = await createHotSeatGame();
-    const otherPlayerId = randomUUID();
+    const otherCookie = await signIn(app);
 
     const getResponse = await app.inject({
       method: 'GET',
       url: `/api/v1/games/${game.id}`,
-      headers: headers(otherPlayerId),
+      headers: headers(otherCookie),
     });
     expect(getResponse.statusCode).toBe(404);
     expect((getResponse.json() as ErrorEnvelope).error.code).toBe('GAME_NOT_FOUND');
@@ -187,7 +201,7 @@ describe('games routes', () => {
     const listResponse = await app.inject({
       method: 'GET',
       url: '/api/v1/games',
-      headers: headers(otherPlayerId),
+      headers: headers(otherCookie),
     });
     const listBody = listResponse.json() as { games: GameDto[] };
     expect(listBody.games).toHaveLength(0);
@@ -483,12 +497,12 @@ describe('games routes', () => {
 
   it('DELETE /games/:id de partida de outro jogador devolve 404 e a partida continua acessivel para o dono', async () => {
     const game = await createHotSeatGame();
-    const otherPlayerId = randomUUID();
+    const otherCookie = await signIn(app);
 
     const deleteResponse = await app.inject({
       method: 'DELETE',
       url: `/api/v1/games/${game.id}`,
-      headers: headers(otherPlayerId),
+      headers: headers(otherCookie),
     });
     expect(deleteResponse.statusCode).toBe(404);
     expect((deleteResponse.json() as ErrorEnvelope).error.code).toBe('GAME_NOT_FOUND');
@@ -501,15 +515,15 @@ describe('games routes', () => {
     expect(getResponse.statusCode).toBe(200);
   });
 
-  it('DELETE /games/:id sem header x-player-id devolve 400 INVALID_PLAYER_ID', async () => {
+  it('DELETE /games/:id sem sessao devolve 401', async () => {
     const game = await createHotSeatGame();
 
     const response = await app.inject({
       method: 'DELETE',
       url: `/api/v1/games/${game.id}`,
     });
-    expect(response.statusCode).toBe(400);
-    expect((response.json() as ErrorEnvelope).error.code).toBe('INVALID_PLAYER_ID');
+    expect(response.statusCode).toBe(401);
+    expect((response.json() as ErrorEnvelope).error.code).toBe('UNAUTHENTICATED');
   });
 
   it('DELETE /games/:id de partida em andamento (in_progress) tambem exclui', async () => {
@@ -554,13 +568,13 @@ describe('games routes', () => {
 // trava a resolucao das promises do inject.
 describe('games routes — relogio de xadrez', () => {
   let app: FastifyInstance;
-  let playerId: string;
+  let cookie: string;
 
   const T0 = new Date('2026-01-01T00:00:00.000Z');
 
   beforeEach(async () => {
     app = await buildApp({ repository: new InMemoryGameRepository() });
-    playerId = randomUUID();
+    cookie = await signIn(app);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(T0);
   });
@@ -570,8 +584,8 @@ describe('games routes — relogio de xadrez', () => {
     await app.close();
   });
 
-  function headers(id: string = playerId): Record<string, string> {
-    return { 'x-player-id': id };
+  function headers(session: string = cookie): Record<string, string> {
+    return { cookie: session };
   }
 
   async function createGameWithTimeControl(
@@ -742,12 +756,12 @@ describe('games routes — relogio de xadrez', () => {
 
   it('POST /:id/timeout em partida de outro jogador devolve 404 GAME_NOT_FOUND', async () => {
     const game = await createGameWithTimeControl({ initialMs: 60_000, incrementMs: 0 });
-    const otherPlayerId = randomUUID();
+    const otherCookie = await signIn(app);
 
     const response = await app.inject({
       method: 'POST',
       url: `/api/v1/games/${game.id}/timeout`,
-      headers: headers(otherPlayerId),
+      headers: headers(otherCookie),
     });
     expect(response.statusCode).toBe(404);
     expect((response.json() as ErrorEnvelope).error.code).toBe('GAME_NOT_FOUND');
