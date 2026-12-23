@@ -1,11 +1,17 @@
 /**
- * Grafico de avaliacao da partida: vantagem das brancas para cima, das
- * pretas para baixo, um ponto por posicao analisada. Clicar navega ate
- * aquele ply.
+ * Grafico de avaliacao da partida: a area clara e a chance de vitoria das
+ * brancas em cada posicao analisada, com um ponto colorido nos lances que
+ * decidiram o jogo. Clicar navega ate aquele ply.
  *
  * Toda a geometria vem de `graphGeometry` (puro e testado); aqui so ha SVG.
  */
-import { formatEvaluation, graphGeometry, type PositionAnalysis } from './reviewModel.js';
+import {
+  formatEvaluation,
+  graphGeometry,
+  graphMarkers,
+  type MoveReview,
+  type PositionAnalysis,
+} from './reviewModel.js';
 
 /**
  * Coordenadas internas do SVG. O `viewBox` escala para a largura real do
@@ -14,13 +20,18 @@ import { formatEvaluation, graphGeometry, type PositionAnalysis } from './review
 const WIDTH = 300;
 const HEIGHT = 80;
 
+/** Folga vertical dos pontos: sem ela, o de uma posicao de mate sairia cortado. */
+const MARKER_INSET = 5;
+
 interface EvalGraphProps {
   analyses: readonly PositionAnalysis[];
+  /** Classificacao dos lances, para os pontos coloridos. */
+  reviews: readonly MoveReview[];
   viewPly: number;
   goToPly: (ply: number) => void;
 }
 
-export function EvalGraph({ analyses, viewPly, goToPly }: EvalGraphProps) {
+export function EvalGraph({ analyses, reviews, viewPly, goToPly }: EvalGraphProps) {
   const geometry = graphGeometry(analyses, WIDTH, HEIGHT);
   if (geometry.points.length === 0) {
     return null;
@@ -36,21 +47,8 @@ export function EvalGraph({ analyses, viewPly, goToPly }: EvalGraphProps) {
       role="img"
       aria-label="Grafico de avaliacao da partida"
     >
-      {/* Metade de cima: territorio das brancas. */}
-      <rect
-        x="0"
-        y="0"
-        width={WIDTH}
-        height={geometry.zeroY}
-        className="eval-graph-white"
-      />
-      <rect
-        x="0"
-        y={geometry.zeroY}
-        width={WIDTH}
-        height={HEIGHT - geometry.zeroY}
-        className="eval-graph-black"
-      />
+      <rect x="0" y="0" width={WIDTH} height={HEIGHT} className="eval-graph-black" />
+      <polygon points={geometry.area} className="eval-graph-white" />
       <line
         x1="0"
         y1={geometry.zeroY}
@@ -58,7 +56,6 @@ export function EvalGraph({ analyses, viewPly, goToPly }: EvalGraphProps) {
         y2={geometry.zeroY}
         className="eval-graph-zero"
       />
-      <polyline points={geometry.polyline} className="eval-graph-line" />
 
       {activePoint !== undefined ? (
         <line
@@ -69,6 +66,19 @@ export function EvalGraph({ analyses, viewPly, goToPly }: EvalGraphProps) {
           className="eval-graph-cursor"
         />
       ) : null}
+
+      {/*
+        Um traco de comprimento quase zero com ponta redonda, e nao `<circle>`:
+        o `preserveAspectRatio="none"` esticaria o circulo na largura do painel,
+        e `non-scaling-stroke` mantem a ponta redonda.
+      */}
+      {graphMarkers(geometry.points, reviews).map(({ ply, x, y, classification }) => (
+        <path
+          key={ply}
+          d={`M${x} ${Math.min(HEIGHT - MARKER_INSET, Math.max(MARKER_INSET, y))}h0.01`}
+          className={`eval-graph-marker class-badge-${classification}`}
+        />
+      ))}
 
       {/*
         Area clicavel por ponto. Fica por cima da curva e e invisivel: o alvo

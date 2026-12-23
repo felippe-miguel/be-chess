@@ -4,12 +4,13 @@ import type { Fen, San, Uci } from '@chesslab/chess-core';
 import type { EngineLine } from '@chesslab/chess-engine';
 
 import {
-  alternativeDropCp,
+  alternativeWinDrop,
   buildCandidates,
   CANDIDATE_COUNT,
   formatLine,
   type CandidateMove,
 } from './candidates.js';
+import { winPercentFromCp } from './classification.js';
 import { MATE_SCORE_CP } from './evaluation.js';
 
 const STARTING_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' as Fen;
@@ -179,7 +180,7 @@ describe('formatLine', () => {
   });
 });
 
-describe('alternativeDropCp', () => {
+describe('alternativeWinDrop', () => {
   function candidate(rank: number, cpWhitePov: number): CandidateMove {
     return {
       rank,
@@ -191,22 +192,28 @@ describe('alternativeDropCp', () => {
   }
 
   it('measures the drop from the mover point of view for white', () => {
-    expect(alternativeDropCp([candidate(1, 120), candidate(2, -80)], 'w')).toBe(200);
+    expect(alternativeWinDrop([candidate(1, 120), candidate(2, -80)], 'w')).toBeCloseTo(
+      winPercentFromCp(120) - winPercentFromCp(-80),
+      10,
+    );
   });
 
   it('measures the drop from the mover point of view for black', () => {
     // Brancas em -300 e vantagem das pretas: a segunda linha devolve a partida.
-    expect(alternativeDropCp([candidate(1, -300), candidate(2, 50)], 'b')).toBe(350);
+    expect(alternativeWinDrop([candidate(1, -300), candidate(2, 50)], 'b')).toBeCloseTo(
+      winPercentFromCp(50) - winPercentFromCp(-300),
+      10,
+    );
   });
 
   it('returns null when there is no second line to compare against', () => {
-    expect(alternativeDropCp([], 'w')).toBeNull();
-    expect(alternativeDropCp([candidate(1, 120)], 'w')).toBeNull();
+    expect(alternativeWinDrop([], 'w')).toBeNull();
+    expect(alternativeWinDrop([candidate(1, 120)], 'w')).toBeNull();
   });
 
   it('never reports a negative drop', () => {
     // Linhas fora de ordem seriam bug da engine ou do parser; o piso em zero
     // impede que isso vire `great` concedido a esmo.
-    expect(alternativeDropCp([candidate(1, -80), candidate(2, 120)], 'w')).toBe(0);
+    expect(alternativeWinDrop([candidate(1, -80), candidate(2, 120)], 'w')).toBe(0);
   });
 });

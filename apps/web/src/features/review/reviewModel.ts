@@ -12,13 +12,15 @@ import {
   classifyMove,
   countClassifications,
   DEFAULT_THRESHOLDS,
+  gameAccuracy,
   moveAccuracy,
+  winPercentFromCp,
   type ClassificationCounts,
   type ClassificationThresholds,
   type MoveClassification,
 } from './classification.js';
-import { alternativeDropCp, formatLine, type CandidateMove } from './candidates.js';
-import { centipawnLoss, clampCp, EVAL_CLAMP_CP, MATE_SCORE_CP } from './evaluation.js';
+import { alternativeWinDrop, formatLine, type CandidateMove } from './candidates.js';
+import { centipawnLoss, EVAL_CLAMP_CP, MATE_SCORE_CP } from './evaluation.js';
 import { sacrificedCp } from './sacrifice.js';
 import type { OpeningEntry } from './openingBook.js';
 
@@ -71,7 +73,7 @@ export interface SideSummary {
   readonly moves: number;
   readonly averageCpl: number;
   readonly bestMoves: number;
-  /** Media das precisoes dos lances, de 0 a 100. */
+  /** Precisao da partida, de 0 a 100 (saida de `gameAccuracy`). */
   readonly accuracy: number;
   readonly counts: ClassificationCounts;
 }
@@ -175,14 +177,13 @@ export function buildMoveReviews(
       playedBest,
       classification: classifyMove(
         {
-          cpl,
           playedBest,
           cpBefore: before.cpWhitePov,
           cpAfter: after.cpWhitePov,
           color: move.color,
           isOnlyLegalMove: options.forcedPlies?.has(move.ply) ?? false,
           isBook: opening !== null,
-          alternativeDropCp: alternativeDropCp(before.candidates, move.color),
+          alternativeWinDrop: alternativeWinDrop(before.candidates, move.color),
           // A melhor resposta do adversario e o `bestMove` da posicao que o
           // lance criou: e ela que diz se o material entregue foi aceito.
           sacrificedCp: sacrificedCp({
@@ -256,12 +257,11 @@ function summarizeSide(reviews: readonly MoveReview[], color: Color): SideSummar
     };
   }
   const total = ofColor.reduce((sum, review) => sum + review.cpl, 0);
-  const totalAccuracy = ofColor.reduce((sum, review) => sum + review.accuracy, 0);
   return {
     moves: ofColor.length,
     averageCpl: Math.round(total / ofColor.length),
     bestMoves: ofColor.filter((review) => review.playedBest).length,
-    accuracy: totalAccuracy / ofColor.length,
+    accuracy: gameAccuracy(reviews, color),
     counts: countClassifications(ofColor.map((review) => review.classification)),
   };
 }
@@ -289,14 +289,18 @@ export interface GraphGeometry {
   readonly points: readonly GraphPoint[];
   /** Altura da linha do zero — onde a partida esta equilibrada. */
   readonly zeroY: number;
-  /** `points` no formato do atributo `points` de um `<polyline>` do SVG. */
-  readonly polyline: string;
+  /**
+   * A fatia das brancas — tudo abaixo da curva — no formato do atributo
+   * `points` de um `<polygon>` do SVG.
+   */
+  readonly area: string;
 }
 
 /**
  * Converte as analises em coordenadas de um grafico de `width` x `height`,
- * com vantagem das brancas para cima. Avaliacoes acima de `EVAL_CLAMP_CP`
- * encostam na borda em vez de achatar o resto da curva.
+ * com vantagem das brancas para cima. A altura e a chance de vitoria (ver
+ * `evalBarWhiteShare`), a mesma medida que classifica os lances: uma queda
+ * grande na tela e um erro grande no rotulo (ADR-034).
  */
 export function graphGeometry(
   analyses: readonly PositionAnalysis[],
@@ -305,40 +309,77 @@ export function graphGeometry(
 ): GraphGeometry {
   const zeroY = height / 2;
   if (analyses.length === 0) {
-    return { points: [], zeroY, polyline: '' };
+    return { points: [], zeroY, area: '' };
   }
 
   const lastIndex = Math.max(1, analyses.length - 1);
-  const points = analyses.map((analysis, index) => {
-    const ratio = clampCp(analysis.cpWhitePov) / EVAL_CLAMP_CP;
-    return {
-      ply: analysis.ply,
-      x: (index / lastIndex) * width,
-      y: zeroY - ratio * zeroY,
-      cp: analysis.cpWhitePov,
-    };
-  });
+  const points = analyses.map((analysis, index) => ({
+    ply: analysis.ply,
+    x: (index / lastIndex) * width,
+    y: (1 - evalBarWhiteShare(analysis.cpWhitePov)) * height,
+    cp: analysis.cpWhitePov,
+  }));
+  const lastX = points[points.length - 1]?.x ?? 0;
 
   return {
     points,
     zeroY,
-    polyline: points.map((point) => `${point.x},${point.y}`).join(' '),
+    area: [
+      `0,${height}`,
+      ...points.map((point) => `${point.x},${point.y}`),
+      `${lastX},${height}`,
+    ].join(' '),
   };
 }
 
 /**
+ * Categorias que ganham ponto no grafico: as que decidiram a partida. Imprecisao
+ * fica de fora, como no chess.com — sao muitas e nao mudam o rumo do jogo.
+ */
+const GRAPH_MARKED: ReadonlySet<MoveClassification> = new Set([
+  'brilliant',
+  'great',
+  'mistake',
+  'missed-win',
+  'blunder',
+]);
+
+/** Um lance marcante no grafico, na posicao que ele deixou. */
+export interface GraphMarker {
+  readonly ply: number;
+  readonly x: number;
+  readonly y: number;
+  readonly classification: MoveClassification;
+}
+
+/** Os lances marcantes da partida, posicionados sobre os pontos da curva. */
+export function graphMarkers(
+  points: readonly GraphPoint[],
+  reviews: readonly MoveReview[],
+): readonly GraphMarker[] {
+  const byPly = new Map(points.map((point) => [point.ply, point]));
+  return reviews.flatMap(({ ply, classification }) => {
+    const point = byPly.get(ply);
+    return point === undefined || !GRAPH_MARKED.has(classification)
+      ? []
+      : [{ ply, x: point.x, y: point.y, classification }];
+  });
+}
+
+/**
  * Fatia da barra de vantagem que pertence as brancas, de 0 a 1 (0.5 e
- * equilibrio).
+ * equilibrio): a chance de vitoria delas. So mate encosta na ponta — vantagem
+ * material, por maior que seja, ainda precisa ser convertida.
  *
- * Usa `clampCp` / `EVAL_CLAMP_CP` de proposito — a mesma conversao de
- * `graphGeometry`. A barra e a leitura do grafico no ply que esta na tela, e
- * duas escalas diferentes para o mesmo numero fariam as duas discordarem na
- * mesma posicao: `+5.0` encostaria na borda do grafico e apareceria no meio
- * da barra.
+ * `graphGeometry` usa esta mesma funcao de proposito. A barra e a leitura do
+ * grafico no ply que esta na tela, e duas escalas diferentes para o mesmo
+ * numero fariam as duas discordarem na mesma posicao.
  */
 export function evalBarWhiteShare(cpWhitePov: number): number {
-  const ratio = clampCp(cpWhitePov) / EVAL_CLAMP_CP;
-  return (ratio + 1) / 2;
+  if (mateInFromCp(cpWhitePov) !== null) {
+    return cpWhitePov > 0 ? 1 : 0;
+  }
+  return winPercentFromCp(cpWhitePov) / 100;
 }
 
 /** A analise da posicao exibida, ou `undefined` se ela ainda nao foi analisada. */

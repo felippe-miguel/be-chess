@@ -13,6 +13,7 @@ import { chessRules, parseUci } from '@chesslab/chess-core';
 import type { Color, Fen, San, Uci } from '@chesslab/chess-core';
 import type { EngineLine } from '@chesslab/chess-engine';
 
+import { winDrop } from './classification.js';
 import { sideToMoveFromFen, toWhitePovCp } from './evaluation.js';
 
 /** Quantas linhas pedir a engine. Tres cabe no painel sem rolar. */
@@ -157,8 +158,8 @@ export function formatLine(fen: Fen, line: readonly San[]): string {
 }
 
 /**
- * Quanto o segundo melhor lance perde em relacao ao melhor, em centipeoes e na
- * perspectiva de quem joga. `null` quando nao ha segunda linha — e a diferenca
+ * Quanto o segundo melhor lance perde em relacao ao melhor, em chance de
+ * vitoria de quem joga. `null` quando nao ha segunda linha — e a diferenca
  * entre "a engine nao mediu" e "nao ha diferenca", que o `great` precisa
  * distinguir (zero seria mentira sobre posicao nao medida).
  *
@@ -166,7 +167,7 @@ export function formatLine(fen: Fen, line: readonly San[]): string {
  * uma inversao de sinal aqui viraria `great` concedido a esmo em vez de erro
  * visivel.
  */
-export function alternativeDropCp(
+export function alternativeWinDrop(
   candidates: readonly CandidateMove[],
   color: Color,
 ): number | null {
@@ -175,6 +176,5 @@ export function alternativeDropCp(
   if (best === undefined || second === undefined) {
     return null;
   }
-  const sign = color === 'w' ? 1 : -1;
-  return Math.max(0, sign * (best.cpWhitePov - second.cpWhitePov));
+  return winDrop(best.cpWhitePov, second.cpWhitePov, color);
 }
