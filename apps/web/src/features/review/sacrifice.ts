@@ -18,7 +18,7 @@ import type { Color, Fen, Uci } from '@chesslab/chess-core';
  * "entregou uma peca?", nao a avaliacao da posicao, que e trabalho da engine.
  * O rei nao entra: ele nunca sai do tabuleiro.
  */
-const PIECE_VALUE_CP: Readonly<Record<string, number>> = {
+export const PIECE_VALUE_CP: Readonly<Record<string, number>> = {
   p: 100,
   n: 300,
   b: 300,

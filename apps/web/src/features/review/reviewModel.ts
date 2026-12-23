@@ -529,7 +529,7 @@ export function formatEvaluation(cpWhitePov: number): string {
  * Distancia do mate embutida numa avaliacao vinda de `toWhitePovCp`, ou null
  * quando a avaliacao nao e de mate. Positivo = brancas dao mate.
  */
-function mateInFromCp(cpWhitePov: number): number | null {
+export function mateInFromCp(cpWhitePov: number): number | null {
   // Qualquer coisa a menos de 1000 centipeoes do valor de mate so pode ter
   // vindo de um `mate N` — vantagem material nao chega perto disso.
   if (Math.abs(cpWhitePov) < MATE_SCORE_CP - EVAL_CLAMP_CP) {

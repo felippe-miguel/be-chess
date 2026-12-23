@@ -6,7 +6,7 @@
  *
  * Nenhum calculo aqui — tudo vem pronto de `useGameReview` e `reviewModel`.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Fen, Uci } from '@chesslab/chess-core';
 
@@ -18,6 +18,7 @@ import {
 } from './candidates.js';
 import { CLASSIFICATION_DISPLAY } from './classification.js';
 import { ClassificationIcon } from './ClassificationIcon.js';
+import { explainMove } from './coach.js';
 import { EvalGraph } from './EvalGraph.js';
 import { openingAtPly, type OpeningEntry } from './openingBook.js';
 import {
@@ -123,6 +124,12 @@ export function ReviewPanel({
   const viewedReview = currentAnalysis === undefined ? held?.review : currentReview;
   const verdicts =
     viewedReview === undefined ? null : moveVerdicts(viewedReview, analyses);
+  // Memorizado porque rejoga as duas linhas, e o painel renderiza a cada avanco
+  // da analise funda.
+  const explanation = useMemo(
+    () => (viewedReview === undefined ? null : explainMove(viewedReview, analyses)),
+    [viewedReview, analyses],
+  );
   // Carrega para tras: no lance 20 de uma Siciliana a partida ainda e uma
   // Siciliana, mesmo que a teoria tenha acabado no lance 8.
   const viewedOpening = openingAtPly(openings, viewPly);
@@ -243,6 +250,9 @@ export function ReviewPanel({
                     : 'Posição ainda não analisada'}
           </p>
         )}
+        {/* Sempre no DOM: a altura reservada evita o pulo entre um lance com
+            explicacao e outro sem. */}
+        <p className="review-coach">{explanation}</p>
       </div>
 
       <CandidateMoves
