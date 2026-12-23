@@ -1188,6 +1188,27 @@ quanto a profundidade da passada rápida.
 **Descartado.** Frase genérica para erro sem motivo encontrado ("havia um lance
 melhor"): o selo já diz isso, e ela ensinaria a ignorar as outras.
 
+## ADR-037 — Partida importada é salva, e o cabeçalho do PGN só decide o que o tabuleiro não mostra
+
+**Contexto.** A tela carregava o PGN sem salvá-lo, e a API salvava descartando o
+cabeçalho: abandono e queda de bandeira viravam partida em andamento, e a lista
+de partidas não dizia quem jogou.
+
+**Decisão.** Importar abre uma partida nova no servidor, como "Novo jogo". Nomes
+vão para `white_name` e `black_name`, opcionais. O `Result` do cabeçalho
+só vale quando a posição não tem desfecho próprio; nesse caso a partida fica
+`finished` com `result_reason` nulo, e o tabuleiro não aceita lance.
+
+**Justificativa.** Motivo nulo é o que se sabe de fato: o `Termination` é texto
+livre, em cada site de um jeito. Os nomes pediam migration porque é na lista de
+partidas salvas que eles fazem falta, e ali só existe o que o banco guarda.
+
+**Consequência.** Abrir uma partida desliga a anterior antes da requisição, e não
+quando ela responde. O intervalo levava o tabuleiro novo para a partida antiga.
+
+**Limite aceito.** Exportar uma partida importada não devolve nomes nem resultado
+declarado. Relógio (`[%clk]`) é aceito e ignorado.
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.

@@ -210,7 +210,8 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   lance anterior/seguinte, `Home`/`↑` para o início, `End`/`↓` para o lance
   atual).
 - **PGN**: exportar a partida atual como PGN (com botão de copiar) e
-  importar um PGN para carregar uma partida.
+  importar um PGN, que é salvo como partida nova, com os nomes dos jogadores e o
+  resultado do cabeçalho.
 - **Contra o computador**: escolher o modo "vs computador", o lado (brancas,
   pretas ou aleatório) e o nível, em dez degraus — de "Muito fácil (iniciante
   absoluto)" até a força máxima do motor. A engine roda em WASM no próprio
