@@ -254,6 +254,10 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   página ou jogar um lance novo descarta o resultado, e reanalisar leva alguns
   segundos. Passar isso para um worker no servidor é a M6.
 
+- **Linha alternativa**: na aba de review, volte a um lance (ou abra uma
+  partida encerrada) e jogue outra coisa no tabuleiro, ou use o ▶ de um dos
+  melhores lances. A avaliação segue a nova linha, as setas do teclado andam
+  dentro dela e "Voltar a partida" a descarta. A linha não é salva.
 - **Preferências** de modo, lado e nível ficam gravadas no navegador e valem
   para a próxima partida.
 

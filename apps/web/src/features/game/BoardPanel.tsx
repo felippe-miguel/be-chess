@@ -17,7 +17,19 @@ import type { BoardOverlay } from '../review/boardOverlay.js';
 import type { UseChessGame } from './useChessGame.js';
 
 interface BoardPanelProps {
-  game: UseChessGame;
+  /** A partida, ou a linha alternativa do review. */
+  game: Pick<
+    UseChessGame,
+    | 'displayedFen'
+    | 'orientation'
+    | 'selectedSquare'
+    | 'legalDestinations'
+    | 'lastMove'
+    | 'isLive'
+    | 'snapshot'
+    | 'selectSquare'
+    | 'attemptMove'
+  >;
   /**
    * Verdadeiro quando a cor pode ser movida pelo humano agora. Default
    * sempre `true` (hot-seat). No modo contra o computador, a UI passa uma

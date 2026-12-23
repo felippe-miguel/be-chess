@@ -21,6 +21,10 @@ interface GameStatusProps {
   remoteOutcome?: string | null;
   /** "alice × bob" numa partida importada com nomes. */
   players?: string | null;
+  /** Um lance no tabuleiro comeca uma linha alternativa. */
+  canExplore?: boolean;
+  /** Presente enquanto o tabuleiro mostra uma linha alternativa. */
+  onExitVariation?: (() => void) | null;
 }
 
 export function GameStatus({
@@ -31,6 +35,8 @@ export function GameStatus({
   goToLive,
   remoteOutcome,
   players,
+  canExplore = false,
+  onExitVariation = null,
 }: GameStatusProps) {
   const outcome = remoteOutcome ?? describeOutcome(snapshot);
   const turnText = snapshot.turn === 'w' ? 'Vez das brancas' : 'Vez das pretas';
@@ -46,10 +52,18 @@ export function GameStatus({
           {snapshot.isCheck ? <span className="check-badge">Xeque!</span> : null}
         </p>
       )}
-      {!isLive ? (
+      {onExitVariation !== null ? (
+        <div className="history-banner">
+          <span>Linha alternativa — a partida nao muda</span>
+          <button type="button" onClick={onExitVariation}>
+            Voltar a partida
+          </button>
+        </div>
+      ) : !isLive ? (
         <div className="history-banner">
           <span>
-            Visualizando o lance {viewPly} de {historyLength} — somente leitura
+            Visualizando o lance {viewPly} de {historyLength} —{' '}
+            {canExplore ? 'jogue um lance para explorar' : 'somente leitura'}
           </span>
           <button type="button" onClick={goToLive}>
             Voltar ao lance atual

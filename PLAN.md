@@ -3,8 +3,8 @@
 **Atualizado em:** 2026-12-23
 **Estado atual:** M1–M5 e M7 (classificação de lances) concluídas. A M6 está
 adiada a pedido. A M8 (Chess Coach) tem a fatia A
-entregue, e a importação de PGN está completa. Próxima da fila: M11 (linhas
-alternativas no review).
+entregue e conferida, e a importação de PGN está completa. A M11 (linhas
+alternativas no review) está concluída na versão enxuta (ADR-038).
 
 Este documento é o **mapa de execução**: o que já está pronto, o que está
 pendente e qual é o próximo passo, feature por feature.
@@ -37,14 +37,14 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 | **M8**  | Chess Coach (explicações)     | 4                   | 🟡 fatia A   |
 | **M9**  | Player Analytics              | 5                   | ⬜ pendente  |
 | **M10** | Autenticação e contas         | 6 (antecipada)      | ⬜ pendente  |
-| **M11** | Linhas alternativas no review | 3                   | ⬜ pendente  |
+| **M11** | Linhas alternativas no review | 3                   | ✅ concluída |
 
 **Pacotes:** de oito previstos no `review.md`, **quatro existem** —
 `chess-core`, `chess-engine`, `game-domain` e `database`. Os demais
 (`game-review`, `move-classification`, `chess-coach`, `shared`) nascem junto com
 o código que os justifica (ADR-007).
 
-**Sinal de saúde atual:** `pnpm test` → 34 arquivos / 655 testes passando, mais
+**Sinal de saúde atual:** `pnpm test` → 35 arquivos / 660 testes passando, mais
 19 pulados (a suíte de contrato do repositório Drizzle, que só roda com
 `DATABASE_TEST_URL` definida — ADR-014). `pnpm typecheck`, `pnpm lint`,
 `pnpm format:check` e `pnpm --filter @chesslab/web build` fazem parte do ciclo.
@@ -190,7 +190,7 @@ Atualizar a base é manual e raro: `node apps/web/scripts/generate-openings.mjs`
 1. [x] `coach.ts`, puro, lendo as linhas que o review já calculou: nenhuma busca a mais
 2. [x] Mate permitido ou perdido, afogamento, peça sem defesa, garfo, promoção e ganho de material
 3. [x] A frase no resumo do lance, no painel de review
-4. [ ] Conferir na tela, com partidas reais, se as frases ajudam
+4. [x] Conferir na tela, com partidas reais, se as frases ajudam
 
 ### Depois, se a fatia A for útil no uso real
 
@@ -234,7 +234,7 @@ já fecha a dívida da ADR-011 e destrava a M9.
 > Não entra aqui: multiplayer, matchmaking, rating e rankings continuam na
 > Fase 6. Autenticação é pré-requisito deles, não a feature deles.
 
-## 4.9. M11 — Linhas alternativas no review
+## 4.9. M11 — Linhas alternativas no review ✅ **concluída e verificada**
 
 **Objetivo.** No review, poder jogar um lance diferente do que foi jogado e ver
 como teria sido — a análise segue a partir dessa nova linha, como no chess.com.
@@ -250,13 +250,13 @@ e sem nome — exatamente como o review da M5 (ADR-018). Persistir variante é
 tabela nova mais endpoint novo para um ganho que o front resolve; só vale se o
 uso real mostrar que descartar o ramo no F5 incomoda.
 
-1. [ ] Modelo de árvore: tronco (lances da partida) + ramos, com o nó atual e o caminho até ele
-2. [ ] Entrar num ramo jogando no tabuleiro, ou clicando num dos candidatos do painel
-3. [ ] Navegação: voltar ao tronco, andar dentro do ramo, descartar o ramo
-4. [ ] Análise sob demanda das posições do ramo, reaproveitando o mesmo cache por FEN do review
-5. [ ] Lista de lances mostrando a variante aninhada, com a notação de quem está fora do tronco
-6. [ ] Classificação dentro do ramo — decidir se faz sentido (não há "lance jogado" de referência) ou se só a avaliação basta
-7. [ ] _Depois, se fizer falta:_ persistir variantes, exportar PGN com as variantes (o formato já prevê), comparar linha explorada com a jogada
+1. [x] Um ramo linear a partir da partida (`variation.ts`, ADR-038)
+2. [x] Entrar no ramo jogando no tabuleiro, ou pelo ▶ de um candidato do painel
+3. [x] Navegação: voltar à partida, andar dentro do ramo, descartar o ramo
+4. [x] Análise sob demanda das posições do ramo, com cache por FEN
+5. [x] Sem classificação dentro do ramo: só avaliação e melhores lances
+6. [x] Conferir na tela
+7. [ ] _Depois, se fizer falta:_ árvore com vários ramos, variante aninhada na lista de lances, persistir e exportar no PGN
 
 ## 4.10. Depois (Fase 6)
 
