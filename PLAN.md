@@ -266,7 +266,7 @@ multiplayer, matchmaking, rating, rankings, torneios.
 
 - **Importar partida via PGN** (ex.: exportado do chess.com) para revisar aqui
   (ADR-037, antecipada):
-  1. [ ] Conferir na tela o fluxo importar → analisar com uma partida real
+  1. [x] Conferir na tela o fluxo importar → analisar com uma partida real
   2. [x] Salvar a importação
   3. [x] Ler o resultado do cabeçalho (`Result`)
   4. [x] Mostrar os nomes dos jogadores (`White`/`Black`)
