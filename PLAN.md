@@ -256,12 +256,16 @@ Fora de escopo até as milestones acima fecharem: puzzles personalizados,
 treinamento de aberturas e finais, integração com Lichess/Chess.com,
 multiplayer, matchmaking, rating, rankings, torneios.
 
-- **Importar partida via PGN**: permitir colar/enviar o PGN exportado de um
-  site externo (ex.: chess.com, Lichess) e rodar o review local sobre essa
-  partida, sem precisar tê-la jogado no ChessLab. Toca o Game Review (§2.4 do
-  `review.md`) — precisa de um parser de PGN e de um jeito de criar o registro
-  de `Game`/`GameMove` a partir dele, em vez de só a partir de lances jogados
-  ao vivo.
+- **Importar partida via PGN** (ex.: exportado do chess.com) para revisar aqui.
+  **Boa parte já existe**: o painel "PGN" carrega a partida no tabuleiro
+  (`useChessGame.importPgn`), e a API tem `POST /games/import`, com `importPgn`
+  no `game-domain`. Um PGN no formato do chess.com, com `[%clk]`, é aceito.
+  Falta:
+  1. [ ] Conferir na tela o fluxo importar → analisar com uma partida real
+  2. [ ] Salvar a importação: a tela não chama `POST /games/import`
+  3. [ ] Ler o resultado do cabeçalho (`Result`): `deriveState` só olha a
+         posição, então abandono ou queda de bandeira vira partida em andamento
+  4. [ ] Mostrar os nomes dos jogadores (`White`/`Black`), hoje descartados
 
 > Partidas contra o Stockfish e níveis de dificuldade estavam nesta fase no
 > `review.md`, mas foram **antecipados na M2** — o adaptador WASM já estava
