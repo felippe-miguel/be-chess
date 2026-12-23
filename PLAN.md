@@ -151,10 +151,9 @@ chance de vitória, e a leitura no tabuleiro: selo na casa de destino e seta do
 melhor lance. Código em `apps/web/src/features/review/classification.ts` e
 `boardOverlay.ts`; porquês nos **ADR-020, ADR-021 e ADR-022**.
 
-**Limiares a calibrar — único item vivo desta fatia.** `DEFAULT_THRESHOLDS`
-(20 / 50 / 100 / 250 cp, decisivo em 500) é o ponto de partida dos sites de
-review, não medição deste projeto. São parâmetro justamente para ajustar depois
-de olhar partida real.
+**Limiares calibrados** contra partidas revisadas no chess.com: cortes em chance
+de vitória perdida, não mais em centipeão — **ADR-033**. Seguem sendo parâmetro
+(`DEFAULT_THRESHOLDS`); os rótulos foram conferidos em uma partida só.
 
 ### Fatia B — MultiPV ✅ **concluída**
 
