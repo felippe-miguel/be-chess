@@ -11,6 +11,9 @@
  * posicao. Entao a seta mostra o melhor lance **a partir** da posicao
  * exibida — voltar um lance e justamente o gesto que revela "o que teria sido
  * melhor" no lugar do erro, com as pecas no lugar certo.
+ *
+ * A excecao e o `previewMove`, um lance que o usuario apontou no painel: o
+ * resumo do lance usa isso para mostrar o jogado e o que era melhor (ADR-035).
  */
 import { parseUci } from '@chesslab/chess-core';
 import type { Square, Uci } from '@chesslab/chess-core';
@@ -46,9 +49,9 @@ export interface BoardOverlayInput {
   /** `false` esconde a seta sem apagar o selo. */
   readonly showBestMove: boolean;
   /**
-   * Candidato escolhido na lista de melhores lances. Tem prioridade sobre o
-   * melhor lance e ignora `showBestMove`: clicar num candidato e um pedido
-   * explicito de ver aquela seta, inclusive com o preview desligado.
+   * Lance apontado no painel: candidato clicado ou lance do resumo sob o
+   * mouse. Tem prioridade sobre o melhor lance e ignora `showBestMove`: e um
+   * pedido explicito de ver aquela seta, inclusive com o preview desligado.
    */
   readonly previewMove?: Uci | null;
 }

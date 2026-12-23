@@ -941,6 +941,20 @@ h3 {
   font-style: italic;
 }
 
+/* Selo e frase num alvo so de mouse, sem buraco entre os dois. */
+.review-verdict-move {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: default;
+}
+
+.review-verdict-move:hover .review-verdict-text {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .review-verdict .class-badge {
   flex: none;
   height: 1.5em;

@@ -47,7 +47,7 @@ import { useGameClock } from './useGameClock.js';
 import { boardOverlay } from '../review/boardOverlay.js';
 import { ClassificationBreakdown } from '../review/ClassificationBreakdown.js';
 import { EvalBar } from '../review/EvalBar.js';
-import { ReviewPanel } from '../review/ReviewPanel.js';
+import { ReviewPanel, type MoveAtPly } from '../review/ReviewPanel.js';
 import { evalBarReading } from '../review/reviewModel.js';
 import { useGameReview } from '../review/useGameReview.js';
 import { MoveList } from './MoveList.js';
@@ -337,6 +337,13 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
   const previewMove =
     preview !== null && preview.ply === game.viewPly ? preview.uci : null;
 
+  // Lance do resumo sob o mouse. Separado do candidato clicado, que volta a
+  // aparecer quando o mouse sai. O ply e o do lance do resumo: ao vivo, o
+  // painel congelado ainda fala do lance anterior, e a seta dele nao vale aqui.
+  const [hover, setHover] = useState<MoveAtPly | null>(null);
+  const hoverMove = hover !== null && hover.ply === game.viewPly ? hover.uci : null;
+  const arrowMove = hoverMove ?? previewMove;
+
   const overlay = useMemo(
     () =>
       boardOverlay({
@@ -344,9 +351,9 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
         analyses: review.bestAnalyses,
         viewPly: game.viewPly,
         showBestMove,
-        previewMove,
+        previewMove: arrowMove,
       }),
-    [review.reviews, review.bestAnalyses, game.viewPly, showBestMove, previewMove],
+    [review.reviews, review.bestAnalyses, game.viewPly, showBestMove, arrowMove],
   );
 
   // Montado aqui, e nao no bloco de navegacao: as setas tem de funcionar com
@@ -732,6 +739,7 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
               onPreviewMoveChange={(uci) => {
                 setPreview(uci === null ? null : { ply: game.viewPly, uci });
               }}
+              onHoverMoveChange={setHover}
             />
           </SidePanelSection>
         </div>
