@@ -243,7 +243,7 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   partida nova. A navegação é por hash, sem dependência de router (ADR-015).
 - **Review da partida**: o botão "Analisar partida" avalia a partida inteira
   com o Stockfish em força máxima, em profundidade fixa, e mostra o gráfico de
-  avaliação (vantagem das brancas para cima), a perda média em centipeões de
+  avaliação (chance de vitória das brancas, com os lances decisivos marcados), a perda média em centipeões de
   cada lado, quantos lances coincidiram com o melhor da engine e os três
   piores lances — clicar em qualquer um deles navega até aquele ply.
 

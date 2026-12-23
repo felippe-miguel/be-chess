@@ -878,9 +878,9 @@ h3 {
   display: block;
 }
 
+/* A fatia das brancas tem a cor da barra de vantagem: e a mesma leitura. */
 .eval-graph-white {
   fill: #e8ecf1;
-  opacity: 0.12;
 }
 
 .eval-graph-black {
@@ -888,15 +888,20 @@ h3 {
   opacity: 0.25;
 }
 
+/* Cinza medio: precisa aparecer sobre a area clara e sobre o fundo escuro. */
 .eval-graph-zero {
-  stroke: var(--color-border);
+  stroke: #808080;
   stroke-width: 1;
+  opacity: 0.6;
+  vector-effect: non-scaling-stroke;
 }
 
-.eval-graph-line {
+/* A cor vem de `.class-badge-*`, a mesma do selo do lance. */
+.eval-graph-marker {
   fill: none;
-  stroke: var(--color-accent);
-  stroke-width: 2;
+  stroke: var(--class-badge-bg);
+  stroke-width: 8;
+  stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
 

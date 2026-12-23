@@ -1092,6 +1092,58 @@ discordar do placar da análise funda.
 **Fora do `status`.** A análise funda não conta como "analisando": ela recomeça a
 cada navegação, e o botão do painel piscaria junto.
 
+## ADR-033 — O lance é classificado pela chance de vitória que perdeu, e a precisão da partida usa a fórmula do Lichess
+
+**Contexto.** Uma partida de 128 lances importada do chess.com deu 21
+imprecisões aqui e 5 lá, 10 lances decisivos contra 3, e precisão de 89,8/91,9
+contra 82,0/87,4. Os limiares eram em centipeão (20/50/100/250), que não é
+linear: com a partida em -700, perder 60 cp muda 1% do resultado e virava
+imprecisão. A ADR-020 já usava chance de vitória na precisão pelo mesmo motivo;
+o rótulo tinha ficado para trás.
+
+**Decisão.**
+
+- **Rótulo:** cortes de 2/5/10/20 pontos percentuais de chance de vitória
+  perdida, os que o chess.com publica para o modelo de pontos esperados.
+- **`great`:** o gap até a segunda linha também passa a ser em chance de vitória
+  (5 pontos), e a posição não pode estar perdida depois do lance. Revê a ADR-026.
+- **`missed-win`:** só no lugar de `blunder`. Cruzar +500 com quase toda a
+  vantagem intacta não é vitória jogada fora.
+- **Precisão da partida:** média entre a ponderada pela volatilidade e a
+  harmônica, a fórmula do Lichess, no lugar da média simples, que diluía o erro
+  nos lances fáceis de uma partida já decidida.
+
+**Medição.** Precisão contra os 12 valores oficiais de 6 partidas (a API pública
+do chess.com devolve `accuracies` junto do PGN): erro médio de 11,5 para 3,0
+pontos, sem ajustar parâmetro. Rótulos contra os lances marcados no gráfico do
+chess.com em uma partida: 8 de 11 iguais. Os 8 viraram teste.
+
+**Por que não aumentar a profundidade.** Medido em 12, 14 e 16: os lances
+críticos recebem praticamente os mesmos números, e 16 custa cerca de 10 vezes
+mais tempo. A régua era o problema, não a busca.
+
+**Limites.** Os rótulos foram conferidos em uma partida só, e o `greatGapDrop`
+saiu dela. O chess.com ajusta a curva pelo rating do jogador; aqui ela é fixa.
+
+## ADR-034 — O gráfico e a barra de vantagem mostram chance de vitória, e o gráfico marca os lances que decidiram
+
+**Contexto.** Com a escala linear em centipeões até ±10 peões, uma partida em
+-5 aparecia a um quarto da altura, longe de decidida, e o gráfico discordava do
+rótulo, que desde a ADR-033 é medido em chance de vitória.
+
+**Decisão.** A altura do gráfico e a fatia da barra são a chance de vitória das
+brancas (`evalBarWhiteShare`, única conversão para os dois). Só mate encosta na
+borda. O gráfico vira área preenchida, com um ponto na cor do selo nos lances
+brilhantes, decisivos, erros, chances perdidas e erros graves; imprecisão fica
+de fora, como no chess.com.
+
+**Medição.** Na partida de calibração, a distância média até o gráfico do
+chess.com caiu de 8,4% para 2,4% da altura.
+
+**Descartado.** Linear com teto em ±4 peões, que é o que o chess.com parece
+usar: chega mais perto (0,9%), mas vira uma reta quando a partida passa do teto,
+e seria uma segunda régua ao lado da dos rótulos.
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.

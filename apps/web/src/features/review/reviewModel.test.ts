@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppliedMove, Fen, San, Uci } from '@chesslab/chess-core';
 
 import type { CandidateMove } from './candidates.js';
+import { winPercentFromCp } from './classification.js';
 import { MATE_SCORE_CP } from './evaluation.js';
 import {
   analysisAtPly,
@@ -11,6 +12,7 @@ import {
   evalBarWhiteShare,
   formatEvaluation,
   graphGeometry,
+  graphMarkers,
   keepValidAnalyses,
   moveVerdicts,
   nextPositionToAnalyze,
@@ -367,23 +369,23 @@ describe('graphGeometry', () => {
   });
 
   it('draws a white advantage above the zero line', () => {
-    const geometry = graphGeometry([analysis(0, 1_000)], 100, 40);
-    expect(geometry.points[0]?.y).toBe(0);
+    const geometry = graphGeometry([analysis(0, 300)], 100, 40);
+    expect(geometry.points[0]?.y).toBeLessThan(geometry.zeroY);
   });
 
   it('draws a black advantage below the zero line', () => {
-    const geometry = graphGeometry([analysis(0, -1_000)], 100, 40);
-    expect(geometry.points[0]?.y).toBe(40);
+    const geometry = graphGeometry([analysis(0, -300)], 100, 40);
+    expect(geometry.points[0]?.y).toBeGreaterThan(geometry.zeroY);
   });
 
-  it('clamps extremes to the edge instead of flattening the rest of the curve', () => {
+  it('uses the win chance as height, so a decided game stays near the edge', () => {
     const geometry = graphGeometry(
       [analysis(0, MATE_SCORE_CP), analysis(1, 500)],
       100,
       40,
     );
     expect(geometry.points[0]?.y).toBe(0);
-    expect(geometry.points[1]?.y).toBe(10);
+    expect(geometry.points[1]?.y).toBeCloseTo(40 * (1 - winPercentFromCp(500) / 100), 10);
   });
 
   it('spreads the positions evenly across the width', () => {
@@ -395,13 +397,13 @@ describe('graphGeometry', () => {
     expect(geometry.points.map((point) => point.x)).toEqual([0, 50, 100]);
   });
 
-  it('emits a polyline attribute matching the points', () => {
-    const geometry = graphGeometry([analysis(0, 0), analysis(1, 1_000)], 100, 40);
-    expect(geometry.polyline).toBe('0,20 100,0');
+  it('closes the area under the curve at the bottom of the graph', () => {
+    const geometry = graphGeometry([analysis(0, 0), analysis(1, MATE_SCORE_CP)], 100, 40);
+    expect(geometry.area).toBe('0,40 0,20 100,0 100,40');
   });
 
   it('handles an empty analysis without dividing by zero', () => {
-    expect(graphGeometry([], 100, 40)).toEqual({ points: [], zeroY: 20, polyline: '' });
+    expect(graphGeometry([], 100, 40)).toEqual({ points: [], zeroY: 20, area: '' });
   });
 
   it('keeps a single position at the left edge', () => {
@@ -440,22 +442,46 @@ describe('formatEvaluation', () => {
   });
 });
 
+describe('graphMarkers', () => {
+  const history = [move(1, 'e2e4', 'e4'), move(2, 'e7e5', 'e5'), move(3, 'g1f3', 'Nf3')];
+  // Brancas: erro grave no ply 1, imprecisao no 3. Pretas: nada no 2.
+  const analyses = [
+    analysis(0, 0, 'd2d4'),
+    analysis(1, -400, 'e7e5'),
+    analysis(2, -400, 'd2d4'),
+    analysis(3, -480),
+  ];
+
+  it('marks only the moves that decided the game, on top of the curve', () => {
+    const { points } = graphGeometry(analyses, 90, 40);
+    const markers = graphMarkers(points, buildMoveReviews(history, analyses));
+
+    expect(markers).toEqual([
+      { ply: 1, x: points[1]?.x, y: points[1]?.y, classification: 'blunder' },
+    ]);
+  });
+
+  it('skips a move whose position is not on the graph', () => {
+    const { points } = graphGeometry(analyses.slice(0, 1), 90, 40);
+    expect(graphMarkers(points, buildMoveReviews(history, analyses))).toEqual([]);
+  });
+});
+
 describe('evalBarWhiteShare', () => {
   it('coloca o equilibrio no meio da barra', () => {
     expect(evalBarWhiteShare(0)).toBe(0.5);
   });
 
-  it('encosta nas pontas no limite da escala, e nao passa dela', () => {
-    expect(evalBarWhiteShare(1_000)).toBe(1);
-    expect(evalBarWhiteShare(-1_000)).toBe(0);
-    // Mate usa o mesmo teto do grafico: encosta, nao estoura.
+  it('so encosta nas pontas com mate', () => {
     expect(evalBarWhiteShare(MATE_SCORE_CP)).toBe(1);
     expect(evalBarWhiteShare(-MATE_SCORE_CP)).toBe(0);
+    expect(evalBarWhiteShare(MATE_SCORE_CP - 5)).toBe(1);
+    expect(evalBarWhiteShare(3_000)).toBeLessThan(1);
+    expect(evalBarWhiteShare(-3_000)).toBeGreaterThan(0);
   });
 
   it('e simetrica e monotonica', () => {
-    expect(evalBarWhiteShare(500)).toBe(0.75);
-    expect(evalBarWhiteShare(-500)).toBe(0.25);
+    expect(evalBarWhiteShare(500)).toBeCloseTo(1 - evalBarWhiteShare(-500), 10);
     expect(evalBarWhiteShare(200)).toBeGreaterThan(evalBarWhiteShare(100));
   });
 

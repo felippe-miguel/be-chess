@@ -6,8 +6,11 @@ import {
   classifyMove,
   countClassifications,
   DEFAULT_THRESHOLDS,
+  gameAccuracy,
   moveAccuracy,
+  winDrop,
   winPercentFromCp,
+  type AccuracyMove,
   type ClassificationInput,
   type MoveClassification,
 } from './classification.js';
@@ -15,14 +18,13 @@ import { MATE_SCORE_CP } from './evaluation.js';
 
 /** Lance de brancas que nao perdeu nada e nao foi o melhor da engine. */
 const BASE: ClassificationInput = {
-  cpl: 0,
   playedBest: false,
   cpBefore: 0,
   cpAfter: 0,
   color: 'w',
   isOnlyLegalMove: false,
   isBook: false,
-  alternativeDropCp: null,
+  alternativeWinDrop: null,
   sacrificedCp: null,
 };
 
@@ -34,14 +36,13 @@ describe('classifyMove', () => {
   it('marks the engine move as best regardless of the loss computed', () => {
     // Profundidade finita: o "melhor lance" pode ate medir uma piora pequena
     // entre duas analises, e ainda assim e o melhor que a engine achou.
-    expect(classify({ playedBest: true, cpl: 15 })).toBe('best');
+    expect(classify({ playedBest: true, cpAfter: -15 })).toBe('best');
   });
 
   describe('brilliant', () => {
     /** Sacrificio de cavalo que a engine aprova, com a posicao de pe. */
     const SACRIFICE: Partial<ClassificationInput> = {
       sacrificedCp: 300,
-      cpl: 0,
       cpBefore: 30,
       cpAfter: 40,
     };
@@ -51,7 +52,7 @@ describe('classifyMove', () => {
     });
 
     it('wins over great and over best, as the most specific of the three', () => {
-      expect(classify({ ...SACRIFICE, playedBest: true, alternativeDropCp: 400 })).toBe(
+      expect(classify({ ...SACRIFICE, playedBest: true, alternativeWinDrop: 30 })).toBe(
         'brilliant',
       );
     });
@@ -62,7 +63,7 @@ describe('classifyMove', () => {
 
     it('does not reward a piece left hanging by accident', () => {
       // Material entregue, mas o lance custou meia partida: isso e erro.
-      expect(classify({ ...SACRIFICE, cpl: 400, cpAfter: -370 })).toBe('blunder');
+      expect(classify({ ...SACRIFICE, cpAfter: -370 })).toBe('blunder');
     });
 
     it('refuses a sacrifice made from a lost position', () => {
@@ -94,36 +95,49 @@ describe('classifyMove', () => {
 
   describe('great', () => {
     it('labels the best move as great when no second line holds the position', () => {
-      expect(classify({ playedBest: true, alternativeDropCp: 400 })).toBe('great');
+      expect(classify({ playedBest: true, alternativeWinDrop: 30 })).toBe('great');
     });
 
     it('stays best when the second line is almost as good', () => {
       // Posicao com duas saidas boas nao premia quem achou uma delas.
-      expect(classify({ playedBest: true, alternativeDropCp: 30 })).toBe('best');
+      expect(classify({ playedBest: true, alternativeWinDrop: 2 })).toBe('best');
     });
 
     it('uses the gap threshold as a floor, not as a ceiling', () => {
-      const gap = DEFAULT_THRESHOLDS.greatGapCp;
-      expect(classify({ playedBest: true, alternativeDropCp: gap })).toBe('great');
-      expect(classify({ playedBest: true, alternativeDropCp: gap - 1 })).toBe('best');
+      const gap = DEFAULT_THRESHOLDS.greatGapDrop;
+      expect(classify({ playedBest: true, alternativeWinDrop: gap })).toBe('great');
+      expect(classify({ playedBest: true, alternativeWinDrop: gap - 1 })).toBe('best');
+    });
+
+    it('does not reward the least bad move of a lost position', () => {
+      // Bxb6 da partida de calibracao: a alternativa era pior, mas -530 ja
+      // estava perdido dos dois jeitos.
+      expect(
+        classify({
+          playedBest: true,
+          alternativeWinDrop: 8,
+          cpBefore: -532,
+          cpAfter: -534,
+        }),
+      ).toBe('best');
     });
 
     it('needs the move to be the engine move, not just a decisive position', () => {
       // O gap descreve a posicao; quem nao achou a linha nao ganha o rotulo.
-      expect(classify({ playedBest: false, alternativeDropCp: 400, cpl: 400 })).toBe(
+      expect(classify({ playedBest: false, alternativeWinDrop: 30, cpAfter: -400 })).toBe(
         'blunder',
       );
     });
 
     it('does not read a missing second line as a gap of zero nor as a gap', () => {
-      expect(classify({ playedBest: true, alternativeDropCp: null })).toBe('best');
+      expect(classify({ playedBest: true, alternativeWinDrop: null })).toBe('best');
     });
 
     it('lets forced and book win over great, as they do over best', () => {
       expect(
-        classify({ playedBest: true, alternativeDropCp: 400, isOnlyLegalMove: true }),
+        classify({ playedBest: true, alternativeWinDrop: 30, isOnlyLegalMove: true }),
       ).toBe('forced');
-      expect(classify({ playedBest: true, alternativeDropCp: 400, isBook: true })).toBe(
+      expect(classify({ playedBest: true, alternativeWinDrop: 30, isBook: true })).toBe(
         'book',
       );
     });
@@ -131,14 +145,14 @@ describe('classifyMove', () => {
 
   it('calls a move with a single legal reply forced, not best nor blunder', () => {
     expect(classify({ isOnlyLegalMove: true, playedBest: true })).toBe('forced');
-    expect(classify({ isOnlyLegalMove: true, cpl: 900 })).toBe('forced');
+    expect(classify({ isOnlyLegalMove: true, cpAfter: -900 })).toBe('forced');
   });
 
   describe('book', () => {
     it('labels a theory move as book even when the engine disagrees', () => {
       // Teoria nao se julga pela profundidade 12 do review: a linha e
-      // resultado de decadas de analise, e um CPL de 80 nao a desmente.
-      expect(classify({ isBook: true, cpl: 80 })).toBe('book');
+      // resultado de decadas de analise, e perder 80 cp nao a desmente.
+      expect(classify({ isBook: true, cpAfter: -80 })).toBe('book');
     });
 
     it('prefers book over best, because theory says more than agreement', () => {
@@ -155,68 +169,122 @@ describe('classifyMove', () => {
       // posicao estava ganha e a teoria a devolveu, o problema esta na
       // escolha da linha, nao neste lance — mas o teste fixa o
       // comportamento para a mudanca ser consciente.
-      expect(classify({ isBook: true, cpBefore: 600, cpAfter: 100, cpl: 500 })).toBe(
-        'book',
-      );
+      expect(classify({ isBook: true, cpBefore: 600, cpAfter: 100 })).toBe('book');
     });
   });
 
-  describe('centipawn loss layer', () => {
-    const cases: readonly { cpl: number; expected: MoveClassification }[] = [
-      { cpl: 0, expected: 'excellent' },
-      { cpl: DEFAULT_THRESHOLDS.excellentCpl, expected: 'excellent' },
-      { cpl: DEFAULT_THRESHOLDS.excellentCpl + 1, expected: 'good' },
-      { cpl: DEFAULT_THRESHOLDS.goodCpl, expected: 'good' },
-      { cpl: DEFAULT_THRESHOLDS.goodCpl + 1, expected: 'inaccuracy' },
-      { cpl: DEFAULT_THRESHOLDS.inaccuracyCpl, expected: 'inaccuracy' },
-      { cpl: DEFAULT_THRESHOLDS.inaccuracyCpl + 1, expected: 'mistake' },
-      { cpl: DEFAULT_THRESHOLDS.mistakeCpl, expected: 'mistake' },
-      { cpl: DEFAULT_THRESHOLDS.mistakeCpl + 1, expected: 'blunder' },
+  describe('win chance layer', () => {
+    // Partindo do equilibrio, onde 1 cp vale cerca de 0.09% de chance.
+    const cases: readonly { cpAfter: number; expected: MoveClassification }[] = [
+      { cpAfter: 0, expected: 'excellent' },
+      { cpAfter: -20, expected: 'excellent' },
+      { cpAfter: -25, expected: 'good' },
+      { cpAfter: -50, expected: 'good' },
+      { cpAfter: -60, expected: 'inaccuracy' },
+      { cpAfter: -105, expected: 'inaccuracy' },
+      { cpAfter: -115, expected: 'mistake' },
+      { cpAfter: -225, expected: 'mistake' },
+      { cpAfter: -240, expected: 'blunder' },
     ];
 
-    for (const { cpl, expected } of cases) {
-      it(`classifies a loss of ${cpl} cp as ${expected}`, () => {
-        expect(classify({ cpl })).toBe(expected);
+    for (const { cpAfter, expected } of cases) {
+      it(`classifies going from 0 to ${cpAfter} cp as ${expected}`, () => {
+        expect(classify({ cpAfter })).toBe(expected);
       });
     }
+
+    it('forgives in a decided game what it would punish in an even one', () => {
+      // 60 cp a menos em -700 nao mudam o resultado de ninguem.
+      expect(classify({ cpBefore: -700, cpAfter: -760 })).toBe('excellent');
+      expect(classify({ cpBefore: 0, cpAfter: -60 })).toBe('inaccuracy');
+    });
   });
 
   it('honours custom thresholds instead of the defaults', () => {
-    const strict = { ...DEFAULT_THRESHOLDS, excellentCpl: 5, goodCpl: 10 };
-    expect(classifyMove({ ...BASE, cpl: 8 }, strict)).toBe('good');
-    expect(classifyMove({ ...BASE, cpl: 8 })).toBe('excellent');
+    const strict = { ...DEFAULT_THRESHOLDS, excellentDrop: 0.5 };
+    expect(classifyMove({ ...BASE, cpAfter: -15 }, strict)).toBe('good');
+    expect(classifyMove({ ...BASE, cpAfter: -15 })).toBe('excellent');
   });
 
   describe('missed win', () => {
     it('flags a white move that threw away a winning position', () => {
-      expect(classify({ cpl: 700, cpBefore: 800, cpAfter: 100 })).toBe('missed-win');
+      expect(classify({ cpBefore: 800, cpAfter: 100 })).toBe('missed-win');
     });
 
     it('flags it for black too, where the sign is inverted', () => {
-      expect(classify({ color: 'b', cpl: 700, cpBefore: -800, cpAfter: -100 })).toBe(
-        'missed-win',
-      );
+      expect(classify({ color: 'b', cpBefore: -800, cpAfter: -100 })).toBe('missed-win');
     });
 
     it('flags a forced mate thrown away', () => {
-      expect(classify({ cpl: 900, cpBefore: MATE_SCORE_CP - 3, cpAfter: 50 })).toBe(
-        'missed-win',
-      );
+      expect(classify({ cpBefore: MATE_SCORE_CP - 3, cpAfter: 50 })).toBe('missed-win');
     });
 
     it('stays a blunder when the position was never winning', () => {
-      expect(classify({ cpl: 700, cpBefore: 100, cpAfter: -600 })).toBe('blunder');
+      expect(classify({ cpBefore: 100, cpAfter: -600 })).toBe('blunder');
     });
 
-    it('stays a mistake when the position is still winning afterwards', () => {
-      expect(classify({ cpl: 200, cpBefore: 900, cpAfter: 700 })).toBe('mistake');
+    it('stays a mistake when most of the advantage survives', () => {
+      // 14... b5 da partida de calibracao: cruza +500, mas segue quase ganha.
+      expect(classify({ cpBefore: 876, cpAfter: 474 })).toBe('mistake');
     });
 
     it('does not fire on noise around the decisive threshold', () => {
-      // Cai de ganha para nao-ganha, mas perdendo 40 cp: e ruido de
-      // profundidade, nao uma vitoria jogada fora.
-      expect(classify({ cpl: 40, cpBefore: 520, cpAfter: 480 })).toBe('good');
+      expect(classify({ cpBefore: 520, cpAfter: 480 })).toBe('excellent');
     });
+  });
+
+  /**
+   * Partida de calibracao (Ryokichi x felippemiguel, chess.com 1097101088):
+   * avaliacoes da nossa engine em profundidade 12, rotulo do chess.com.
+   */
+  describe('moves labelled by chess.com', () => {
+    const cases: readonly (Partial<ClassificationInput> & {
+      name: string;
+      expected: MoveClassification;
+    })[] = [
+      { name: '6. Nb7', color: 'w', cpBefore: 14, cpAfter: -450, expected: 'blunder' },
+      { name: '7. Ba6', color: 'w', cpBefore: -410, cpAfter: -876, expected: 'mistake' },
+      {
+        name: '8... Nxa6',
+        color: 'b',
+        cpBefore: -546,
+        cpAfter: -541,
+        playedBest: true,
+        alternativeWinDrop: 30.7,
+        expected: 'great',
+      },
+      {
+        name: '9... Qb6',
+        color: 'b',
+        cpBefore: -557,
+        cpAfter: -52,
+        expected: 'missed-win',
+      },
+      { name: '11. Bf4', color: 'w', cpBefore: -66, cpAfter: -596, expected: 'blunder' },
+      {
+        name: '11... Nf6',
+        color: 'b',
+        cpBefore: -596,
+        cpAfter: -145,
+        expected: 'missed-win',
+      },
+      { name: '18. Qb3', color: 'w', cpBefore: -175, cpAfter: -430, expected: 'mistake' },
+      {
+        name: '19... a4',
+        color: 'b',
+        cpBefore: -521,
+        cpAfter: -506,
+        playedBest: true,
+        alternativeWinDrop: 7.2,
+        expected: 'great',
+      },
+    ];
+
+    for (const { name, expected, ...input } of cases) {
+      it(`agrees that ${name} is ${expected}`, () => {
+        expect(classify(input)).toBe(expected);
+      });
+    }
   });
 });
 
@@ -267,6 +335,56 @@ describe('moveAccuracy', () => {
     // E a razao de a precisao nao ser calculada direto no CPL: 200 cp
     // decidem uma partida equilibrada e nao mudam uma ja ganha.
     expect(moveAccuracy(0, -200, 'w')).toBeLessThan(moveAccuracy(1_000, 800, 'w'));
+  });
+});
+
+describe('winDrop', () => {
+  it('measures the loss from the mover perspective and never goes negative', () => {
+    expect(winDrop(0, -200, 'w')).toBeCloseTo(winDrop(0, 200, 'b'), 10);
+    expect(winDrop(0, 200, 'w')).toBe(0);
+  });
+});
+
+describe('gameAccuracy', () => {
+  /** Lances alternados a partir das avaliacoes de cada posicao. */
+  function moves(cps: readonly number[]): readonly AccuracyMove[] {
+    return cps.slice(1).map((cpAfter, index) => {
+      const cpBefore = cps[index] ?? 0;
+      const color = index % 2 === 0 ? 'w' : 'b';
+      return {
+        color,
+        cpBefore,
+        cpAfter,
+        accuracy: moveAccuracy(cpBefore, cpAfter, color),
+      };
+    });
+  }
+
+  it('is zero for a side with no moves', () => {
+    expect(gameAccuracy([], 'w')).toBe(0);
+    expect(gameAccuracy(moves([0, 0]), 'b')).toBe(0);
+  });
+
+  it('is full when nobody loses anything', () => {
+    expect(gameAccuracy(moves([20, 20, 20, 20]), 'w')).toBeCloseTo(100, 3);
+  });
+
+  it('does not let easy moves in a decided game hide the losing blunder', () => {
+    // Um erro grave das brancas e 40 lances sem perda depois dele.
+    const game = moves([0, -600, ...Array.from({ length: 80 }, () => -600)]);
+    const white = game.filter((move) => move.color === 'w');
+    const plainMean = white.reduce((sum, move) => sum + move.accuracy, 0) / white.length;
+
+    expect(gameAccuracy(game, 'w')).toBeLessThan(plainMean - 10);
+    expect(gameAccuracy(game, 'b')).toBeCloseTo(100, 3);
+  });
+
+  it('survives a move of zero accuracy', () => {
+    const game: readonly AccuracyMove[] = [
+      { color: 'w', cpBefore: 1_000, cpAfter: -1_000, accuracy: 0 },
+    ];
+    expect(gameAccuracy(game, 'w')).toBeGreaterThanOrEqual(0);
+    expect(Number.isFinite(gameAccuracy(game, 'w'))).toBe(true);
   });
 });
 

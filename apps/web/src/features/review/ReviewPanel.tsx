@@ -193,7 +193,12 @@ export function ReviewPanel({
         </label>
       ) : null}
 
-      <EvalGraph analyses={analyses} viewPly={viewPly} goToPly={goToPly} />
+      <EvalGraph
+        analyses={analyses}
+        reviews={reviews}
+        viewPly={viewPly}
+        goToPly={goToPly}
+      />
 
       {/* Tambem sempre no DOM, pelo mesmo motivo do progresso. Ao vivo, o que
           aparece aqui e o conteudo congelado (ver `heldRef`); so antes da
