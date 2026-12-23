@@ -2,7 +2,8 @@
 
 **Atualizado em:** 2026-12-23
 **Estado atual:** M1–M5 e M7 (classificação de lances) concluídas. A M6 está
-adiada a pedido. Próxima da fila: M8 (Chess Coach).
+adiada a pedido. Em andamento: M8 (Chess Coach), com a fatia A no código e a
+conferência na tela pendente.
 
 Este documento é o **mapa de execução**: o que já está pronto, o que está
 pendente e qual é o próximo passo, feature por feature.
@@ -32,7 +33,7 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 | **M5**  | Review no navegador           | 3                   | ✅ concluída |
 | **M6**  | Análise no servidor           | 3                   | ⬜ adiada    |
 | **M7**  | Classificação de lances       | 4                   | ✅ concluída |
-| **M8**  | Chess Coach (explicações)     | 4                   | ⬜ pendente  |
+| **M8**  | Chess Coach (explicações)     | 4                   | 🟡 fatia A   |
 | **M9**  | Player Analytics              | 5                   | ⬜ pendente  |
 | **M10** | Autenticação e contas         | 6 (antecipada)      | ⬜ pendente  |
 | **M11** | Linhas alternativas no review | 3                   | ⬜ pendente  |
@@ -42,7 +43,7 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 (`game-review`, `move-classification`, `chess-coach`, `shared`) nascem junto com
 o código que os justifica (ADR-007).
 
-**Sinal de saúde atual:** `pnpm test` → 32 arquivos / 602 testes passando, mais
+**Sinal de saúde atual:** `pnpm test` → 34 arquivos / 646 testes passando, mais
 19 pulados (a suíte de contrato do repositório Drizzle, que só roda com
 `DATABASE_TEST_URL` definida — ADR-014). `pnpm typecheck`, `pnpm lint`,
 `pnpm format:check` e `pnpm --filter @chesslab/web build` fazem parte do ciclo.
@@ -183,13 +184,20 @@ Atualizar a base é manual e raro: `node apps/web/scripts/generate-openings.mjs`
 
 ## 4.6. M8 — Chess Coach
 
-1. [ ] `packages/chess-coach` recebendo **resultados estruturados**, sem executar engine
-2. [ ] Detectores táticos: peça pendurada, garfo, cravada, raio X, ataque descoberto, mate curto
-3. [ ] Heurísticas estratégicas: centro, desenvolvimento, segurança do rei, estrutura de peões
-4. [ ] Explicações determinísticas (sem LLM nesta etapa)
-5. [ ] Relatório da partida: momentos-chave, oportunidades perdidas, resumo
-6. [ ] UI de relatório
-7. [ ] _Opcional, depois:_ LLM apenas para redigir, **jamais** para avaliar — nada de variante ou avaliação inventada
+### Fatia A — Uma frase por lance ruim (ADR-036)
+
+1. [x] `coach.ts`, puro, lendo as linhas que o review já calculou: nenhuma busca a mais
+2. [x] Mate permitido ou perdido, afogamento, peça sem defesa, garfo, promoção e ganho de material
+3. [x] A frase no resumo do lance, no painel de review
+4. [ ] Conferir na tela, com partidas reais, se as frases ajudam
+
+### Depois, se a fatia A for útil no uso real
+
+1. [ ] Cravada, raio X e ataque descoberto (hoje saem como "Permite X, e depois Y ganha...")
+2. [ ] Heurísticas estratégicas: centro, desenvolvimento, segurança do rei, estrutura de peões
+3. [ ] Relatório da partida: momentos-chave, oportunidades perdidas, resumo
+4. [ ] `packages/chess-coach`, quando o review também virar pacote (ADR-020)
+5. [ ] _Opcional, depois:_ LLM apenas para redigir, **jamais** para avaliar — nada de variante ou avaliação inventada
 
 ## 4.7. M9 — Player Analytics
 

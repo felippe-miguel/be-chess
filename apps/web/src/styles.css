@@ -916,13 +916,13 @@ h3 {
   cursor: pointer;
 }
 
-/* Resumo do lance exibido: o jogado e, se havia, o melhor. Reserva sempre as
-   duas linhas para o painel nao pular ao navegar. */
+/* Resumo do lance exibido: o jogado, o melhor (se havia) e a explicacao do
+   coach. Reserva sempre as tres linhas para o painel nao pular ao navegar. */
 .review-verdicts {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  min-height: calc(2 * 1.9rem + 0.2rem);
+  min-height: calc(2 * 1.9rem + 1.4rem + 2 * 0.2rem);
 }
 
 /* O padding e o da lista de candidatos, para as avaliacoes alinharem. */
@@ -972,6 +972,16 @@ h3 {
 
 .review-verdict-line {
   color: var(--color-text-muted);
+}
+
+/* Explicacao do coach. No fundo do resumo, para a linha vazia nao separar o
+   lance jogado do melhor. */
+.review-coach {
+  margin: auto 0 0;
+  min-height: 1.4rem;
+  padding: 0 calc(0.25rem + 1px);
+  font-size: 0.85rem;
+  line-height: 1.4rem;
 }
 
 /* Nome da abertura: linha discreta, abaixo da avaliacao do lance. O nome vem
