@@ -345,6 +345,35 @@ describe('games routes', () => {
     expect(exportedPgn).toContain('Nc6');
   });
 
+  it('partida importada ja decidida guarda nomes e resultado, e recusa lance novo', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/games/import',
+      headers: headers(),
+      payload: {
+        pgn: '[White "alice"]\n[Black "bob"]\n[Result "0-1"]\n\n1. e4 e5 0-1',
+      },
+    });
+    expect(response.statusCode).toBe(201);
+    const { game } = response.json() as { game: GameDto };
+    expect(game).toMatchObject({
+      whiteName: 'alice',
+      blackName: 'bob',
+      status: 'finished',
+      result: '0-1',
+      resultReason: null,
+    });
+
+    const move = await app.inject({
+      method: 'POST',
+      url: `/api/v1/games/${game.id}/moves`,
+      headers: headers(),
+      payload: { uci: 'g1f3' },
+    });
+    expect(move.statusCode).toBe(409);
+    expect((move.json() as ErrorEnvelope).error.code).toBe('GAME_NOT_IN_PROGRESS');
+  });
+
   it('importar um PGN invalido devolve 422 INVALID_PGN', async () => {
     const response = await app.inject({
       method: 'POST',

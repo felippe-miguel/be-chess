@@ -443,6 +443,13 @@ h3 {
   padding: 0.9rem 1rem;
 }
 
+.game-status-players {
+  margin: 0 0 0.3rem;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
 .game-status-turn,
 .game-status-outcome {
   margin: 0;

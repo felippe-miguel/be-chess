@@ -61,6 +61,9 @@ export const games = pgTable(
     engineName: text('engine_name'),
     engineElo: integer('engine_elo'),
     engineLevel: text('engine_level'),
+    /** Do cabecalho do PGN importado; null em partida jogada aqui. */
+    whiteName: text('white_name'),
+    blackName: text('black_name'),
     initialFen: text('initial_fen').notNull().$type<Fen>(),
     /**
      * Cache do FEN corrente (ADR-012) para evitar replay do historico a cada

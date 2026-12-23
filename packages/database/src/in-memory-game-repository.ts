@@ -64,6 +64,8 @@ export class InMemoryGameRepository implements GameRepository {
       opponentType: seed.opponentType,
       playerColor: seed.playerColor,
       engine: seed.engine,
+      whiteName: seed.whiteName,
+      blackName: seed.blackName,
       initialFen: seed.initialFen,
       currentFen: seed.currentFen,
       status: seed.status,

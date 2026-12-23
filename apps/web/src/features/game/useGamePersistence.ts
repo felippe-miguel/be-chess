@@ -57,6 +57,8 @@ export interface UseGamePersistence {
   serverNow: string | null;
   /** Cria a partida no servidor e passa a sincroniza-la. Chamado por `startNewGame`. */
   startGame(input: CreateGameBody): Promise<void>;
+  /** Salva um PGN ja carregado no tabuleiro como partida nova. */
+  importGame(pgn: string): Promise<void>;
   /** Carrega a partida ativa gravada no storage para dentro do tabuleiro. */
   resumeActiveGame(): Promise<ResumedGame | null>;
   /**
@@ -254,6 +256,13 @@ export function useGamePersistence({
     );
   }
 
+  function importGame(pgn: string): Promise<void> {
+    return openGame(
+      () => clientRef.current.importPgn({ pgn }),
+      'Nao foi possivel salvar a partida importada no servidor.',
+    );
+  }
+
   async function resumeActiveGame(): Promise<ResumedGame | null> {
     const activeId = readActiveGameId();
     if (activeId === null) {
@@ -325,6 +334,7 @@ export function useGamePersistence({
     remoteGame,
     serverNow,
     startGame,
+    importGame,
     resumeActiveGame,
     claimTimeout,
   };

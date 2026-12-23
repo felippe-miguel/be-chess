@@ -44,6 +44,7 @@ import { isHumanColor, resolveHumanColor } from './gameMode.js';
 import type { PersistenceStatus } from './useGamePersistence.js';
 import { useGamePersistence } from './useGamePersistence.js';
 import { useGameClock } from './useGameClock.js';
+import { describeDeclaredResult, describePlayers } from '../history/historyRows.js';
 import { boardOverlay } from '../review/boardOverlay.js';
 import { ClassificationBreakdown } from '../review/ClassificationBreakdown.js';
 import { EvalBar } from '../review/EvalBar.js';
@@ -53,7 +54,7 @@ import { useGameReview } from '../review/useGameReview.js';
 import { MoveList } from './MoveList.js';
 import { PgnPanel } from './PgnPanel.js';
 import { PromotionDialog } from './PromotionDialog.js';
-import { useChessGame } from './useChessGame.js';
+import { useChessGame, type ImportPgnResult } from './useChessGame.js';
 import { SoundPanel } from '../sound/SoundPanel.js';
 import { useMoveSounds } from '../sound/useMoveSounds.js';
 import { SidePanelSection } from '../layout/SidePanelSection.js';
@@ -272,6 +273,14 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     persistence.remoteGame?.status === 'finished' &&
     persistence.remoteGame.resultReason === 'timeout';
 
+  // PGN importado de partida que acabou por abandono, acordo ou tempo: a posicao
+  // ainda tem lances, mas a partida ja tem resultado.
+  const declaredResult =
+    persistence.remoteGame?.status === 'finished' &&
+    persistence.remoteGame.resultReason === null
+      ? persistence.remoteGame.result
+      : null;
+
   // Se a engine falhou ao carregar, ou a partida acabou por tempo, a
   // interacao se comporta como hot-seat (tabuleiro nao trava, mas tambem
   // nao joga mais nada) em vez de travar - mesmo mecanismo de robustez para
@@ -461,6 +470,24 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     );
   }
 
+  function handleImportPgn(pgn: string): ImportPgnResult {
+    const result = game.importPgn(pgn);
+    if (!result.ok) {
+      return result;
+    }
+    bootHandledRef.current = true;
+    userStartedRef.current = true;
+    setResuming(false);
+    stopSearch();
+    // Sem o hot-seat a engine responderia ao ultimo lance da partida importada.
+    setMode('hotseat');
+    setTimeControlPresetId('none');
+    setTimedOutColor(null);
+    setGeneration((value) => value + 1);
+    void persistenceRef.current.importGame(pgn);
+    return result;
+  }
+
   function handleSoundEnabledChange(enabled: boolean): void {
     setSoundEnabled(enabled);
     writeSoundEnabled(enabled);
@@ -506,10 +533,10 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
     if (resuming) {
       return false;
     }
-    // Fim por tempo e autoridade do servidor: mesmo que o tabuleiro local
+    // Fim por tempo ou declarado no PGN e autoridade do servidor: mesmo que o tabuleiro local
     // nao ache a partida terminada (sem xeque-mate/afogamento), nenhum
-    // lance novo e aceito depois que o servidor confirmou a bandeira.
-    if (timedOutColor !== null || remotelyFinishedByTimeout) {
+    // lance novo e aceito depois dele.
+    if (timedOutColor !== null || remotelyFinishedByTimeout || declaredResult !== null) {
       return false;
     }
     // Partida cronometrada nao joga offline nem adiantada: ver
@@ -577,7 +604,17 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
           historyLength={game.history.length}
           isLive={game.isLive}
           goToLive={game.last}
-          timeoutOutcome={timeoutOutcome}
+          remoteOutcome={
+            timeoutOutcome ??
+            (declaredResult === null
+              ? null
+              : `${describeDeclaredResult(declaredResult)}.`)
+          }
+          players={
+            persistence.remoteGame === null
+              ? null
+              : describePlayers(persistence.remoteGame)
+          }
         />
         {engineEnabled ? (
           <EngineBanner
@@ -642,7 +679,7 @@ export function GameView({ client, onOpenHistory }: GameViewProps) {
               />
             </SidePanelSection>
             <SidePanelSection title="PGN" defaultOpen={false}>
-              <PgnPanel exportPgn={game.exportPgn} importPgn={game.importPgn} />
+              <PgnPanel exportPgn={game.exportPgn} importPgn={handleImportPgn} />
             </SidePanelSection>
           </>
         ) : null}

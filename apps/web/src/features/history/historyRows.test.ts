@@ -15,6 +15,8 @@ function makeGame(overrides: Partial<GameDto> = {}): GameDto {
     opponentType: 'human',
     playerColor: null,
     engine: null,
+    whiteName: null,
+    blackName: null,
     initialFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
     currentFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
     status: 'in_progress',
@@ -31,6 +33,16 @@ function makeGame(overrides: Partial<GameDto> = {}): GameDto {
 describe('describeOpponent', () => {
   it('describes a hot-seat game', () => {
     expect(describeOpponent(makeGame({ opponentType: 'human' }))).toBe('Hot-seat');
+  });
+
+  it('names the players of an imported game', () => {
+    const game = makeGame({ whiteName: 'alice', blackName: 'bob' });
+    expect(describeOpponent(game)).toBe('alice × bob');
+  });
+
+  it('fills in the side whose name the pgn did not carry', () => {
+    expect(describeOpponent(makeGame({ whiteName: 'alice' }))).toBe('alice × Pretas');
+    expect(describeOpponent(makeGame({ blackName: 'bob' }))).toBe('Brancas × bob');
   });
 
   it('describes an engine game using the ladder label', () => {
@@ -124,6 +136,14 @@ describe('describeResult', () => {
       resultReason: 'fifty_move_rule',
     });
     expect(describeResult(game)).toBe('Empate (regra dos 50 movimentos)');
+  });
+
+  it('describes a result declared by the pgn, without a reason', () => {
+    const declared = (result: GameDto['result']) =>
+      describeResult(makeGame({ status: 'finished', result, resultReason: null }));
+    expect(declared('1-0')).toBe('Vitória das brancas');
+    expect(declared('0-1')).toBe('Vitória das pretas');
+    expect(declared('1/2-1/2')).toBe('Empate');
   });
 
   it('falls back when finished without a result/reason', () => {

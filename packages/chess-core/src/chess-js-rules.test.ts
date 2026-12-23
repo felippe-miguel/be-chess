@@ -257,6 +257,34 @@ describe('toPgn / loadPgn', () => {
   });
 });
 
+describe('pgnHeaders', () => {
+  it('reads names and result', () => {
+    const game = chessRules.loadPgn(
+      '[White "alice"]\n[Black "bob"]\n[Result "1/2-1/2"]\n\n1. e4 e5 1/2-1/2',
+    );
+    expect(game.pgnHeaders()).toEqual({
+      white: 'alice',
+      black: 'bob',
+      result: '1/2-1/2',
+    });
+  });
+
+  it('turns unknown values into null', () => {
+    const game = chessRules.loadPgn(
+      '[White "?"]\n[Black ""]\n[Result "*"]\n\n1. e4 e5 *',
+    );
+    expect(game.pgnHeaders()).toEqual({ white: null, black: null, result: null });
+  });
+
+  it('is all null for a game that did not come from a pgn', () => {
+    expect(chessRules.createGame().pgnHeaders()).toEqual({
+      white: null,
+      black: null,
+      result: null,
+    });
+  });
+});
+
 describe('isValidFen', () => {
   it('accepts the starting fen', () => {
     expect(chessRules.isValidFen(STARTING_FEN)).toBe(true);

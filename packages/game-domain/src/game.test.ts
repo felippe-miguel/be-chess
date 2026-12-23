@@ -55,6 +55,8 @@ function buildGameRecord(overrides: Partial<GameRecord> = {}): GameRecord {
     opponentType: 'human',
     playerColor: null,
     engine: null,
+    whiteName: null,
+    blackName: null,
     initialFen: STARTING_FEN,
     currentFen: STARTING_FEN,
     status: 'in_progress',
@@ -393,6 +395,43 @@ describe('exportPgn + importPgn', () => {
       expect(imported.value.seed.result).toBe('0-1');
       expect(imported.value.seed.resultReason).toBe('checkmate');
       expect(imported.value.moves).toHaveLength(4);
+    }
+  });
+
+  it('le nomes e resultado de uma partida abandonada no formato do chess.com', () => {
+    const pgn = `[Event "Live Chess"]
+[Site "Chess.com"]
+[Date "2026.12.20"]
+[White "alice"]
+[Black "bob"]
+[Result "1-0"]
+[TimeControl "600"]
+[Termination "alice won by resignation"]
+
+1. e4 {[%clk 0:09:58.1]} 1... e5 {[%clk 0:09:55]} 2. Nf3 {[%clk 0:09:50]} 1-0`;
+
+    const imported = importPgn(pgn, { opponentType: 'human' });
+    expect(imported.ok).toBe(true);
+    if (imported.ok) {
+      expect(imported.value.moves).toHaveLength(3);
+      expect(imported.value.seed).toMatchObject({
+        whiteName: 'alice',
+        blackName: 'bob',
+        status: 'finished',
+        result: '1-0',
+        resultReason: null,
+      });
+    }
+  });
+
+  it('prefere o desfecho do tabuleiro ao do cabecalho', () => {
+    const pgn = '[Result "1-0"]\n\n1. f3 e5 2. g4 Qh4# 1-0';
+
+    const imported = importPgn(pgn, { opponentType: 'human' });
+    expect(imported.ok).toBe(true);
+    if (imported.ok) {
+      expect(imported.value.seed.result).toBe('0-1');
+      expect(imported.value.seed.resultReason).toBe('checkmate');
     }
   });
 

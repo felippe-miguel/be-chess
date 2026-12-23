@@ -13,10 +13,27 @@
  */
 import { findLevel } from '@chesslab/chess-engine';
 
-import type { GameDto } from '../../services/api.js';
+import type { GameDto, GameOutcomeDto } from '../../services/api.js';
 
-/** "Hot-seat" ou "Computador — <rotulo do ladder>", com fallback por Elo. */
+/** "alice × bob" numa partida importada, ou null se o PGN nao trazia nomes. */
+export function describePlayers(
+  game: Pick<GameDto, 'whiteName' | 'blackName'>,
+): string | null {
+  if (game.whiteName === null && game.blackName === null) {
+    return null;
+  }
+  return `${game.whiteName ?? 'Brancas'} × ${game.blackName ?? 'Pretas'}`;
+}
+
+/**
+ * Os nomes, quando a partida os tem; senao "Hot-seat" ou "Computador — <rotulo
+ * do ladder>", com fallback por Elo.
+ */
 export function describeOpponent(game: GameDto): string {
+  const players = describePlayers(game);
+  if (players !== null) {
+    return players;
+  }
   if (game.opponentType === 'human') {
     return 'Hot-seat';
   }
@@ -33,6 +50,14 @@ export function describeOpponent(game: GameDto): string {
   return 'Computador';
 }
 
+/** O resultado que o PGN importado declara, sem dizer como a partida acabou. */
+export function describeDeclaredResult(result: GameOutcomeDto): string {
+  if (result === '1/2-1/2') {
+    return 'Empate';
+  }
+  return result === '1-0' ? 'Vitória das brancas' : 'Vitória das pretas';
+}
+
 /** Texto em portugues do desfecho da partida, cobrindo os 5 `GameOverReason`. */
 export function describeResult(game: GameDto): string {
   if (game.status === 'in_progress') {
@@ -41,8 +66,11 @@ export function describeResult(game: GameDto): string {
   if (game.status === 'abandoned') {
     return 'Abandonada';
   }
-  if (game.result === null || game.resultReason === null) {
+  if (game.result === null) {
     return 'Finalizada';
+  }
+  if (game.resultReason === null) {
+    return describeDeclaredResult(game.result);
   }
   if (game.resultReason === 'checkmate') {
     const winner = game.result === '1-0' ? 'brancas' : 'pretas';
