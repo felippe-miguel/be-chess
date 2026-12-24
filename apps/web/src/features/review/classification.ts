@@ -29,10 +29,11 @@ export type MoveClassification =
   | 'book'
   | 'excellent'
   | 'good'
+  | 'tricky'
   | 'inaccuracy'
   | 'mistake'
   | 'blunder'
-  | 'missed-win'
+  | 'miss'
   | 'forced';
 
 /**
@@ -51,7 +52,7 @@ export interface ClassificationThresholds {
   readonly mistakeDrop: number;
   /**
    * A partir de quantos centipeoes a posicao conta como **ganha**. Usado para
-   * detectar `missed-win`: erro grave de quem estava acima disso nao e um erro
+   * detectar `miss`: erro grave de quem estava acima disso nao e um erro
    * qualquer, e a partida jogada fora.
    */
   readonly decisiveCp: number;
@@ -111,11 +112,20 @@ export interface ClassificationInput {
    */
   readonly alternativeWinDrop: number | null;
   /**
-   * Material que quem jogou entregou, em centipeoes, ja contando a melhor
-   * resposta do adversario (saida de `sacrificedCp`). `null` quando nao da
-   * para medir.
+   * Material de peca que o lance deixou para o adversario tomar, em
+   * centipeoes (saida de `offeredCp`).
    */
-  readonly sacrificedCp: number | null;
+  readonly sacrificedCp: number;
+  /**
+   * Avaliacao antes do lance do adversario, convencao das brancas. `null` no
+   * primeiro lance: nao ha erro dele a aproveitar.
+   */
+  readonly cpPrevious: number | null;
+  /**
+   * `true` quando o lance cria uma ameaca que o melhor nao cria e so uma
+   * resposta do adversario serve.
+   */
+  readonly isTrap: boolean;
 }
 
 /**
@@ -125,7 +135,7 @@ export interface ClassificationInput {
  * perda porque nao havia escolha; `book` ignora a perda porque a teoria e
  * resultado de decadas de analise humana e nao do que a engine acha em
  * profundidade 12, e um lance de livro que perde 80 cp continua sendo teoria;
- * `best` vem da engine, nao de um limiar; e `missed-win` so entra no lugar de
+ * `best` vem da engine, nao de um limiar; e `miss` so entra no lugar de
  * `blunder`, nunca de um lance que manteve a vitoria.
  *
  * `book` vem **depois** de `forced` e **antes** de `best`: resposta unica nao
@@ -172,14 +182,43 @@ export function classifyMove(
     thresholds,
   );
 
-  // Chance perdida: erro grave de quem tinha a partida ganha. Perda menor que
-  // essa, partindo de posicao ganha, deixa vantagem no tabuleiro e continua
-  // sendo so um erro.
-  if (byLoss === 'blunder' && isWinning(input.cpBefore, input.color, thresholds)) {
-    return 'missed-win';
+  if ((byLoss === 'good' || byLoss === 'inaccuracy') && input.isTrap) {
+    return 'tricky';
+  }
+  if (isMiss(input, byLoss, thresholds)) {
+    return 'miss';
   }
 
   return byLoss;
+}
+
+/**
+ * Oportunidade perdida, em dois casos: jogar fora uma posicao ganha sem chegar a
+ * ficar pior, ou devolver o que o adversario acabou de dar com um erro. Caindo
+ * abaixo do que havia antes, ja e erro proprio.
+ */
+function isMiss(
+  input: ClassificationInput,
+  byLoss: MoveClassification,
+  thresholds: ClassificationThresholds,
+): boolean {
+  const { cpPrevious, cpBefore, cpAfter, color } = input;
+  if (
+    byLoss === 'blunder' &&
+    isWinning(cpBefore, color, thresholds) &&
+    isStanding(input)
+  ) {
+    return true;
+  }
+  if (cpPrevious === null) {
+    return false;
+  }
+  const opponent: Color = color === 'w' ? 'b' : 'w';
+  return (
+    winDrop(cpPrevious, cpBefore, opponent) > thresholds.inaccuracyDrop &&
+    winDrop(cpBefore, cpAfter, color) > thresholds.inaccuracyDrop &&
+    winDrop(cpPrevious, cpAfter, color) <= thresholds.goodDrop
+  );
 }
 
 /**
@@ -193,14 +232,14 @@ export function classifyMove(
  *    Sacrificio em posicao perdida e desespero, nao brilho; e a engine, que ja
  *    viu a compensacao, diria se ela existisse.
  * 4. **A partida ainda nao estava ganha** — com a vitoria no bolso, entregar
- *    material e so simplificacao. E o mesmo `decisiveCp` do `missed-win`.
+ *    material e so simplificacao. E o mesmo `decisiveCp` do `miss`.
  */
 function isBrilliant(
   input: ClassificationInput,
   thresholds: ClassificationThresholds,
 ): boolean {
   const sacrificed = input.sacrificedCp;
-  if (sacrificed === null || sacrificed < thresholds.sacrificeCp) {
+  if (sacrificed < thresholds.sacrificeCp) {
     return false;
   }
   if (winDrop(input.cpBefore, input.cpAfter, input.color) > thresholds.excellentDrop) {
@@ -371,7 +410,12 @@ export const CLASSIFICATION_DISPLAY: Readonly<
   Record<MoveClassification, ClassificationDisplay>
 > = {
   brilliant: { phrase: 'é brilhante', label: 'Brilhante', symbol: '‼', isMistake: false },
-  great: { phrase: 'é decisivo', label: 'Lance decisivo', symbol: '!', isMistake: false },
+  great: {
+    phrase: 'é um ótimo lance',
+    label: 'Ótimo lance',
+    symbol: '!',
+    isMistake: false,
+  },
   best: { phrase: 'é o melhor', label: 'Melhor lance', symbol: '★', isMistake: false },
   book: { phrase: 'é teoria', label: 'Teoria', symbol: '≡', isMistake: false },
   excellent: {
@@ -381,15 +425,16 @@ export const CLASSIFICATION_DISPLAY: Readonly<
     isMistake: false,
   },
   good: { phrase: 'é bom', label: 'Bom', symbol: '✓', isMistake: false },
-  forced: { phrase: 'é forçado', label: 'Forcado', symbol: '□', isMistake: false },
+  tricky: { phrase: 'é astuto', label: 'Astuto', symbol: '!?', isMistake: false },
+  forced: { phrase: 'é forçado', label: 'Forçado', symbol: '□', isMistake: false },
   inaccuracy: {
     phrase: 'é uma imprecisão',
-    label: 'Imprecisao',
+    label: 'Imprecisão',
     symbol: '?!',
     isMistake: true,
   },
   mistake: { phrase: 'é um erro', label: 'Erro', symbol: '?', isMistake: true },
-  'missed-win': {
+  miss: {
     phrase: 'é uma chance perdida',
     label: 'Chance perdida',
     symbol: '✕',
@@ -410,11 +455,12 @@ export const CLASSIFICATION_ORDER: readonly MoveClassification[] = [
   'best',
   'excellent',
   'good',
+  'tricky',
   'book',
   'forced',
   'inaccuracy',
   'mistake',
-  'missed-win',
+  'miss',
   'blunder',
 ];
 

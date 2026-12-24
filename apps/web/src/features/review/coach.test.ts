@@ -295,7 +295,7 @@ describe('explainMove: garfo', () => {
         played: 'Kd2',
         best: 'Nc7+ Kd7 Nxa8 Kc6',
         reply: 'Kd7',
-        classification: 'missed-win',
+        classification: 'miss',
       }),
     ).toBe('Havia um garfo: ♘c7+ atacava o rei e a torre de a8.');
   });

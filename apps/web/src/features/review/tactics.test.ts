@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { chessRules } from '@chesslab/chess-core';
 
-import { findTactic, isHanging, boardOf } from './tactics.js';
+import { boardOf, findTactic, isHanging, offeredCp } from './tactics.js';
 
 function play(fen: string, san: string) {
   const move = chessRules.createGame({ fen }).move(san);
@@ -70,5 +70,33 @@ describe('isHanging', () => {
   it('does not count an attacker that is pinned', () => {
     const board = boardOf('4k3/4r3/8/3N4/8/8/4R3/4K3 b - - 0 1');
     expect(isHanging(board, 'd5')).toBe(false);
+  });
+});
+
+describe('offeredCp', () => {
+  const offered = (fen: string, san: string) => offeredCp(play(fen, san));
+
+  it('does not call a central pawn trade a sacrifice', () => {
+    // O bispo ainda pode trocar pelo cavalo de c3: troca, nao entrega.
+    expect(
+      offered(
+        'rnbqk1nr/ppp2ppp/8/3pp3/1b2P3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 0 4',
+        'exd5',
+      ),
+    ).toBe(0);
+  });
+
+  it('counts a piece left to be taken, even if the offer is declined', () => {
+    expect(offered('3rk3/8/8/8/8/5N2/8/6K1 w - - 0 1', 'Nd4')).toBe(300);
+  });
+
+  it('counts the exchange', () => {
+    // Torre em d1 atacada pelo bispo e defendida pelo rei: entrega a qualidade.
+    expect(offered('4k3/8/8/8/6b1/8/8/3RK3 w - - 0 1', 'Rd2')).toBe(0);
+    expect(offered('4k3/8/8/8/6b1/8/8/2R1K3 w - - 0 1', 'Rd1')).toBe(200);
+  });
+
+  it('discounts what the move captured', () => {
+    expect(offered('3rk3/8/8/3n4/8/2N5/8/6K1 w - - 0 1', 'Nxd5')).toBe(0);
   });
 });

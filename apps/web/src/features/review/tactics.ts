@@ -270,3 +270,101 @@ function findTrapped(move: AppliedMove, board: Board): Tactic | null {
 function isSlider(type: PieceType): boolean {
   return type === 'b' || type === 'r' || type === 'q';
 }
+
+/**
+ * Material de peca que o lance deixou para o adversario tomar (ADR-042), ja
+ * descontado o que ele capturou e a melhor peca que o adversario tambem deixou
+ * no ar. Peao nao e peca: nunca conta.
+ */
+export function offeredCp(move: AppliedMove): number {
+  try {
+    return measureOffer(move);
+  } catch {
+    // Posicao que nao carrega vira lance sem `brilliant`, nao tela quebrada.
+    return 0;
+  }
+}
+
+function measureOffer(move: AppliedMove): number {
+  const before = boardOf(move.fenBefore);
+  const board = boardOf(move.fenAfter);
+  let own = 0;
+  let theirs = 0;
+  for (const square of ALL_SQUARES) {
+    const piece = pieceAt(board, square);
+    if (piece === null || piece.type === 'p' || piece.type === 'k') {
+      continue;
+    }
+    if (!isHanging(board, square)) {
+      continue;
+    }
+    if (piece.color !== move.color) {
+      theirs = Math.max(theirs, valueOf(piece.type));
+      continue;
+    }
+    // Recapturavel, o que se entrega e so a diferenca para o atacante.
+    const attackers = capturers(board, square, move.color === 'w' ? 'b' : 'w');
+    const gains = attackers.map((from) =>
+      canRecapture(board, from, square)
+        ? valueOf(piece.type) - valueOf(pieceAt(board, from)?.type ?? 'k')
+        : valueOf(piece.type),
+    );
+    own = Math.max(own, ...gains);
+  }
+  const captured = move.isCapture ? valueOf(pieceAt(before, move.to)?.type ?? 'p') : 0;
+  return Math.max(0, own - captured - theirs);
+}
+
+/**
+ * As casas dos alvos de um garfo, ou vazio se o lance nao foi um. Alvo e o que
+ * a peca ameaca de verdade: o rei, algo mais valioso que ela ou algo sem defesa.
+ */
+export function forkTargets(move: AppliedMove): readonly Square[] {
+  const board = boardOf(move.fenAfter);
+  const forker = pieceAt(board, move.to);
+  if (forker === null) {
+    return [];
+  }
+  const targets = attackedSquares(board, move.to).filter((square) => {
+    const target = pieceAt(board, square);
+    if (target === null || target.color === forker.color || target.type === 'p') {
+      return false;
+    }
+    return (
+      target.type === 'k' ||
+      valueOf(target.type) > valueOf(forker.type) ||
+      !isAttackedBy(board, square, target.color)
+    );
+  });
+  return targets.length >= 2 ? targets : [];
+}
+
+/** `true` quando, se o adversario passasse a vez, haveria mate em um. */
+function threatensMate(move: AppliedMove): boolean {
+  const fields = move.fenAfter.split(' ');
+  if (move.san.endsWith('+') || move.san.endsWith('#')) {
+    return false;
+  }
+  fields[1] = move.color;
+  fields[3] = '-';
+  return chessRules
+    .createGame({ fen: fields.join(' ') })
+    .legalMoves()
+    .some((next) => next.san.endsWith('#'));
+}
+
+/** A ameaca que o lance cria, em palavras, ou `null`. */
+export function threatOf(move: AppliedMove): string | null {
+  if (threatensMate(move)) {
+    return 'uma ameaça de mate';
+  }
+  const board = boardOf(move.fenAfter);
+  if (forkTargets(move).length > 0 && !isHanging(board, move.to)) {
+    return 'um garfo';
+  }
+  const tactic = findTactic(move);
+  if (tactic !== null) {
+    return tactic.label;
+  }
+  return offeredCp(move) > 0 ? 'um sacrifício' : null;
+}
