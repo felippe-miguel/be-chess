@@ -175,6 +175,7 @@ export interface ApiClient {
    * com a proxima leitura em vez de tratar como falha.
    */
   claimTimeout(id: string): Promise<GameWithMoves | null>;
+  resign(id: string): Promise<GameWithMoves>;
 }
 
 export interface CreateApiClientOptions {
@@ -374,6 +375,10 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
         }
         throw error;
       }
+    },
+
+    resign(id: string): Promise<GameWithMoves> {
+      return request<GameWithMoves>(`/games/${id}/resign`, { method: 'POST' });
     },
 
     async claimTimeout(id: string): Promise<GameWithMoves | null> {

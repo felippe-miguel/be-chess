@@ -7,16 +7,14 @@ import { useState } from 'react';
 import type { ImportPgnResult } from './useChessGame.js';
 
 interface PgnPanelProps {
-  exportPgn: () => string;
+  pgn: string;
   importPgn: (pgn: string) => ImportPgnResult;
 }
 
-export function PgnPanel({ exportPgn, importPgn }: PgnPanelProps) {
+export function PgnPanel({ pgn, importPgn }: PgnPanelProps) {
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
-
-  const pgn = exportPgn();
 
   async function handleCopy(): Promise<void> {
     try {

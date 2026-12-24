@@ -9,21 +9,6 @@ import type { AppliedMove } from '@chesslab/chess-core';
 export type SoundId = 'move' | 'capture' | 'castle' | 'promote' | 'check' | 'game-end';
 
 /**
- * Nome em portugues de cada som, para o bloco "Som" da barra lateral. Mora
- * aqui, e nao no componente, porque e o registro canonico dos sons que
- * existem: um `SoundId` novo quebra o typecheck deste objeto ate ganhar
- * rotulo. A ordem das chaves e a ordem dos botoes na tela.
- */
-export const SOUND_LABELS: Record<SoundId, string> = {
-  move: 'Lance',
-  capture: 'Captura',
-  castle: 'Roque',
-  promote: 'Promocao',
-  check: 'Xeque',
-  'game-end': 'Fim de partida',
-};
-
-/**
  * A ordem das verificacoes E o contrato: um lance pode ser varias coisas ao
  * mesmo tempo (promover capturando e dando xeque-mate) e so toca um som. Do
  * mais decisivo para o menos:

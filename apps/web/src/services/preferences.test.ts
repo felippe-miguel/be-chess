@@ -4,8 +4,12 @@ import { STRENGTH_LEVELS } from '@chesslab/chess-engine';
 
 import { createMemoryStorage } from './storage.js';
 import {
+  DEFAULT_GAME_RULES,
+  GAME_RULES_KEY,
   PREFERENCES_KEY,
+  readGameRules,
   readPreferences,
+  writeGameRules,
   writePreferences,
   type GamePreferences,
 } from './preferences.js';
@@ -27,6 +31,8 @@ describe('preferences storage', () => {
       mode: 'vs-engine',
       humanSide: 'black',
       levelId: validLevelId,
+      liveReview: true,
+      allowUndo: false,
     };
     writePreferences(prefs, storage);
     expect(readPreferences(storage)).toEqual(prefs);
@@ -79,17 +85,51 @@ describe('preferences storage', () => {
   it('overwrites previously written preferences', () => {
     const storage = createMemoryStorage();
     writePreferences(
-      { mode: 'hotseat', humanSide: 'white', levelId: validLevelId },
+      {
+        mode: 'hotseat',
+        humanSide: 'white',
+        levelId: validLevelId,
+        liveReview: false,
+        allowUndo: true,
+      },
       storage,
     );
     writePreferences(
-      { mode: 'vs-engine', humanSide: 'random', levelId: validLevelId },
+      {
+        mode: 'vs-engine',
+        humanSide: 'random',
+        levelId: validLevelId,
+        liveReview: false,
+        allowUndo: true,
+      },
       storage,
     );
     expect(readPreferences(storage)).toEqual({
       mode: 'vs-engine',
       humanSide: 'random',
       levelId: validLevelId,
+      liveReview: false,
+      allowUndo: true,
     });
+  });
+
+  it('fills the game rules missing from older preferences', () => {
+    const storage = createMemoryStorage();
+    storage.setItem(
+      PREFERENCES_KEY,
+      JSON.stringify({ mode: 'hotseat', humanSide: 'white', levelId: validLevelId }),
+    );
+    expect(readPreferences(storage)).toMatchObject(DEFAULT_GAME_RULES);
+  });
+});
+
+describe('game rules storage', () => {
+  it('round-trips and falls back to the default', () => {
+    const storage = createMemoryStorage();
+    expect(readGameRules(storage)).toEqual(DEFAULT_GAME_RULES);
+    writeGameRules({ liveReview: true, allowUndo: false }, storage);
+    expect(readGameRules(storage)).toEqual({ liveReview: true, allowUndo: false });
+    storage.setItem(GAME_RULES_KEY, '{broken');
+    expect(readGameRules(storage)).toEqual(DEFAULT_GAME_RULES);
   });
 });

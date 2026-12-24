@@ -19,6 +19,43 @@ export interface GamePreferences {
   mode: GameMode;
   humanSide: HumanSide;
   levelId: string;
+  liveReview: boolean;
+  allowUndo: boolean;
+}
+
+/** Regras da partida em andamento, separadas do que esta escolhido para a proxima. */
+export type GameRules = Pick<GamePreferences, 'liveReview' | 'allowUndo'>;
+
+export const GAME_RULES_KEY = 'chesslab.gameRules';
+
+export const DEFAULT_GAME_RULES: GameRules = { liveReview: false, allowUndo: true };
+
+function parseRules(value: Record<string, unknown>): GameRules {
+  const { liveReview, allowUndo } = value;
+  return {
+    liveReview:
+      typeof liveReview === 'boolean' ? liveReview : DEFAULT_GAME_RULES.liveReview,
+    allowUndo: typeof allowUndo === 'boolean' ? allowUndo : DEFAULT_GAME_RULES.allowUndo,
+  };
+}
+
+export function readGameRules(storage: KeyValueStorage = defaultStorage()): GameRules {
+  try {
+    const parsed: unknown = JSON.parse(storage.getItem(GAME_RULES_KEY) ?? 'null');
+    if (typeof parsed === 'object' && parsed !== null) {
+      return parseRules(parsed as Record<string, unknown>);
+    }
+  } catch {
+    // Conteudo corrompido cai no default.
+  }
+  return DEFAULT_GAME_RULES;
+}
+
+export function writeGameRules(
+  rules: GameRules,
+  storage: KeyValueStorage = defaultStorage(),
+): void {
+  storage.setItem(GAME_RULES_KEY, JSON.stringify(rules));
 }
 
 function isGameMode(value: unknown): value is GameMode {
@@ -60,7 +97,8 @@ export function readPreferences(
     return null;
   }
 
-  return { mode, humanSide, levelId };
+  const rules = parseRules(parsed as Record<string, unknown>);
+  return { mode, humanSide, levelId, ...rules };
 }
 
 export function writePreferences(

@@ -49,6 +49,21 @@ export interface PgnHeaders {
   result: GameOutcome | null;
 }
 
+/** O que o tabuleiro nao sabe e o PGN exportado registra. */
+export interface PgnExport {
+  date?: Date;
+  white?: string | null;
+  black?: string | null;
+  whiteElo?: number | null;
+  blackElo?: number | null;
+  result?: GameOutcome | null;
+  timeControl?: { initialMs: number; incrementMs: number } | null;
+  /** Tempo que sobrou para quem jogou, um por lance, em ms. */
+  clocks?: readonly (number | null)[];
+  /** PGN de origem: o cabecalho dele vale mais que o gerado. */
+  sourcePgn?: string | null;
+}
+
 export interface Piece {
   type: PieceType;
   color: Color;

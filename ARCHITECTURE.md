@@ -1377,6 +1377,28 @@ baixar a análise inteira de cada partida para listar.
 **Limite aceito.** Análise salva antes desta mudança só ganha precisão quando a
 partida é reaberta. Mudar a fórmula da precisão também.
 
+## ADR-047 — A partida decide se libera review e desfazer, e só o botão a substitui
+
+**Contexto.** Trocar modo, lado ou tempo reiniciava a partida na hora, e o
+review ficava disponível no meio de uma partida de verdade.
+
+**Decisão.** A aba "Novo jogo" edita um rascunho; "Começar partida" o aplica.
+Duas opções da partida, `liveReview` e `allowUndo`, ficam no navegador
+(`chesslab.gameRules` para a partida em curso, separado das preferências).
+Com o review bloqueado somem a aba, a avaliação da barra, a seta, os selos e a
+análise ao vivo, até a partida terminar. PGN importado libera os dois.
+
+**Descartado.** Gravar as opções no servidor: migration e endpoint para uma
+regra que só a tela aplica.
+
+**Limite aceito.** Outro navegador não herda as opções. Uma partida largada sem
+desistir nunca libera o review.
+
+**Desistência.** `POST /games/:id/resign` encerra a partida com `result` e sem
+`resultReason`, como um PGN com resultado declarado. Gravar o motivo pediria
+migration só para mudar o texto do histórico. Desistência feita offline não é
+reenviada: depois do F5 a partida volta em andamento.
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.

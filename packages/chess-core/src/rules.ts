@@ -4,6 +4,7 @@ import type {
   GameStateSnapshot,
   LegalMove,
   MoveInput,
+  PgnExport,
   PgnHeaders,
   Piece,
   San,
@@ -50,8 +51,8 @@ export interface ChessGame {
    */
   board(): (Piece | null)[][];
 
-  /** Exporta a partida em PGN. */
-  toPgn(): string;
+  /** Exporta a partida em PGN; com `info`, completa o cabecalho e os `[%clk]`. */
+  toPgn(info?: PgnExport): string;
 
   /** Cabecalho do PGN de origem. Tudo null numa partida que nao veio de PGN. */
   pgnHeaders(): PgnHeaders;

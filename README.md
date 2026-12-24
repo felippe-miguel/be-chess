@@ -202,13 +202,22 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   destino (ambos usam a mesma validação de lances legais).
 - **Promoção de peão**: ao mover um peão para a última fileira, um diálogo
   pede a escolha da peça (dama, cavalo, bispo ou torre).
-- **Desfazer** o último lance e **novo jogo** (reinicia o tabuleiro).
-- **Girar o tabuleiro** para trocar a orientação de visualização.
+- **Nova partida**: a aba "Novo jogo" configura a próxima; a atual só é
+  substituída no botão "Começar partida".
+- **Girar o tabuleiro** e **ligar/desligar o som**: ícones ao lado do
+  tabuleiro, em qualquer aba.
+- **Desfazer** o último lance, se a partida permitir ("Permitir desfazer").
+- **Desistir**, com confirmação. Contra o computador desiste o humano; com dois
+  jogadores, quem tem a vez.
+- **Review durante a partida**: desligado por padrão. A aba "Review", a barra
+  de vantagem e os selos só aparecem quando a partida termina, ou desde o
+  início com "Liberar review durante a partida". PGN importado sempre libera.
 - **Navegar pelo histórico**: pelos botões de navegação, clicando em um
   lance na lista de histórico, ou pelas setas do teclado (`←`/`→` para
   lance anterior/seguinte, `Home`/`↑` para o início, `End`/`↓` para o lance
   atual).
-- **PGN**: exportar a partida atual como PGN (com botão de copiar) e
+- **PGN**: exportar a partida atual como PGN (com botão de copiar, data,
+  jogadores, resultado e o relógio de cada lance) e
   importar um PGN, que é salvo como partida nova, com os nomes dos jogadores e o
   resultado do cabeçalho.
 - **Contra o computador**: escolher o modo "vs computador", o lado (brancas,
@@ -222,9 +231,9 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   captura imediata e não ver a resposta. Os Elos desses dois são aproximações
   não calibradas.
 
-- **Relógio**: no painel de setup, escolher o controle de tempo — "sem
+- **Relógio**: na aba "Novo jogo", escolher o controle de tempo — "sem
   relógio" (padrão), bullet 1+0, blitz 3+2 ou rápida 10+0. Os dois relógios
-  aparecem ao lado do tabuleiro, com destaque em quem está correndo, e o
+  aparecem acima e abaixo do tabuleiro, com destaque em quem está correndo, e o
   incremento é somado a quem acabou de jogar.
 
   O relógio **só começa a contar no primeiro lance** — montar o tabuleiro não
@@ -266,7 +275,7 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   partida encerrada) e jogue outra coisa no tabuleiro, ou use o ▶ de um dos
   melhores lances. A avaliação segue a nova linha, as setas do teclado andam
   dentro dela e "Voltar a partida" a descarta. A linha não é salva.
-- **Preferências** de modo, lado e nível ficam gravadas no navegador e valem
+- **Preferências** de modo, lado, nível, review e desfazer ficam gravadas no navegador e valem
   para a próxima partida.
 
 ## Estrutura do projeto

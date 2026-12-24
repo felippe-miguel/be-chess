@@ -6,6 +6,7 @@ import { initialClock, TIME_CONTROL_PRESETS, type TimeControl } from './clock.js
 import {
   appendMove,
   claimTimeout,
+  resignGame,
   deriveState,
   exportPgn,
   importPgn,
@@ -718,5 +719,26 @@ describe('importPgn: rating e relogio', () => {
       178_000,
       null,
     ]);
+  });
+});
+
+describe('resignGame', () => {
+  const now = new Date('2026-01-01T00:00:00Z');
+
+  it('gives the win to the opponent of the side to move in hot-seat', () => {
+    expect(resignGame(buildGameRecord(), now)).toMatchObject({
+      ok: true,
+      value: { status: 'finished', result: '0-1', resultReason: null },
+    });
+  });
+
+  it('makes the human lose against the engine, whoever is to move', () => {
+    const result = resignGame(buildGameRecord({ playerColor: 'b' }), now);
+    expect(result).toMatchObject({ ok: true, value: { result: '1-0' } });
+  });
+
+  it('refuses a game that already ended', () => {
+    const result = resignGame(buildGameRecord({ status: 'finished' }), now);
+    expect(result).toMatchObject({ ok: false, error: { code: 'GAME_NOT_IN_PROGRESS' } });
   });
 });

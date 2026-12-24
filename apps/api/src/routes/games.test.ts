@@ -806,6 +806,33 @@ describe('games routes — relogio de xadrez', () => {
     expect(Number.isNaN(Date.parse(moveBody.serverNow))).toBe(false);
   });
 
+  // --- POST /:id/resign ---------------------------------------------------
+
+  it('POST /:id/resign encerra para quem tem a vez, uma vez so e so para o dono', async () => {
+    const game = await createGameWithTimeControl({ initialMs: 60_000, incrementMs: 0 });
+    await postMove(game.id, 'e2e4');
+    const resign = (session?: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/games/${game.id}/resign`,
+        headers: headers(session),
+      });
+
+    expect((await resign(await signIn(app))).statusCode).toBe(404);
+
+    const response = await resign();
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as GameWithServerNow;
+    expect(body.game).toMatchObject({
+      status: 'finished',
+      result: '1-0',
+      resultReason: null,
+    });
+    expect(body.game.clock?.running).toBeNull();
+
+    expect((await resign()).statusCode).toBe(409);
+  });
+
   // --- POST /:id/timeout --------------------------------------------------
 
   it('POST /:id/timeout sem queda de bandeira devolve 409 NO_FLAG_FALL e a partida continua in_progress', async () => {

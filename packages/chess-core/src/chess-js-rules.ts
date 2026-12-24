@@ -10,6 +10,7 @@ import type {
   GameStateSnapshot,
   LegalMove,
   MoveInput,
+  PgnExport,
   PgnHeaders,
   Piece,
   PieceType,
@@ -193,6 +194,44 @@ function clockValue(comment: string | undefined): number | null {
   );
 }
 
+/** Formato do `[%clk]`: `0:02:59.9`, sem decimo quando e zero. */
+function formatClockTag(ms: number): string {
+  const tenths = Math.floor(Math.max(0, ms) / 100);
+  const hours = Math.floor(tenths / 36_000);
+  const minutes = String(Math.floor(tenths / 600) % 60).padStart(2, '0');
+  const seconds = String(Math.floor(tenths / 10) % 60).padStart(2, '0');
+  const fraction = tenths % 10 === 0 ? '' : `.${tenths % 10}`;
+  return `[%clk ${hours}:${minutes}:${seconds}${fraction}]`;
+}
+
+/** `?`, `*` e `????.??.??` sao o "nao sei" do PGN. */
+function isUnknownHeader(value: string | undefined): boolean {
+  return value === undefined || /^[?*.]*$/.test(value);
+}
+
+function exportHeaders(info: PgnExport): Record<string, string | null> {
+  const { date, timeControl } = info;
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return {
+    Event: 'Partida casual',
+    Site: 'ChessLab',
+    Date:
+      date === undefined
+        ? null
+        : `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())}`,
+    Round: '-',
+    White: info.white ?? null,
+    Black: info.black ?? null,
+    WhiteElo: info.whiteElo == null ? null : String(info.whiteElo),
+    BlackElo: info.blackElo == null ? null : String(info.blackElo),
+    TimeControl:
+      timeControl == null
+        ? null
+        : `${timeControl.initialMs / 1000}+${timeControl.incrementMs / 1000}`,
+    Result: info.result ?? null,
+  };
+}
+
 class ChessJsGame implements ChessGame {
   private readonly chess: Chess;
   private appliedMoves: AppliedMove[] = [];
@@ -288,8 +327,53 @@ class ChessJsGame implements ChessGame {
     );
   }
 
-  toPgn(): string {
-    return this.chess.pgn();
+  toPgn(info?: PgnExport): string {
+    if (info === undefined) {
+      return this.chess.pgn();
+    }
+
+    // Partida refeita lance a lance: o chess.js so comenta a posicao corrente.
+    const copy = new Chess(this.appliedMoves[0]?.fenBefore ?? this.chess.fen());
+    const source = new Chess();
+    if (info.sourcePgn != null) {
+      source.loadPgn(info.sourcePgn);
+    }
+    const headers = { ...source.getHeaders() };
+    for (const [key, value] of Object.entries(this.chess.getHeaders())) {
+      if (!isUnknownHeader(value)) {
+        headers[key] = value;
+      }
+    }
+    const defaults = exportHeaders({
+      ...info,
+      result: info.result ?? this.snapshot().outcome,
+    });
+    for (const [key, value] of Object.entries(defaults)) {
+      if (value !== null && isUnknownHeader(headers[key])) {
+        headers[key] = value;
+      }
+    }
+    for (const [key, value] of Object.entries(headers)) {
+      copy.setHeader(key, value);
+    }
+
+    const comments = new Map(
+      this.chess.getComments().map(({ fen, comment }) => [fen, comment]),
+    );
+    // Em correspondencia o `%clk` e o tempo gasto, nao o que sobrou.
+    const perMove = headers.TimeControl?.startsWith('1/') === true;
+    const annotate = (comment: string | undefined): void => {
+      if (comment !== undefined) {
+        copy.setComment(comment);
+      }
+    };
+    annotate(comments.get(copy.fen()));
+    this.appliedMoves.forEach((move, index) => {
+      copy.move(move.san);
+      const clock = perMove ? null : (info.clocks?.[index] ?? null);
+      annotate(clock === null ? comments.get(move.fenAfter) : formatClockTag(clock));
+    });
+    return copy.pgn();
   }
 
   moveClocks(): (number | null)[] {

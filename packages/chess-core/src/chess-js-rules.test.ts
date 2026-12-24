@@ -335,3 +335,35 @@ describe('moveClocks em partida por correspondencia', () => {
     expect(game.moveClocks()).toEqual([1_209_600_000 - 329_000, null]);
   });
 });
+
+describe('toPgn com informacoes da partida', () => {
+  it('writes headers and the clock of each move', () => {
+    const game = chessRules.createGame();
+    game.move('e4');
+    game.move('e5');
+    const pgn = game.toPgn({
+      date: new Date(2026, 11, 24),
+      white: 'Ana',
+      result: '1-0',
+      timeControl: { initialMs: 180_000, incrementMs: 2_000 },
+      clocks: [181_900, 179_000],
+    });
+
+    expect(pgn).toContain('[Site "ChessLab"]');
+    expect(pgn).toContain('[Date "2026.12.24"]');
+    expect(pgn).toContain('[White "Ana"]');
+    expect(pgn).toContain('[TimeControl "180+2"]');
+    expect(pgn).toContain('[Result "1-0"]');
+    expect(chessRules.loadPgn(pgn).moveClocks()).toEqual([181_900, 179_000]);
+  });
+
+  it('keeps the headers and clocks of the source pgn', () => {
+    const source =
+      '[Event "Live Chess"]\n[Date "2020.01.02"]\n\n1. e4 {[%clk 0:00:59]} *';
+    const pgn = chessRules.loadPgn(source).toPgn({ date: new Date(2026, 0, 1) });
+
+    expect(pgn).toContain('[Event "Live Chess"]');
+    expect(pgn).toContain('[Date "2020.01.02"]');
+    expect(chessRules.loadPgn(pgn).moveClocks()).toEqual([59_000]);
+  });
+});

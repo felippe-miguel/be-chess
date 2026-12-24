@@ -20,25 +20,29 @@ import { findLevel, STRENGTH_LEVELS } from '@chesslab/chess-engine';
 import type { StrengthLevel } from '@chesslab/chess-engine';
 
 import type { ApiClient, CreateGameBody, PlayerColor } from '../../services/api.js';
-import { readPreferences, writePreferences } from '../../services/preferences.js';
+import {
+  readGameRules,
+  readPreferences,
+  writeGameRules,
+  writePreferences,
+  type GameRules,
+} from '../../services/preferences.js';
 import { readSoundEnabled, writeSoundEnabled } from '../../services/soundPreference.js';
 import { useEngine } from '../engine/useEngine.js';
 import { useEngineOpponent } from '../engine/useEngineOpponent.js';
 import { BoardPanel } from './BoardPanel.js';
 import type { ApiStatus } from './bootPersistence.js';
 import { decideBoot } from './bootPersistence.js';
-import { ClockPanel } from './ClockPanel.js';
 import {
   acceptsMoveNow,
   describeMissingClock,
   describeTimeout,
   flaggedColorFromResult,
 } from './clockDisplay.js';
-import { GameControls } from './GameControls.js';
 import { MoveNavigation } from './MoveNavigation.js';
 import { useHistoryKeys } from './useHistoryKeys.js';
 import { GameSetupPanel, TIME_CONTROL_PRESETS } from './GameSetupPanel.js';
-import type { TimeControlPresetId } from './GameSetupPanel.js';
+import type { GameSetup, TimeControlPresetId } from './GameSetupPanel.js';
 import { GameStatus } from './GameStatus.js';
 import type { GameMode, HumanSide } from './gameMode.js';
 import { isHumanColor, resolveHumanColor } from './gameMode.js';
@@ -61,14 +65,15 @@ import { VariationPanel } from '../review/VariationPanel.js';
 import { MoveList } from './MoveList.js';
 import { PgnPanel } from './PgnPanel.js';
 import { PromotionDialog } from './PromotionDialog.js';
+import { ResignButton } from './ResignButton.js';
 import { useChessGame, type ImportPgnResult } from './useChessGame.js';
-import { SoundPanel } from '../sound/SoundPanel.js';
 import { soundForMove } from '../sound/moveSound.js';
 import { playSound } from '../sound/soundPlayer.js';
 import { useMoveSounds } from '../sound/useMoveSounds.js';
 import { SidePanelSection } from '../layout/SidePanelSection.js';
 import { SideTabs } from '../layout/SideTabs.js';
-import { DEFAULT_SIDE_TAB } from '../layout/sideTabsModel.js';
+import { BoardTools } from '../layout/BoardTools.js';
+import { DEFAULT_SIDE_TAB, visibleSideTabs } from '../layout/sideTabsModel.js';
 import type { SideTabId } from '../layout/sideTabsModel.js';
 
 function useApiHealth(): ApiStatus {
@@ -239,6 +244,16 @@ export function GameView({
   const [levelId, setLevelId] = useState<string>(
     initialPreferences?.levelId ?? DEFAULT_LEVEL_ID,
   );
+  // Regras da partida em andamento; `setup` e o rascunho da proxima (ADR-047).
+  const [rules, setRules] = useState<GameRules>(() => readGameRules());
+  const [setup, setSetup] = useState<GameSetup>(() => ({
+    mode: initialPreferences?.mode ?? 'hotseat',
+    humanSide: initialPreferences?.humanSide ?? 'white',
+    levelId: initialPreferences?.levelId ?? DEFAULT_LEVEL_ID,
+    timeControlPresetId: 'none',
+    liveReview: initialPreferences?.liveReview ?? false,
+    allowUndo: initialPreferences?.allowUndo ?? true,
+  }));
   // "Sem relogio" e o default desta milestone - nao ha preferencia gravada
   // para controle de tempo (ver `GameSetupPanel.tsx`).
   const [timeControlPresetId, setTimeControlPresetId] =
@@ -248,6 +263,9 @@ export function GameView({
   // xeque-mate/afogamento continua vindo do `snapshot` local de sempre (ver
   // `GameStatus.tsx`).
   const [timedOutColor, setTimedOutColor] = useState<PlayerColor | null>(null);
+  // Desistencia vivida nesta sessao; depois do F5 ela volta como
+  // `declaredResult`, e sem partida salva so existe aqui.
+  const [resignedColor, setResignedColor] = useState<Color | null>(null);
   // Incrementado em toda operacao que invalida uma busca em andamento, para
   // que o resultado de uma busca superada nunca seja aplicado por engano
   // (ver comentario em `useEngineOpponent`).
@@ -308,7 +326,10 @@ export function GameView({
   // Enquanto a retomada esta em curso, a engine fica desligada (modo
   // hot-seat efetivo) para nao pensar nem jogar sobre uma posicao que ainda
   // vai ser substituida por `loadHistory`.
-  const engineOpponentMode: GameMode = resuming ? 'hotseat' : effectiveMode;
+  const engineOpponentMode: GameMode =
+    resuming || resignedColor !== null || declaredResult !== null
+      ? 'hotseat'
+      : effectiveMode;
 
   const { thinking, stopSearch } = useEngineOpponent({
     mode: engineOpponentMode,
@@ -399,28 +420,75 @@ export function GameView({
   );
   const branchAnalysis = trunkAnalysis ?? explored.analysis;
 
+  // `describeTimeout` precisa de uma cor concreta. Na queda vivida nesta
+  // sessao ela vem de `handleClockFlag`; ao retomar (F5) uma partida ja
+  // encerrada por tempo, vem do `result` que o servidor persistiu.
+  const flaggedColor =
+    timedOutColor ??
+    (remotelyFinishedByTimeout
+      ? flaggedColorFromResult(persistence.remoteGame?.result ?? null)
+      : null);
+
+  const timeoutOutcome =
+    flaggedColor !== null
+      ? describeTimeout(flaggedColor)
+      : remotelyFinishedByTimeout
+        ? 'Tempo esgotado! Partida encerrada por tempo.'
+        : null;
+
+  // No fim de uma partida em andamento o lance e de verdade; em qualquer outra
+  // posicao do review, ele abre uma linha alternativa.
+  const resignOutcome =
+    resignedColor === null
+      ? null
+      : resignedColor === 'w'
+        ? 'As brancas desistiram. Vitoria das pretas.'
+        : 'As pretas desistiram. Vitoria das brancas.';
+  // Fim que o tabuleiro nao mostra: nem lance novo nem desfazer.
+  const endedOffBoard =
+    resignOutcome !== null || timeoutOutcome !== null || declaredResult !== null;
+  const isFinished = game.snapshot.isGameOver || endedOffBoard;
+  const reviewUnlocked = rules.liveReview || isFinished;
+  const activeTab: SideTabId = sideTab === 'review' && !reviewUnlocked ? 'game' : sideTab;
+
+  // A analise ao vivo da partida anterior nao pode seguir numa bloqueada.
+  useEffect(() => {
+    if (!reviewUnlocked && review.isLive) {
+      review.setLive(false);
+    }
+  }, [reviewUnlocked, review.isLive]);
+
   // No ramo nao ha selo: so a seta, lida da analise da posicao explorada.
   const isBranch = branch !== null;
   const overlay = useMemo(
     () =>
       boardOverlay(
-        isBranch
+        !reviewUnlocked
           ? {
               reviews: [],
-              analyses: branchAnalysis === undefined ? [] : [branchAnalysis],
-              viewPly: branchAnalysis?.ply ?? 0,
-              showBestMove,
-              previewMove: arrowMove,
+              analyses: [],
+              viewPly: 0,
+              showBestMove: false,
+              previewMove: null,
             }
-          : {
-              reviews: review.reviews,
-              analyses: review.bestAnalyses,
-              viewPly: game.viewPly,
-              showBestMove,
-              previewMove: arrowMove,
-            },
+          : isBranch
+            ? {
+                reviews: [],
+                analyses: branchAnalysis === undefined ? [] : [branchAnalysis],
+                viewPly: branchAnalysis?.ply ?? 0,
+                showBestMove,
+                previewMove: arrowMove,
+              }
+            : {
+                reviews: review.reviews,
+                analyses: review.bestAnalyses,
+                viewPly: game.viewPly,
+                showBestMove,
+                previewMove: arrowMove,
+              },
       ),
     [
+      reviewUnlocked,
       isBranch,
       branchAnalysis,
       review.reviews,
@@ -518,6 +586,7 @@ export function GameView({
         // uma unica vez para esta partida.
         const nextHumanColor = resolveHumanColor(humanSide);
         setHumanColor(nextHumanColor);
+        applyRules(setup);
         void persistenceRef.current.startGame(
           buildCreateGameBody(mode, nextHumanColor, level, timeControlPresetId),
         );
@@ -536,37 +605,69 @@ export function GameView({
           }
         }
         setTimeControlPresetId(presetIdForTimeControl(resumed.game.timeControl));
+        const { playerColor } = resumed.game;
+        setSetup((current) => ({
+          ...current,
+          ...readGameRules(),
+          mode: resumedMode,
+          humanSide:
+            playerColor === null
+              ? current.humanSide
+              : playerColor === 'w'
+                ? 'white'
+                : 'black',
+          levelId: findLevel(resumed.game.engine?.level ?? '')?.id ?? current.levelId,
+          timeControlPresetId: presetIdForTimeControl(resumed.game.timeControl),
+        }));
       }
       setResuming(false);
       setGeneration((value) => value + 1);
     })();
   }, [apiStatus]);
 
-  function startNewGame(
-    nextMode: GameMode,
-    nextSide: HumanSide,
-    nextTimeControlPresetId: TimeControlPresetId,
-  ): void {
+  function applyRules({ liveReview, allowUndo }: GameRules): void {
+    const next = { liveReview, allowUndo };
+    setRules(next);
+    writeGameRules(next);
+  }
+
+  function startNewGame(): void {
     bootHandledRef.current = true;
     userStartedRef.current = true;
     setResuming(false);
     stopSearch();
+    variation.exit();
     game.reset();
-    setMode(nextMode);
-    setHumanSide(nextSide);
-    setTimeControlPresetId(nextTimeControlPresetId);
+    setMode(setup.mode);
+    setHumanSide(setup.humanSide);
+    setLevelId(setup.levelId);
+    setTimeControlPresetId(setup.timeControlPresetId);
+    applyRules(setup);
     setTimedOutColor(null);
-    const nextHumanColor = resolveHumanColor(nextSide);
+    setResignedColor(null);
+    const nextHumanColor = resolveHumanColor(setup.humanSide);
     setHumanColor(nextHumanColor);
     setGeneration((value) => value + 1);
+    setSideTab('game');
     // Preferencia gravada: o LADO escolhido ('random' incluso), nunca a cor
     // sorteada - ver doc-comment de `resolveHumanColor`. O controle de
     // tempo nao e gravado como preferencia: "sem relogio" e o default desta
     // milestone e cada partida nova escolhe de novo.
-    writePreferences({ mode: nextMode, humanSide: nextSide, levelId });
+    writePreferences({
+      mode: setup.mode,
+      humanSide: setup.humanSide,
+      levelId: setup.levelId,
+      liveReview: setup.liveReview,
+      allowUndo: setup.allowUndo,
+    });
 
     void persistenceRef.current.startGame(
-      buildCreateGameBody(nextMode, nextHumanColor, level, nextTimeControlPresetId),
+      buildCreateGameBody(
+        setup.mode,
+        nextHumanColor,
+        findLevel(setup.levelId) ?? level,
+        setup.timeControlPresetId,
+      ),
     );
   }
 
@@ -582,7 +683,10 @@ export function GameView({
     // Sem o hot-seat a engine responderia ao ultimo lance da partida importada.
     setMode('hotseat');
     setTimeControlPresetId('none');
+    // Partida importada e para estudar: review e desfazer liberados.
+    applyRules({ liveReview: true, allowUndo: true });
     setTimedOutColor(null);
+    setResignedColor(null);
     setGeneration((value) => value + 1);
     void persistenceRef.current.importGame(pgn);
     return result;
@@ -591,32 +695,6 @@ export function GameView({
   function handleSoundEnabledChange(enabled: boolean): void {
     setSoundEnabled(enabled);
     writeSoundEnabled(enabled);
-  }
-
-  function handleModeChange(nextMode: GameMode): void {
-    startNewGame(nextMode, humanSide, timeControlPresetId);
-  }
-
-  function handleSideChange(nextSide: HumanSide): void {
-    startNewGame(mode, nextSide, timeControlPresetId);
-  }
-
-  function handleLevelChange(nextLevelId: string): void {
-    // Mudanca de nivel no meio da partida e permitida e nao reseta nada;
-    // `useEngine` observa `level` e chama `setStrength`.
-    setLevelId(nextLevelId);
-    writePreferences({ mode, humanSide, levelId: nextLevelId });
-  }
-
-  function handleTimeControlChange(nextTimeControlPresetId: TimeControlPresetId): void {
-    // Controle de tempo so pode ser escolhido no inicio de uma partida nova
-    // - trocar no meio do jogo invalidaria o relogio que o servidor ja
-    // mantem, entao isto reinicia a partida como "Novo jogo" faria.
-    startNewGame(mode, humanSide, nextTimeControlPresetId);
-  }
-
-  function handleNewGame(): void {
-    startNewGame(mode, humanSide, timeControlPresetId);
   }
 
   function handleUndo(): void {
@@ -629,6 +707,13 @@ export function GameView({
     game.undo();
   }
 
+  function handleResign(): void {
+    stopSearch();
+    setResignedColor(effectiveMode === 'vs-engine' ? humanColor : game.snapshot.turn);
+    setGeneration((value) => value + 1);
+    persistenceRef.current.resign();
+  }
+
   function canHumanMove(color: Color): boolean {
     if (resuming) {
       return false;
@@ -636,7 +721,12 @@ export function GameView({
     // Fim por tempo ou declarado no PGN e autoridade do servidor: mesmo que o tabuleiro local
     // nao ache a partida terminada (sem xeque-mate/afogamento), nenhum
     // lance novo e aceito depois dele.
-    if (timedOutColor !== null || remotelyFinishedByTimeout || declaredResult !== null) {
+    if (
+      timedOutColor !== null ||
+      resignedColor !== null ||
+      remotelyFinishedByTimeout ||
+      declaredResult !== null
+    ) {
       return false;
     }
     // Partida cronometrada nao joga offline nem adiantada: ver
@@ -653,32 +743,61 @@ export function GameView({
     return true;
   }
 
-  // `describeTimeout` precisa de uma cor concreta. Na queda vivida nesta
-  // sessao ela vem de `handleClockFlag`; ao retomar (F5) uma partida ja
-  // encerrada por tempo, vem do `result` que o servidor persistiu.
-  const flaggedColor =
-    timedOutColor ??
-    (remotelyFinishedByTimeout
-      ? flaggedColorFromResult(persistence.remoteGame?.result ?? null)
-      : null);
-
-  const timeoutOutcome =
-    flaggedColor !== null
-      ? describeTimeout(flaggedColor)
-      : remotelyFinishedByTimeout
-        ? 'Tempo esgotado! Partida encerrada por tempo.'
-        : null;
-
-  // No fim de uma partida em andamento o lance e de verdade; em qualquer outra
-  // posicao do review, ele abre uma linha alternativa.
-  const isFinished =
-    game.snapshot.isGameOver || timeoutOutcome !== null || declaredResult !== null;
-  const canExplore = sideTab === 'review' && !resuming && (!game.isLive || isFinished);
+  const canExplore = activeTab === 'review' && !resuming && (!game.isLive || isFinished);
   const isExploring = branch !== null || canExplore;
   const board = isExploring ? variation.board : game;
   const promotion = isExploring ? variation : game;
 
   const topColor: Color = game.orientation === 'white' ? 'b' : 'w';
+
+  const liveClock = remoteClock === null ? null : clockDisplayed;
+  const timeControl = persistence.remoteGame?.timeControl ?? null;
+  const atLastPly = game.viewPly === game.history.length;
+
+  /** No ultimo lance o relogio vivo; antes dele, o que sobrava naquele ponto. */
+  function clockMsFor(color: Color): number | null {
+    if (liveClock === null) {
+      return clockAtPly(game.pgnInfo.clocks, game.history, game.viewPly, color);
+    }
+    if (atLastPly) {
+      return color === 'w' ? liveClock.whiteMs : liveClock.blackMs;
+    }
+    return (
+      clockAtPly(persistence.moveClocks, game.history, game.viewPly, color) ??
+      timeControl?.initialMs ??
+      null
+    );
+  }
+
+  const loserByRule = resignedColor ?? flaggedColor;
+  const exportResult =
+    loserByRule === null ? declaredResult : loserByRule === 'w' ? '0-1' : '1-0';
+  // Memorizado porque o relogio renderiza a tela dez vezes por segundo.
+  const pgnText = useMemo(() => {
+    const engineSide = mode === 'vs-engine' ? (humanColor === 'w' ? 'b' : 'w') : null;
+    const engineElo = level.unlimited === true ? null : level.elo;
+    const createdAt = persistence.remoteGame?.createdAt;
+    const { pgnInfo } = game;
+    return game.exportPgn({
+      date: createdAt === undefined ? new Date() : new Date(createdAt),
+      white: pgnInfo.whiteName ?? (engineSide === 'w' ? 'Stockfish' : null),
+      black: pgnInfo.blackName ?? (engineSide === 'b' ? 'Stockfish' : null),
+      whiteElo: pgnInfo.whiteElo ?? (engineSide === 'w' ? engineElo : null),
+      blackElo: pgnInfo.blackElo ?? (engineSide === 'b' ? engineElo : null),
+      result: exportResult,
+      timeControl,
+      clocks: timeControl === null ? [] : persistence.moveClocks,
+    });
+  }, [
+    game.history,
+    game.pgnInfo,
+    mode,
+    humanColor,
+    level,
+    persistence.remoteGame,
+    persistence.moveClocks,
+    exportResult,
+  ]);
 
   function playerBar(color: Color) {
     const { pgnInfo } = game;
@@ -689,14 +808,12 @@ export function GameView({
         color={color}
         name={name ?? (isEngine ? 'Computador' : color === 'w' ? 'Brancas' : 'Pretas')}
         elo={color === 'w' ? pgnInfo.whiteElo : pgnInfo.blackElo}
-        clockMs={clockAtPly(pgnInfo.clocks, game.history, game.viewPly, color)}
+        clockMs={clockMsFor(color)}
+        isRunning={atLastPly && remoteClock?.running === color}
         fen={board.displayedFen}
       />
     );
   }
-
-  const moveCountHint =
-    game.history.length === 0 ? null : `${String(game.history.length)} lances`;
 
   // A barra de vantagem le a MESMA analise do grafico do review, no ply que
   // esta na tela. Enquanto a analise daquele ply nao chega, segura a anterior
@@ -715,13 +832,13 @@ export function GameView({
   // status, navegacao e lances, e uma so para o review. Sem isso o bloco de
   // review empurra a navegacao para baixo da dobra, e ou se ve uma ou o
   // tabuleiro (ADR-022).
-  const hasReviewColumn = sideTab === 'review';
+  const hasReviewColumn = activeTab === 'review';
 
   return (
     <div className={hasReviewColumn ? 'game-view game-view-wide' : 'game-view'}>
       <div className="board-column">
         <EvalBar
-          cpWhitePov={evalBar.cpWhitePov}
+          cpWhitePov={reviewUnlocked ? evalBar.cpWhitePov : null}
           isStale={evalBar.isStale}
           orientation={game.orientation}
         />
@@ -734,6 +851,11 @@ export function GameView({
           />
           {playerBar(topColor === 'w' ? 'b' : 'w')}
         </div>
+        <BoardTools
+          onFlip={game.flip}
+          soundEnabled={soundEnabled}
+          onSoundEnabledChange={handleSoundEnabledChange}
+        />
       </div>
       <div className="side-panel">
         <GameStatus
@@ -747,7 +869,8 @@ export function GameView({
           remoteOutcome={
             branch !== null
               ? null
-              : (timeoutOutcome ??
+              : (resignOutcome ??
+                timeoutOutcome ??
                 (declaredResult === null
                   ? null
                   : `${describeDeclaredResult(declaredResult)}.`))
@@ -761,120 +884,64 @@ export function GameView({
           />
         ) : null}
 
+        {timeControlPresetId !== 'none' && remoteClock === null ? (
+          <p className="engine-banner">
+            {describeMissingClock(apiStatus === 'online', signedIn)}
+          </p>
+        ) : null}
+
         <SideTabs
-          active={sideTab}
+          tabs={visibleSideTabs(reviewUnlocked)}
+          active={activeTab}
           onSelect={(tab) => {
             variation.exit();
             setSideTab(tab);
           }}
         />
 
-        {sideTab === 'game' ? (
+        {activeTab !== 'new-game' ? (
           <>
-            {/* Renderizado mesmo sem relogio: ver `describeMissingClock`. */}
-            <SidePanelSection title="Relogio">
-              {remoteClock !== null && clockDisplayed !== null ? (
-                <ClockPanel
-                  whiteMs={clockDisplayed.whiteMs}
-                  blackMs={clockDisplayed.blackMs}
-                  running={remoteClock.running}
-                />
-              ) : (
-                <p className="panel-section-note">
-                  {describeMissingClock(
-                    timeControlPresetId !== 'none',
-                    apiStatus === 'online',
-                    signedIn,
-                  )}
-                </p>
-              )}
-            </SidePanelSection>
-            <SidePanelSection title="Controles">
-              <div className="game-controls">
-                <GameControls
-                  isLive={game.isLive}
-                  historyLength={game.history.length}
-                  reset={handleNewGame}
-                  undo={handleUndo}
-                  flip={game.flip}
-                />
-                <MoveNavigation
-                  historyLength={game.history.length}
-                  viewPly={game.viewPly}
-                  first={game.first}
-                  prev={game.prev}
-                  next={game.next}
-                  last={game.last}
-                />
-              </div>
-            </SidePanelSection>
-            <SidePanelSection title="Lances" hint={moveCountHint} defaultOpen={false}>
-              <MoveList
-                history={game.history}
-                viewPly={game.viewPly}
-                goToPly={game.goToPly}
-                classifications={review.classificationByPly}
-              />
-            </SidePanelSection>
-            <SidePanelSection title="Som" defaultOpen={false}>
-              <SoundPanel
-                soundEnabled={soundEnabled}
-                onSoundEnabledChange={handleSoundEnabledChange}
-              />
-            </SidePanelSection>
-            <SidePanelSection title="PGN" defaultOpen={false}>
-              <PgnPanel exportPgn={game.exportPgn} importPgn={handleImportPgn} />
-            </SidePanelSection>
-          </>
-        ) : null}
-
-        {sideTab === 'review' ? (
-          <>
-            <SidePanelSection title="Navegacao">
+            <MoveList
+              history={game.history}
+              viewPly={game.viewPly}
+              goToPly={goToPly}
+              {...(reviewUnlocked ? { classifications: review.classificationByPly } : {})}
+            />
+            <div className="history-controls">
               <MoveNavigation {...nav} />
-            </SidePanelSection>
-            <SidePanelSection title="Lances" hint={moveCountHint} defaultOpen={false}>
-              <MoveList
-                history={game.history}
-                viewPly={game.viewPly}
-                goToPly={goToPly}
-                classifications={review.classificationByPly}
-              />
-            </SidePanelSection>
-            {/* So na aba de review, e logo abaixo dos lances: e o resumo da
-                mesma lista, e nao muda com a posicao exibida. */}
-            <SidePanelSection title="Lances por categoria">
-              <ClassificationBreakdown summary={review.summary} />
-            </SidePanelSection>
+              {activeTab === 'game' ? (
+                <div className="history-actions">
+                  {rules.allowUndo ? (
+                    <button
+                      type="button"
+                      onClick={handleUndo}
+                      disabled={
+                        !game.isLive || game.history.length === 0 || endedOffBoard
+                      }
+                      aria-label="Desfazer o ultimo lance"
+                    >
+                      Desfazer
+                    </button>
+                  ) : null}
+                  {!isFinished && !resuming && game.history.length > 0 ? (
+                    <ResignButton onResign={handleResign} />
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           </>
         ) : null}
 
-        {sideTab === 'new-game' ? (
-          <>
-            <SidePanelSection title="Configuracao da partida">
-              <GameSetupPanel
-                mode={mode}
-                humanSide={humanSide}
-                levelId={levelId}
-                timeControlPresetId={timeControlPresetId}
-                onModeChange={handleModeChange}
-                onSideChange={handleSideChange}
-                onLevelChange={handleLevelChange}
-                onTimeControlChange={handleTimeControlChange}
-              />
-            </SidePanelSection>
-            <SidePanelSection title="Acoes">
-              <div className="game-controls">
-                <GameControls
-                  isLive={game.isLive}
-                  historyLength={game.history.length}
-                  reset={handleNewGame}
-                  undo={handleUndo}
-                  flip={game.flip}
-                />
-              </div>
-            </SidePanelSection>
-          </>
+        {activeTab === 'game' ? (
+          <SidePanelSection title="PGN" defaultOpen={false}>
+            <PgnPanel pgn={pgnText} importPgn={handleImportPgn} />
+          </SidePanelSection>
+        ) : null}
+
+        {activeTab === 'new-game' ? (
+          <SidePanelSection title="Configuracao da partida">
+            <GameSetupPanel value={setup} onChange={setSetup} onStart={startNewGame} />
+          </SidePanelSection>
         ) : null}
 
         <footer className="api-status">
@@ -939,6 +1006,10 @@ export function GameView({
                 onPlayMove={variation.playUci}
               />
             )}
+          </SidePanelSection>
+          {/* Resumo da lista de lances: nao muda com a posicao exibida. */}
+          <SidePanelSection title="Lances por categoria">
+            <ClassificationBreakdown summary={review.summary} />
           </SidePanelSection>
         </div>
       ) : null}
