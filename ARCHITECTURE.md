@@ -1300,6 +1300,22 @@ também deixaria não são o motivo do erro.
 **Limite aceito.** Num lance bom, cravada, raio X e descoberto são citados pela
 geometria, sem a linha confirmar ganho. A troca completa na casa não é contada.
 
+## ADR-042 — Categorias do chess.com, com "forçado" a mais
+
+**Contexto.** Uma troca de peões no centro saía como brilhante: a conta de
+material parava na resposta imediata, sem a recaptura de uma troca pendente.
+
+**Decisão.** Os rótulos seguem os do chess.com. Brilhante passa a exigir uma
+peça deixada para o adversário tomar, e não saldo de material. "Miss" (chance
+perdida) é devolver o erro do adversário, ou jogar fora uma posição ganha sem
+ficar pior; caindo abaixo disso é erro grave. "Tricky" (astuto) é lance bom ou
+imprecisão com ameaça que o melhor lance não cria e a que só uma resposta
+serve. "Forçado" é nosso e permanece.
+
+**Limite aceito.** O chess.com pondera o rating do jogador no "Tricky"; aqui a
+dificuldade é medida pela distância entre as duas melhores respostas. Sacrifício
+que só aparece dois lances depois não conta.
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.

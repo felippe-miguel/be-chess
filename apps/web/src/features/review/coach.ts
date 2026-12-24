@@ -18,12 +18,14 @@ import type {
   Square,
 } from '@chesslab/chess-core';
 
-import { attackedSquares, isAttackedBy, pieceAt, type Board } from './attacks.js';
+import { pieceAt, type Board } from './attacks.js';
 import { positionalNotes, type Note } from './positional.js';
 import {
   ALL_SQUARES,
   boardOf,
   findTactic,
+  forkTargets,
+  threatOf,
   isHanging,
   PIECE_NAME,
   valueOf,
@@ -44,7 +46,7 @@ const BAD: ReadonlySet<MoveClassification> = new Set([
   'inaccuracy',
   'mistake',
   'blunder',
-  'missed-win',
+  'miss',
 ]);
 
 /**
@@ -105,9 +107,35 @@ export function explainMove(
   }
   // A posicao de antes do lance do adversario distingue recaptura de ganho.
   const previousFen = analysisAtPly(analyses, review.ply - 2)?.fen;
+  if (review.classification === 'tricky') {
+    return explainTricky(review, before, after);
+  }
   return BAD.has(review.classification)
     ? explainBad(review, before, after, previousFen)
     : explainGood(review, before, after, previousFen);
+}
+
+function explainTricky(
+  review: MoveReview,
+  before: PositionAnalysis,
+  after: PositionAnalysis,
+): Explanation {
+  const move = replay(before.fen, [review.san])[0];
+  const threat = move === undefined ? null : threatOf(move);
+  const reply = after.candidates[0];
+  const best = before.candidates.find((candidate) => candidate.uci === review.bestMove);
+  const opponent: Color = review.color === 'w' ? 'b' : 'w';
+  const answer =
+    reply === undefined
+      ? 'há poucas respostas boas'
+      : `só ${withFigurines(reply.san, opponent)} responde bem`;
+  return {
+    reason: `Cria ${threat ?? 'um problema'}, e ${answer}.`,
+    detail:
+      best === undefined
+        ? null
+        : `Contra a resposta certa, ${withFigurines(best.san, review.color)} era melhor.`,
+  };
 }
 
 function explainBad(
@@ -385,8 +413,9 @@ function uncapitalize(sentence: string): string {
 const KEY: ReadonlySet<MoveClassification> = new Set([
   'brilliant',
   'great',
+  'tricky',
   'mistake',
-  'missed-win',
+  'miss',
   'blunder',
 ]);
 
@@ -522,30 +551,6 @@ function canRecapture(move: AppliedMove): boolean {
     .createGame({ fen: move.fenAfter })
     .legalMoves()
     .some((reply) => reply.isCapture && reply.to === move.to);
-}
-
-/**
- * As casas dos alvos de um garfo, ou vazio se o lance nao foi um. Alvo e o que
- * a peca ameaca de verdade: o rei, algo mais valioso que ela ou algo sem defesa.
- */
-function forkTargets(move: AppliedMove): readonly Square[] {
-  const board = chessRules.createGame({ fen: move.fenAfter }).board();
-  const forker = pieceAt(board, move.to);
-  if (forker === null) {
-    return [];
-  }
-  const targets = attackedSquares(board, move.to).filter((square) => {
-    const target = pieceAt(board, square);
-    if (target === null || target.color === forker.color || target.type === 'p') {
-      return false;
-    }
-    return (
-      target.type === 'k' ||
-      valueOf(target.type) > valueOf(forker.type) ||
-      !isAttackedBy(board, square, target.color)
-    );
-  });
-  return targets.length >= 2 ? targets : [];
 }
 
 function describeThreat(gain: MaterialGain): string {

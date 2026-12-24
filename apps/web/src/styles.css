@@ -1265,7 +1265,8 @@ h3 {
   --class-forced: #8a93a0;
   --class-inaccuracy: #d7b24c;
   --class-mistake: #e29370;
-  --class-missed-win: #d4807c;
+  --class-miss: #d4807c;
+  --class-tricky: #8a6fc4;
   --class-blunder: #c2504b;
 
   --class-brilliant: #35b8e0;
@@ -1331,8 +1332,12 @@ h3 {
   --class-badge-bg: var(--class-mistake);
 }
 
-.class-badge-missed-win {
-  --class-badge-bg: var(--class-missed-win);
+.class-badge-tricky {
+  --class-badge-bg: var(--class-tricky);
+}
+
+.class-badge-miss {
+  --class-badge-bg: var(--class-miss);
 }
 
 .class-badge-blunder {

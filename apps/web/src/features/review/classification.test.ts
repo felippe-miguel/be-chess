@@ -25,7 +25,9 @@ const BASE: ClassificationInput = {
   isOnlyLegalMove: false,
   isBook: false,
   alternativeWinDrop: null,
-  sacrificedCp: null,
+  sacrificedCp: 0,
+  cpPrevious: null,
+  isTrap: false,
 };
 
 function classify(overrides: Partial<ClassificationInput>): MoveClassification {
@@ -84,7 +86,7 @@ describe('classifyMove', () => {
     });
 
     it('does not fire when the sacrifice could not be measured', () => {
-      expect(classify({ ...SACRIFICE, sacrificedCp: null })).toBe('excellent');
+      expect(classify({ ...SACRIFICE, sacrificedCp: 0 })).toBe('excellent');
     });
 
     it('lets forced and book win over brilliant', () => {
@@ -164,7 +166,7 @@ describe('classifyMove', () => {
     });
 
     it('does not shield a theory move from missed-win', () => {
-      // `missed-win` vem depois de `book` na cadeia, entao um lance de livro
+      // `miss` vem depois de `book` na cadeia, entao um lance de livro
       // que joga a partida fora aparece como teoria. E deliberado: se a
       // posicao estava ganha e a teoria a devolveu, o problema esta na
       // escolha da linha, nao neste lance — mas o teste fixa o
@@ -206,17 +208,38 @@ describe('classifyMove', () => {
     expect(classifyMove({ ...BASE, cpAfter: -15 })).toBe('excellent');
   });
 
+  describe('tricky', () => {
+    it('labels a good or inaccurate move that sets a trap', () => {
+      expect(classify({ cpAfter: -30, isTrap: true })).toBe('tricky');
+      expect(classify({ cpAfter: -90, isTrap: true })).toBe('tricky');
+    });
+
+    it('does not rescue a real mistake', () => {
+      expect(classify({ cpAfter: -200, isTrap: true })).toBe('mistake');
+    });
+  });
+
+  describe('miss after the opponent erred', () => {
+    it('flags handing back what the opponent gave', () => {
+      expect(classify({ cpPrevious: 0, cpBefore: 300, cpAfter: 0 })).toBe('miss');
+    });
+
+    it('is a plain error when the move ends worse than before the gift', () => {
+      expect(classify({ cpPrevious: 0, cpBefore: 300, cpAfter: -300 })).toBe('blunder');
+    });
+  });
+
   describe('missed win', () => {
     it('flags a white move that threw away a winning position', () => {
-      expect(classify({ cpBefore: 800, cpAfter: 100 })).toBe('missed-win');
+      expect(classify({ cpBefore: 800, cpAfter: 100 })).toBe('miss');
     });
 
     it('flags it for black too, where the sign is inverted', () => {
-      expect(classify({ color: 'b', cpBefore: -800, cpAfter: -100 })).toBe('missed-win');
+      expect(classify({ color: 'b', cpBefore: -800, cpAfter: -100 })).toBe('miss');
     });
 
     it('flags a forced mate thrown away', () => {
-      expect(classify({ cpBefore: MATE_SCORE_CP - 3, cpAfter: 50 })).toBe('missed-win');
+      expect(classify({ cpBefore: MATE_SCORE_CP - 3, cpAfter: 50 })).toBe('miss');
     });
 
     it('stays a blunder when the position was never winning', () => {
@@ -258,7 +281,7 @@ describe('classifyMove', () => {
         color: 'b',
         cpBefore: -557,
         cpAfter: -52,
-        expected: 'missed-win',
+        expected: 'miss',
       },
       { name: '11. Bf4', color: 'w', cpBefore: -66, cpAfter: -596, expected: 'blunder' },
       {
@@ -266,7 +289,7 @@ describe('classifyMove', () => {
         color: 'b',
         cpBefore: -596,
         cpAfter: -145,
-        expected: 'missed-win',
+        expected: 'miss',
       },
       { name: '18. Qb3', color: 'w', cpBefore: -175, cpAfter: -430, expected: 'mistake' },
       {

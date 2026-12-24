@@ -21,7 +21,7 @@ import {
 } from './classification.js';
 import { alternativeWinDrop, formatLine, type CandidateMove } from './candidates.js';
 import { centipawnLoss, EVAL_CLAMP_CP, MATE_SCORE_CP } from './evaluation.js';
-import { sacrificedCp } from './sacrifice.js';
+import { offeredCp, threatOf } from './tactics.js';
 import type { OpeningEntry } from './openingBook.js';
 
 /** Analise de uma unica posicao, ja na convencao das brancas (ADR-005). */
@@ -165,6 +165,7 @@ export function buildMoveReviews(
     const cpl = centipawnLoss(before.cpWhitePov, after.cpWhitePov, move.color);
     const playedBest = before.bestMove === move.uci;
     const opening = options.openingsByPly?.get(move.ply) ?? null;
+    const bestSan = before.candidates.find((c) => c.uci === before.bestMove)?.san;
     reviews.push({
       ply: move.ply,
       san: move.san,
@@ -184,14 +185,11 @@ export function buildMoveReviews(
           isOnlyLegalMove: options.forcedPlies?.has(move.ply) ?? false,
           isBook: opening !== null,
           alternativeWinDrop: alternativeWinDrop(before.candidates, move.color),
-          // A melhor resposta do adversario e o `bestMove` da posicao que o
-          // lance criou: e ela que diz se o material entregue foi aceito.
-          sacrificedCp: sacrificedCp({
-            fenBefore: move.fenBefore,
-            fenAfter: move.fenAfter,
-            color: move.color,
-            opponentBest: after.bestMove,
-          }),
+          sacrificedCp: offeredCp(move),
+          cpPrevious: byPly.get(move.ply - 2)?.cpWhitePov ?? null,
+          isTrap:
+            !playedBest &&
+            isTrap(move, bestSan, after.candidates, thresholds.greatGapDrop, history),
         },
         thresholds,
       ),
@@ -200,6 +198,42 @@ export function buildMoveReviews(
     });
   }
   return reviews;
+}
+
+/**
+ * A armadilha do `tricky`: ameaca que o melhor lance nao cria, a que so uma
+ * resposta serve. Recuo e recaptura simples nao contam.
+ */
+function isTrap(
+  move: AppliedMove,
+  bestSan: San | undefined,
+  replies: readonly CandidateMove[],
+  gapDrop: number,
+  history: readonly AppliedMove[],
+): boolean {
+  const opponent: Color = move.color === 'w' ? 'b' : 'w';
+  const gap = alternativeWinDrop(replies, opponent);
+  if (gap === null || gap < gapDrop) {
+    return false;
+  }
+  const last = history.find((other) => other.ply === move.ply - 1);
+  const recapture = move.isCapture && last?.isCapture === true && last.to === move.to;
+  const retreat =
+    !move.isCapture &&
+    move.piece !== 'p' &&
+    (Number(move.to[1]) - Number(move.from[1])) * (move.color === 'w' ? 1 : -1) < 0;
+  if (recapture || retreat) {
+    return false;
+  }
+  const threat = threatOf(move);
+  if (threat === null) {
+    return false;
+  }
+  const best =
+    bestSan === undefined
+      ? null
+      : chessRules.createGame({ fen: move.fenBefore }).move(bestSan);
+  return best === null || threatOf(best) !== threat;
 }
 
 /**
@@ -329,7 +363,7 @@ const GRAPH_MARKED: ReadonlySet<MoveClassification> = new Set([
   'brilliant',
   'great',
   'mistake',
-  'missed-win',
+  'miss',
   'blunder',
 ]);
 
