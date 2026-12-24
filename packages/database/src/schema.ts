@@ -180,6 +180,8 @@ export const gameAnalyses = pgTable('game_analyses', {
     .primaryKey()
     .references(() => games.id, { onDelete: 'cascade' }),
   positions: jsonb('positions').notNull(),
+  /** Precisao por lado; null enquanto a analise nao cobre a partida toda. */
+  accuracy: jsonb('accuracy').$type<{ white: number; black: number }>(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

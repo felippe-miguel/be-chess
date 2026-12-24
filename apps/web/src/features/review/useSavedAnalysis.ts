@@ -40,6 +40,9 @@ export function useSavedAnalysis(
   }, [client, gameId]);
 
   const { analyses, status } = review;
+  // Lido dentro do efeito: `summary` e um objeto novo a cada render.
+  const reviewRef = useRef(review);
+  reviewRef.current = review;
   useEffect(() => {
     if (
       gameId === null ||
@@ -51,6 +54,14 @@ export function useSavedAnalysis(
       return;
     }
     savedRef.current = analyses;
-    client.saveAnalysis(gameId, analyses).catch(() => undefined);
+    const { summary, progress } = reviewRef.current;
+    const accuracy =
+      summary !== null &&
+      progress.done === progress.total &&
+      summary.white.moves > 0 &&
+      summary.black.moves > 0
+        ? { white: summary.white.accuracy, black: summary.black.accuracy }
+        : null;
+    client.saveAnalysis(gameId, analyses, accuracy).catch(() => undefined);
   }, [client, gameId, loadedId, analyses, status]);
 }

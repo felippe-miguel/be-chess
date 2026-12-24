@@ -1520,39 +1520,201 @@ h3 {
   padding: 0.3rem 0.6rem;
 }
 
-.stats-name {
+/* Perfil */
+
+.profile-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
   display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.profile-card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.profile-card .history-row {
+  background: var(--color-surface-raised);
+}
+
+.profile-user {
+  flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
+}
+
+.profile-user button {
+  margin-left: auto;
+}
+
+.profile-avatar {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: #0a1220;
+  background: linear-gradient(135deg, var(--color-accent), #c084fc);
+}
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.stat-tile {
+  --tone: var(--color-accent);
+  background: color-mix(in srgb, var(--tone) 12%, var(--color-surface));
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--tone);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1rem;
+}
+
+.stat-tile-green {
+  --tone: var(--color-success);
+}
+
+.stat-tile-yellow {
+  --tone: var(--color-warning);
+}
+
+.stat-tile-purple {
+  --tone: #c084fc;
+}
+
+.stat-tile dt {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.stat-tile dd {
+  margin: 0;
+  font-size: 2.4rem;
+  font-weight: 700;
+}
+
+.outcome-bars,
+.outcome-group {
+  display: flex;
+  flex-direction: column;
   gap: 0.5rem;
 }
 
-.stats-table {
-  width: 100%;
-  border-collapse: collapse;
+.outcome-group + .outcome-group {
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.5rem;
+}
+
+.outcome-legend {
+  display: flex;
+  gap: 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.outcome-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.outcome-swatch {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 3px;
+}
+
+.outcome-row {
+  display: grid;
+  grid-template-columns: 6rem 1fr 7rem;
+  align-items: center;
+  gap: 0.75rem;
   font-size: 0.85rem;
+}
+
+.outcome-track {
+  display: flex;
+  gap: 2px;
+  height: 0.9rem;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.outcome-count {
+  text-align: right;
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.stats-table caption {
-  text-align: left;
-  font-weight: 700;
-  padding: 0.6rem 0 0.3rem;
+.outcome-wins {
+  background: var(--color-success);
 }
 
-.stats-table th,
-.stats-table td {
-  text-align: right;
-  padding: 0.25rem 0.3rem;
-  border-bottom: 1px solid var(--color-border);
+.outcome-draws {
+  background: var(--color-text-muted);
 }
 
-.stats-table tbody th {
-  text-align: left;
+.outcome-losses {
+  background: var(--color-danger);
 }
 
-.stats-table thead th {
-  color: var(--color-text-muted);
-  font-weight: 500;
+.accuracy-chart {
+  width: 100%;
+  height: auto;
+}
+
+.accuracy-chart line {
+  stroke: var(--color-border);
+}
+
+.accuracy-chart text {
+  fill: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.accuracy-chart polyline {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+
+.accuracy-chart circle {
+  fill: var(--color-accent);
+  stroke: var(--color-surface);
+  stroke-width: 2;
+  cursor: pointer;
+}
+
+.origin-badge,
+.analysis-badge {
+  --tone: var(--color-accent);
   font-size: 0.75rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 15%, transparent);
+}
+
+.origin-chesscom {
+  --tone: var(--color-success);
+}
+
+.origin-lichess {
+  --tone: #c084fc;
+}
+
+.analysis-badge {
+  --tone: var(--color-warning);
 }

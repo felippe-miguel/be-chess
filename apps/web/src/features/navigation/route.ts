@@ -7,8 +7,7 @@
 export type Route =
   | { name: 'game' }
   | { name: 'history' }
-  | { name: 'account' }
-  | { name: 'stats' }
+  | { name: 'profile' }
   | { name: 'savedGame'; id: string };
 
 /**
@@ -27,11 +26,12 @@ export function parseRoute(hash: string): Route {
   if (segments.length === 0) {
     return { name: 'game' };
   }
-  if (segments.length === 1 && segments[0] === 'conta') {
-    return { name: 'account' };
-  }
-  if (segments.length === 1 && segments[0] === 'estatisticas') {
-    return { name: 'stats' };
+  // `conta` e `estatisticas` eram telas proprias: links antigos caem no perfil.
+  if (
+    segments.length === 1 &&
+    ['perfil', 'conta', 'estatisticas'].includes(segments[0] ?? '')
+  ) {
+    return { name: 'profile' };
   }
   if (segments.length === 1 && segments[0] === 'partidas') {
     return { name: 'history' };
@@ -49,10 +49,8 @@ export function routeToHash(route: Route): string {
       return '#/';
     case 'history':
       return '#/partidas';
-    case 'account':
-      return '#/conta';
-    case 'stats':
-      return '#/estatisticas';
+    case 'profile':
+      return '#/perfil';
     case 'savedGame':
       return `#/partidas/${encodeURIComponent(route.id)}`;
     default: {

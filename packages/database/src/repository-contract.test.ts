@@ -568,8 +568,13 @@ export function defineGameRepositoryContract(
       const game = await repository.createGame(playerId, buildSeed());
       expect(await repository.findAnalysis(game.id)).toBeNull();
 
-      await repository.saveAnalysis(game.id, [{ ply: 0 }]);
-      await repository.saveAnalysis(game.id, [{ ply: 0 }, { ply: 1 }]);
+      await repository.saveAnalysis(game.id, [{ ply: 0 }], null);
+      expect(await repository.findAccuracies([game.id])).toEqual(new Map());
+      const accuracy = { white: 91.5, black: 70 };
+      await repository.saveAnalysis(game.id, [{ ply: 0 }, { ply: 1 }], accuracy);
+      expect(await repository.findAccuracies([game.id])).toEqual(
+        new Map([[game.id, accuracy]]),
+      );
 
       expect(await repository.findAnalysis(game.id)).toEqual([{ ply: 0 }, { ply: 1 }]);
     });

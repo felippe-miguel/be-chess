@@ -22,6 +22,7 @@ import type {
 import type {
   Account,
   AccountRepository,
+  AnalysisAccuracy,
   AppendMoveResult,
   GameRepository,
 } from './repository.js';
@@ -30,6 +31,7 @@ interface StoredGame {
   game: GameRecord;
   moves: MoveRecord[];
   analysis?: unknown;
+  accuracy?: AnalysisAccuracy | null;
 }
 
 interface StoredPlayer {
@@ -252,7 +254,11 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
     };
   }
 
-  async saveAnalysis(id: GameId, positions: unknown): Promise<void> {
+  async saveAnalysis(
+    id: GameId,
+    positions: unknown,
+    accuracy: AnalysisAccuracy | null,
+  ): Promise<void> {
     const stored = this.games.get(id);
     if (stored === undefined) {
       throw new Error(
@@ -260,6 +266,16 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
       );
     }
     stored.analysis = structuredClone(positions);
+    stored.accuracy = structuredClone(accuracy);
+  }
+
+  async findAccuracies(ids: readonly GameId[]): Promise<Map<GameId, AnalysisAccuracy>> {
+    return new Map(
+      ids.flatMap((id) => {
+        const accuracy = this.games.get(id)?.accuracy;
+        return accuracy ? [[id, { ...accuracy }] as const] : [];
+      }),
+    );
   }
 
   async findAnalysis(id: GameId): Promise<unknown> {

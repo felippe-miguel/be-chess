@@ -1363,6 +1363,20 @@ reiniciar a API zera a contagem.
 (`home.arpa` não recebe certificado público). O cookie já sai `Secure` quando a
 requisição chega por HTTPS; antes de expor fora da LAN, o TLS entra no proxy.
 
+## ADR-046 — O perfil é montado no front; o banco guarda só a precisão
+
+**Decisão.** Conta e estatísticas viraram uma tela (`#/perfil`), calculada a
+partir da listagem de partidas. A única coisa nova no banco é
+`game_analyses.accuracy`: o front manda a precisão de cada lado quando a análise
+cobre a partida toda, e a listagem a devolve. A origem (Chess.com, Lichess) sai
+do cabeçalho do PGN, sem coluna. Os gráficos são SVG e CSS, sem biblioteca.
+
+**Descartado.** Calcular a precisão no servidor (duplicaria a regra do front) e
+baixar a análise inteira de cada partida para listar.
+
+**Limite aceito.** Análise salva antes desta mudança só ganha precisão quando a
+partida é reaberta. Mudar a fórmula da precisão também.
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.

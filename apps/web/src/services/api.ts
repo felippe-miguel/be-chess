@@ -50,7 +50,14 @@ export interface ClockDto {
   runningSince: string | null;
 }
 
+export interface AccuracyDto {
+  white: number;
+  black: number;
+}
+
 export interface GameDto {
+  /** So vem na listagem, e so para analise que cobre a partida toda. */
+  accuracy?: AccuracyDto | null;
   id: string;
   playerId: string;
   opponentType: OpponentType;
@@ -149,7 +156,11 @@ export interface ApiClient {
   exportPgn(id: string): Promise<string>;
   /** Analise gravada da partida; vazia se nunca foi analisada. */
   findAnalysis(id: string): Promise<PositionAnalysis[]>;
-  saveAnalysis(id: string, positions: readonly PositionAnalysis[]): Promise<void>;
+  saveAnalysis(
+    id: string,
+    positions: readonly PositionAnalysis[],
+    accuracy: AccuracyDto | null,
+  ): Promise<void>;
   /**
    * Exclui a partida (e seus lances) no servidor. Resolve tambem no 404:
    * "ja nao existe" e o estado desejado, mesmo motivo pelo qual `findGame`
@@ -346,10 +357,11 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
     async saveAnalysis(
       id: string,
       positions: readonly PositionAnalysis[],
+      accuracy: AccuracyDto | null,
     ): Promise<void> {
       await request<void>(`/games/${id}/analysis`, {
         method: 'PUT',
-        body: { positions },
+        body: { positions, accuracy },
       });
     },
 

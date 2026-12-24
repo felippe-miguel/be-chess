@@ -1,23 +1,15 @@
-/** Tela de conta: entrar, criar conta e sair (ADR-039). */
+/** Entrar e criar conta (ADR-039). Sair fica no perfil. */
 import { useState, type FormEvent } from 'react';
 
 import { ApiError, type AccountDto, type ApiClient } from '../../services/api.js';
 
 interface AccountViewProps {
   client: ApiClient;
-  account: AccountDto | null;
   onSignedIn(account: AccountDto): void;
-  onSignedOut(): void;
   onBack(): void;
 }
 
-export function AccountView({
-  client,
-  account,
-  onSignedIn,
-  onSignedOut,
-  onBack,
-}: AccountViewProps) {
+export function AccountView({ client, onSignedIn, onBack }: AccountViewProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -52,13 +44,6 @@ export function AccountView({
     });
   }
 
-  function handleLogout(): void {
-    void run(async () => {
-      await client.logout();
-      onSignedOut();
-    });
-  }
-
   return (
     <div className="history-view account-view">
       <header className="history-header">
@@ -68,56 +53,45 @@ export function AccountView({
         </button>
       </header>
 
-      {account !== null ? (
-        <div className="account-card">
-          <p>
-            Conectado como <strong>{account.email}</strong>.
-          </p>
-          <button type="button" disabled={busy} onClick={handleLogout}>
-            Sair
-          </button>
-        </div>
-      ) : (
-        <form className="account-card" onSubmit={handleSubmit}>
-          <p>Sem conta da para jogar, mas as partidas nao sao salvas.</p>
-          <label>
-            E-mail
-            <input
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </label>
-          <label>
-            Senha
-            <input
-              type="password"
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              required
-              minLength={mode === 'register' ? 8 : undefined}
-              maxLength={200}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </label>
-          <button type="submit" disabled={busy}>
-            {mode === 'login' ? 'Entrar' : 'Criar conta'}
-          </button>
-          <button
-            type="button"
-            className="history-link"
-            disabled={busy}
-            onClick={() => {
-              setMode(mode === 'login' ? 'register' : 'login');
-              setError(null);
-            }}
-          >
-            {mode === 'login' ? 'Nao tenho conta' : 'Ja tenho conta'}
-          </button>
-        </form>
-      )}
+      <form className="account-card" onSubmit={handleSubmit}>
+        <p>Sem conta da para jogar, mas as partidas nao sao salvas.</p>
+        <label>
+          E-mail
+          <input
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        <label>
+          Senha
+          <input
+            type="password"
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            required
+            minLength={mode === 'register' ? 8 : undefined}
+            maxLength={200}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </label>
+        <button type="submit" disabled={busy}>
+          {mode === 'login' ? 'Entrar' : 'Criar conta'}
+        </button>
+        <button
+          type="button"
+          className="history-link"
+          disabled={busy}
+          onClick={() => {
+            setMode(mode === 'login' ? 'register' : 'login');
+            setError(null);
+          }}
+        >
+          {mode === 'login' ? 'Nao tenho conta' : 'Ja tenho conta'}
+        </button>
+      </form>
 
       {error !== null ? <p className="history-row-error">{error}</p> : null}
     </div>
