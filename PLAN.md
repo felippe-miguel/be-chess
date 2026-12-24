@@ -193,7 +193,13 @@ Atualizar a base é manual e raro: `node apps/web/scripts/generate-openings.mjs`
 3. [x] A frase no resumo do lance, no painel de review
 4. [x] Conferir na tela, com partidas reais, se as frases ajudam
 
-### Depois, se a fatia A for útil no uso real
+### Fatia B — Todo lance ganha explicação (ADR-040)
+
+1. [x] Lance bom: material, garfo, mate, peça salva, roque, abertura, teoria e único bom lance
+2. [x] Segunda frase: o que o melhor lance fazia, ou o que a segunda opção perdia
+3. [x] Conferir na tela, com partidas reais
+
+### Depois, se as fatias anteriores forem úteis no uso real
 
 1. [ ] Cravada, raio X e ataque descoberto (hoje saem como "Permite X, e depois Y ganha...")
 2. [ ] Heurísticas estratégicas: centro, desenvolvimento, segurança do rei, estrutura de peões

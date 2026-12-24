@@ -1,10 +1,10 @@
 /**
- * Coach: explica em uma frase por que um lance foi ruim (ADR-036).
+ * Coach: explica por que um lance foi bom ou ruim (ADR-036 e ADR-040).
  *
- * Nao executa engine nem avalia posicao. Le as duas linhas que a analise ja
- * calculou, a que seguiu o lance jogado e a do melhor lance, e procura nelas o
- * que aconteceu de concreto: mate, material, garfo. Sem nada concreto devolve
- * `null`: erro posicional fica sem frase, em vez de ganhar uma inventada.
+ * Nao executa engine nem avalia posicao. Le as linhas que a analise ja
+ * calculou e procura nelas o que aconteceu de concreto: mate, material, garfo,
+ * peca salva. Sem nada concreto, diz so o que a avaliacao mostra, sem inventar
+ * causa.
  *
  * Puro e testavel em Node (ADR-008).
  */
@@ -18,8 +18,8 @@ import type {
   Square,
 } from '@chesslab/chess-core';
 
-import { attackedSquares, isAttackedBy, pieceAt } from './attacks.js';
-import { withFigurines } from './candidates.js';
+import { attackedSquares, isAttackedBy, pieceAt, type Board } from './attacks.js';
+import { withFigurines, type CandidateMove } from './candidates.js';
 import type { MoveClassification } from './classification.js';
 import {
   analysisAtPly,
@@ -29,8 +29,8 @@ import {
 } from './reviewModel.js';
 import { materialBalanceCp, PIECE_VALUE_CP } from './sacrifice.js';
 
-/** Rotulos que pedem explicacao. */
-const EXPLAINED: ReadonlySet<MoveClassification> = new Set([
+/** Rotulos de lance ruim. */
+const BAD: ReadonlySet<MoveClassification> = new Set([
   'inaccuracy',
   'mistake',
   'blunder',
@@ -49,6 +49,19 @@ const MIN_LATER_GAIN_CP = 200;
  * depois disso e consequencia distante, nao a explicacao do lance.
  */
 const MAX_EVENT_PLIES = 6;
+
+/** A partir de quanto a vantagem tem nome, em centipeoes. */
+const SLIGHT_CP = 100;
+const CLEAR_CP = 300;
+
+/** Ate que lance "desenvolve" e "ocupa o centro" fazem sentido. */
+const OPENING_MOVES = 10;
+
+const CENTER: ReadonlySet<Square> = new Set(['d4', 'e4', 'd5', 'e5']);
+
+const ALL_SQUARES: readonly Square[] = [...'abcdefgh'].flatMap((file) =>
+  [...'12345678'].map((rank) => `${file}${rank}`),
+);
 
 const PIECE_NAME: Readonly<Record<PieceType, string>> = {
   p: 'o peão',
@@ -73,9 +86,16 @@ interface MaterialGain {
   readonly totalCp: number;
 }
 
+export interface Explanation {
+  /** Por que o lance foi bom ou ruim. */
+  readonly reason: string;
+  /** O contraste: o que o melhor lance fazia, ou o que a segunda opcao perdia. */
+  readonly detail: string | null;
+}
+
 /**
- * A explicacao do lance, ou `null` quando ele nao foi ruim ou nao ha motivo
- * concreto nas linhas.
+ * A explicacao do lance, ou `null` enquanto as duas posicoes dele nao foram
+ * analisadas.
  *
  * Recebe as analises da passada rapida, as mesmas do rotulo, como
  * `moveVerdicts` (ADR-032).
@@ -83,24 +103,42 @@ interface MaterialGain {
 export function explainMove(
   review: MoveReview,
   analyses: readonly PositionAnalysis[],
-): string | null {
+): Explanation | null {
   const before = analysisAtPly(analyses, review.ply - 1);
   const after = analysisAtPly(analyses, review.ply);
-  if (
-    before === undefined ||
-    after === undefined ||
-    !EXPLAINED.has(review.classification)
-  ) {
+  if (before === undefined || after === undefined) {
     return null;
   }
+  // A posicao de antes do lance do adversario distingue recaptura de ganho.
+  const previousFen = analysisAtPly(analyses, review.ply - 2)?.fen;
+  return BAD.has(review.classification)
+    ? explainBad(review, before, after, previousFen)
+    : explainGood(review, before, after, previousFen);
+}
 
+function explainBad(
+  review: MoveReview,
+  before: PositionAnalysis,
+  after: PositionAnalysis,
+  previousFen: Fen | undefined,
+): Explanation {
   const mover = review.color;
   const opponent: Color = mover === 'w' ? 'b' : 'w';
   const best = before.candidates.find((candidate) => candidate.uci === review.bestMove);
   const reply = after.candidates[0];
 
-  if (chessRules.createGame({ fen: after.fen }).snapshot().reason === 'stalemate') {
-    return 'Afoga o rei adversário, e a partida acaba empatada.';
+  const bestLine = replay(before.fen, best?.continuationSan ?? []);
+  const merit = describeMerit(bestLine, review.cpBefore, mover, previousFen);
+  const better =
+    best === undefined || merit === null
+      ? null
+      : `Melhor era ${withFigurines(best.san, mover)}: ${uncapitalize(merit)}`;
+
+  if (isStalemate(after.fen)) {
+    return {
+      reason: 'Afoga o rei adversário, e a partida acaba empatada.',
+      detail: better,
+    };
   }
 
   const allowedMate = mateFor(review.cpAfter, opponent);
@@ -109,7 +147,10 @@ export function explainMove(
     allowedMate !== null &&
     mateFor(review.cpBefore, opponent) === null
   ) {
-    return `Permite mate em ${String(allowedMate)}, começando por ${withFigurines(reply.san, opponent)}.`;
+    return {
+      reason: `Permite mate em ${String(allowedMate)}, começando por ${withFigurines(reply.san, opponent)}.`,
+      detail: better,
+    };
   }
 
   const missedMate = mateFor(review.cpBefore, mover);
@@ -118,24 +159,246 @@ export function explainMove(
     missedMate !== null &&
     mateFor(review.cpAfter, mover) === null
   ) {
-    return `Havia mate em ${String(missedMate)}, começando por ${withFigurines(best.san, mover)}.`;
+    return {
+      reason: `Havia mate em ${String(missedMate)}, começando por ${withFigurines(best.san, mover)}.`,
+      detail: null,
+    };
   }
 
   // As duas linhas partem da mesma posicao, para os ganhos serem comparaveis.
   const playedLine = replay(before.fen, [review.san, ...(reply?.continuationSan ?? [])]);
-  const bestLine = replay(before.fen, best?.continuationSan ?? []);
 
   // So e culpa do lance o que o melhor lance teria evitado, e so foi perdido o
   // que o lance jogado tambem nao ganhou.
   const threat = findMaterialGain(playedLine, opponent);
   if (threat !== null && isExclusive(threat, findMaterialGain(bestLine, opponent))) {
-    return describeThreat(threat);
+    return { reason: describeThreat(threat), detail: better };
   }
   const missed = findMaterialGain(bestLine, mover);
   if (missed !== null && isExclusive(missed, findMaterialGain(playedLine, mover))) {
-    return describeMissed(missed);
+    return { reason: describeMissed(missed), detail: null };
   }
-  return null;
+
+  const from = standing(review.cpBefore, mover);
+  const to = standing(review.cpAfter, mover);
+  return {
+    reason:
+      from === to
+        ? 'Piora a posição, sem perda imediata de material.'
+        : `A posição passa de ${from} para ${to}.`,
+    detail: better,
+  };
+}
+
+function explainGood(
+  review: MoveReview,
+  before: PositionAnalysis,
+  after: PositionAnalysis,
+  previousFen: Fen | undefined,
+): Explanation {
+  const only = (reason: string): Explanation => ({ reason, detail: null });
+  if (review.classification === 'forced') {
+    return only('Era o único lance possível.');
+  }
+  if (review.classification === 'book') {
+    return only(
+      review.opening === null
+        ? 'Segue a teoria de abertura.'
+        : `Segue a teoria: ${review.opening.name}.`,
+    );
+  }
+  if (isStalemate(after.fen)) {
+    return only('Força o afogamento e garante o empate.');
+  }
+
+  const line = replay(before.fen, [
+    review.san,
+    ...(after.candidates[0]?.continuationSan ?? []),
+  ]);
+  const merit = describeMerit(line, review.cpAfter, review.color, previousFen);
+  const fallback =
+    review.classification === 'brilliant'
+      ? 'Entrega material, e a posição continua de pé.'
+      : `Mantém ${standing(review.cpAfter, review.color)}.`;
+
+  const second = before.candidates[1];
+  if (review.classification !== 'great' || second === undefined) {
+    return only(merit ?? fallback);
+  }
+  const alternative = describeAlternative(before.fen, second, line, review.color);
+  return merit === null
+    ? { reason: 'Era o único bom lance da posição.', detail: alternative }
+    : { reason: merit, detail: `Era o único bom lance. ${alternative}` };
+}
+
+/** O que a segunda melhor linha perdia em relacao a jogada. */
+function describeAlternative(
+  fen: Fen,
+  second: CandidateMove,
+  playedLine: readonly AppliedMove[],
+  mover: Color,
+): string {
+  const opponent: Color = mover === 'w' ? 'b' : 'w';
+  const start = `A segunda opção, ${withFigurines(second.san, mover)},`;
+  if (mateFor(second.cpWhitePov, opponent) !== null) {
+    return `${start} levava mate.`;
+  }
+  const threat = findMaterialGain(replay(fen, second.continuationSan), opponent);
+  if (threat !== null && isExclusive(threat, findMaterialGain(playedLine, opponent))) {
+    return `${start} perdia ${describeGain(threat)}.`;
+  }
+  return `${start} deixava ${standing(second.cpWhitePov, mover)}.`;
+}
+
+/**
+ * O que o primeiro lance da linha faz de bom, ou `null` quando nao ha nada
+ * concreto a dizer. Serve ao lance jogado e ao melhor lance que nao foi.
+ */
+function describeMerit(
+  line: readonly AppliedMove[],
+  cpWhitePov: number,
+  mover: Color,
+  previousFen: Fen | undefined,
+): string | null {
+  const move = line[0];
+  if (move === undefined) {
+    return null;
+  }
+  if (move.isCheckmate) {
+    return 'Dá xeque-mate.';
+  }
+  const mateIn = mateFor(cpWhitePov, mover);
+  if (mateIn !== null) {
+    return `Leva a mate em ${String(mateIn)}.`;
+  }
+
+  const gain = findMaterialGain(line, mover);
+  if (gain !== null) {
+    const recaptures =
+      gain.event === move &&
+      previousFen !== undefined &&
+      materialBalanceCp(previousFen, mover) > materialBalanceCp(move.fenBefore, mover);
+    return recaptures ? `Recaptura em ${move.to}.` : describeWin(gain);
+  }
+
+  // Daqui em diante sao meritos do lance em si, que nao valem se ele perde material.
+  if (findMaterialGain(line, mover === 'w' ? 'b' : 'w') !== null) {
+    return null;
+  }
+  const saved = describeRescue(move);
+  if (saved !== null) {
+    return saved;
+  }
+  if (move.san.startsWith('O-O')) {
+    return 'Faz o roque: o rei fica mais protegido e a torre entra no jogo.';
+  }
+  return describeOpeningMove(move);
+}
+
+function describeWin(gain: MaterialGain): string {
+  const { first, event, fork } = gain;
+  if (event.promotion !== undefined) {
+    return event === first
+      ? `Promove o peão em ${event.to}.`
+      : `Prepara a promoção do peão em ${event.to}.`;
+  }
+  if (fork !== null) {
+    const verb = fork === first ? 'Faz' : 'Prepara';
+    return `${verb} um garfo: ${figurine(fork)} ataca ${describeTargets(fork)}.`;
+  }
+  return event === first
+    ? `Ganha ${describeGain(gain)}.`
+    : `Começa a sequência que ganha ${describeGain(gain)}.`;
+}
+
+/** A peca que estava para cair e o lance tirou do perigo. */
+function describeRescue(move: AppliedMove): string | null {
+  const before = chessRules.createGame({ fen: move.fenBefore }).board();
+  const after = chessRules.createGame({ fen: move.fenAfter }).board();
+  const rescued = hangingPieces(before, move.color)
+    .filter(({ square }) => !isHanging(after, square === move.from ? move.to : square))
+    .sort((a, b) => valueOf(b.type) - valueOf(a.type))[0];
+  if (rescued === undefined) {
+    return null;
+  }
+  const name = `${PIECE_NAME[rescued.type]} de ${rescued.square}`;
+  return rescued.square === move.from
+    ? `Tira ${name} do ataque.`
+    : `Defende ${name}, que estava sob ataque.`;
+}
+
+/** Pecas de `color`, fora peoes e rei, que o adversario ganharia capturando. */
+function hangingPieces(
+  board: Board,
+  color: Color,
+): readonly { square: Square; type: PieceType }[] {
+  return ALL_SQUARES.flatMap((square) => {
+    const piece = pieceAt(board, square);
+    return piece?.color === color &&
+      piece.type !== 'p' &&
+      piece.type !== 'k' &&
+      isHanging(board, square)
+      ? [{ square, type: piece.type }]
+      : [];
+  });
+}
+
+/** Atacada e sem defesa, ou atacada por peca que vale menos. */
+function isHanging(board: Board, square: Square): boolean {
+  const piece = pieceAt(board, square);
+  if (piece === null) {
+    return false;
+  }
+  const attackers = ALL_SQUARES.flatMap((from) => {
+    const attacker = pieceAt(board, from);
+    return attacker !== null &&
+      attacker.color !== piece.color &&
+      attackedSquares(board, from).includes(square)
+      ? [attacker.type]
+      : [];
+  });
+  return (
+    attackers.length > 0 &&
+    (!isAttackedBy(board, square, piece.color) ||
+      attackers.some((type) => valueOf(type) < valueOf(piece.type)))
+  );
+}
+
+/** Desenvolvimento e centro, so nos primeiros lances. */
+function describeOpeningMove(move: AppliedMove): string | null {
+  if (Number(move.fenBefore.split(' ')[5] ?? 1) > OPENING_MOVES) {
+    return null;
+  }
+  const board = chessRules.createGame({ fen: move.fenBefore }).board();
+  const moved = pieceAt(board, move.from)?.type;
+  const homeRank = move.color === 'w' ? '1' : '8';
+  if ((moved === 'n' || moved === 'b') && move.from.endsWith(homeRank)) {
+    return `Desenvolve ${PIECE_NAME[moved]}.`;
+  }
+  return moved === 'p' && CENTER.has(move.to) ? 'Ocupa o centro.' : null;
+}
+
+/** A posicao em palavras, do ponto de vista de `color`. */
+function standing(cpWhitePov: number, color: Color): string {
+  const own = color === 'w' ? cpWhitePov : -cpWhitePov;
+  if (own >= CLEAR_CP) {
+    return 'uma vantagem decisiva';
+  }
+  if (own >= SLIGHT_CP) {
+    return 'uma vantagem';
+  }
+  if (own > -SLIGHT_CP) {
+    return 'a posição equilibrada';
+  }
+  return own > -CLEAR_CP ? 'uma desvantagem' : 'uma posição perdida';
+}
+
+function isStalemate(fen: Fen): boolean {
+  return chessRules.createGame({ fen }).snapshot().reason === 'stalemate';
+}
+
+function uncapitalize(sentence: string): string {
+  return sentence.charAt(0).toLowerCase() + sentence.slice(1);
 }
 
 /**

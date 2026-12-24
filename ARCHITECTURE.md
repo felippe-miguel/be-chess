@@ -1264,6 +1264,24 @@ pode adotá-lo, o que já era verdade antes.
 **Descartado.** OAuth, `@fastify/cookie` e biblioteca de autenticação: um cookie
 e um hash cabem no que o Node já traz.
 
+## ADR-040 — O coach explica todo lance, e sem motivo concreto diz só o que a avaliação mostra
+
+**Contexto.** Com o ADR-036, o coach só falava de lance ruim com motivo tático.
+No uso, o silêncio na maioria dos lances fazia o coach parecer vazio.
+
+**Decisão.** Todo lance analisado ganha um motivo e, quando há contraste, uma
+segunda frase: o que o melhor lance fazia, ou o que a segunda opção perdia. Sem
+nada concreto, a frase descreve a mudança na avaliação ("passa de uma vantagem
+para a posição equilibrada"), sem apontar causa. Substitui o "sem motivo, não
+há frase" do ADR-036.
+
+**Justificativa.** O selo já diz bom ou ruim; a segunda frase ensina o que
+procurar. O que continua valendo do ADR-036 é não inventar motivo: tudo sai das
+linhas da engine ou de fato visível no tabuleiro.
+
+**Limite aceito.** "Tira do ataque" e "defende" são geometria: ignoram cravada e
+a troca completa na casa.
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.

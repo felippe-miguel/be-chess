@@ -255,7 +255,10 @@ export function ReviewPanel({
         )}
         {/* Sempre no DOM: a altura reservada evita o pulo entre um lance com
             explicacao e outro sem. */}
-        <p className="review-coach">{explanation}</p>
+        <div className="review-coach">
+          <p>{explanation?.reason}</p>
+          <p className="review-coach-detail">{explanation?.detail}</p>
+        </div>
       </div>
 
       <CandidateMoves

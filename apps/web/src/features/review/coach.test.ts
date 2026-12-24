@@ -4,7 +4,7 @@ import { chessRules } from '@chesslab/chess-core';
 
 import type { CandidateMove } from './candidates.js';
 import type { MoveClassification } from './classification.js';
-import { explainMove } from './coach.js';
+import { explainMove, type Explanation } from './coach.js';
 import { MATE_SCORE_CP } from './evaluation.js';
 import type { MoveReview, PositionAnalysis } from './reviewModel.js';
 
@@ -18,6 +18,9 @@ interface Scenario {
   readonly cpBefore?: number;
   readonly cpAfter?: number;
   readonly classification?: MoveClassification;
+  /** A segunda melhor linha, a partir de `fen`. */
+  readonly second?: string;
+  readonly secondCp?: number;
 }
 
 function candidatesOf(fen: string, line: string | undefined): readonly CandidateMove[] {
@@ -47,14 +50,21 @@ function candidatesOf(fen: string, line: string | undefined): readonly Candidate
   ];
 }
 
-function explain(scenario: Scenario): string | null {
+function explainFull(scenario: Scenario): Explanation | null {
   const { fen, cpBefore = 0, cpAfter = 0 } = scenario;
   const played = chessRules.createGame({ fen }).move(scenario.played);
   if (played === null) {
     throw new Error(`lance ilegal no cenario: ${scenario.played}`);
   }
 
-  const bestCandidates = candidatesOf(fen, scenario.best);
+  const bestCandidates = [
+    ...candidatesOf(fen, scenario.best),
+    ...candidatesOf(fen, scenario.second).map((candidate) => ({
+      ...candidate,
+      rank: 2,
+      cpWhitePov: scenario.secondCp ?? 0,
+    })),
+  ];
   const bestMove = bestCandidates[0]?.uci ?? null;
   const analyses: PositionAnalysis[] = [
     {
@@ -90,6 +100,12 @@ function explain(scenario: Scenario): string | null {
   };
   return explainMove(review, analyses);
 }
+
+function explain(scenario: Scenario): string | undefined {
+  return explainFull(scenario)?.reason;
+}
+
+const NO_CONCRETE_REASON = 'Piora a posição, sem perda imediata de material.';
 
 describe('explainMove: mate', () => {
   it('explains a move that allows mate', () => {
@@ -169,7 +185,7 @@ describe('explainMove: material entregue', () => {
         played: 'Nf3',
         reply: 'Bxf3 gxf3 Ke7',
       }),
-    ).toBeNull();
+    ).toBe(NO_CONCRETE_REASON);
   });
 
   it('waits for a recapture delayed by an in-between move', () => {
@@ -180,7 +196,7 @@ describe('explainMove: material entregue', () => {
         played: 'Nf3',
         reply: 'Bxf3 Ra8+ Ke7 gxf3',
       }),
-    ).toBeNull();
+    ).toBe(NO_CONCRETE_REASON);
   });
 
   it('calls it material when a defended piece falls to a cheaper one', () => {
@@ -209,7 +225,7 @@ describe('explainMove: material entregue', () => {
         reply: 'Rxd4 Kg2',
         best: 'Kf2 Rxd4 Ke3',
       }),
-    ).toBeNull();
+    ).toBe(NO_CONCRETE_REASON);
   });
 
   it('ignores a pawn that only falls later in the line', () => {
@@ -220,7 +236,7 @@ describe('explainMove: material entregue', () => {
         reply: 'c4',
         best: 'Ra5 Kd7 Rxc5 Kd6',
       }),
-    ).toBeNull();
+    ).toBe(NO_CONCRETE_REASON);
   });
 
   it('does not name a piece that falls in both lines', () => {
@@ -232,7 +248,7 @@ describe('explainMove: material entregue', () => {
         reply: 'Rxd4 Kg1 Rxd2 Kf1',
         best: 'Kf2 Rxd4 Ke3 Rd8',
       }),
-    ).toBeNull();
+    ).toBe(NO_CONCRETE_REASON);
   });
 
   it('names the promotion square', () => {
@@ -305,7 +321,7 @@ describe('explainMove: oportunidade perdida', () => {
         reply: 'Kd7',
         best: 'Rxd5 Ke7',
       }),
-    ).toBeNull();
+    ).toBe(NO_CONCRETE_REASON);
   });
 
   it('puts the en passant pawn on the square where it stood', () => {
@@ -320,26 +336,97 @@ describe('explainMove: oportunidade perdida', () => {
   });
 });
 
-describe('explainMove: sem explicacao', () => {
-  const hanging = {
-    fen: '3rk3/8/8/8/8/5N2/8/6K1 w - - 0 1',
-    played: 'Nd4',
-    reply: 'Rxd4 Kf2',
-  };
+describe('explainMove: lance bom', () => {
+  const good = (scenario: Scenario) =>
+    explainFull({ classification: 'best', ...scenario });
 
-  it('stays silent on moves that were not bad', () => {
-    expect(explain({ ...hanging, classification: 'brilliant' })).toBeNull();
-    expect(explain({ ...hanging, classification: 'good' })).toBeNull();
+  it('names the piece the move wins', () => {
+    expect(
+      good({
+        fen: '4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1',
+        played: 'Rxd5',
+        reply: 'Ke7',
+      })?.reason,
+    ).toBe('Ganha o cavalo de d5.');
   });
 
-  it('stays silent when the lines show nothing concrete', () => {
+  it('names the fork the move makes', () => {
     expect(
-      explain({
-        fen: '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1',
+      good({
+        fen: 'r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1',
+        played: 'Nc7+',
+        reply: 'Kd7 Nxa8 Kc6',
+      })?.reason,
+    ).toBe('Faz um garfo: ♘c7+ ataca o rei e a torre de a8.');
+  });
+
+  it('says the attacked piece was moved away', () => {
+    expect(
+      good({
+        fen: '3rk3/8/8/8/3N4/8/8/6K1 w - - 0 20',
+        played: 'Nf3',
+        reply: 'Ke7',
+      })?.reason,
+    ).toBe('Tira o cavalo de d4 do ataque.');
+  });
+
+  it('recognizes development in the opening', () => {
+    expect(
+      good({
+        fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+        played: 'Nf3',
+        reply: 'Nc6',
+      })?.reason,
+    ).toBe('Desenvolve o cavalo.');
+  });
+
+  it('says what the second option lost when only one move served', () => {
+    expect(
+      good({
+        fen: '3rk3/8/8/8/3N4/8/8/6K1 w - - 0 20',
+        played: 'Nf3',
+        reply: 'Ke7',
+        best: 'Nf3 Ke7',
+        second: 'Kf2 Rxd4 Ke3',
+        classification: 'great',
+      }),
+    ).toEqual({
+      reason: 'Tira o cavalo de d4 do ataque.',
+      detail: 'Era o único bom lance. A segunda opção, ♔f2, perdia o cavalo de d4.',
+    });
+  });
+
+  it('falls back to what the evaluation shows', () => {
+    expect(
+      good({
+        fen: '4k3/8/8/8/8/8/4P3/4K3 w - - 0 20',
         played: 'Kd1',
         reply: 'Kd7',
-        best: 'e4 Kd7',
+        cpAfter: 20,
+        classification: 'good',
       }),
-    ).toBeNull();
+    ).toEqual({ reason: 'Mantém a posição equilibrada.', detail: null });
+  });
+});
+
+describe('explainMove: sem motivo concreto', () => {
+  const quiet = {
+    fen: '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1',
+    played: 'Kd1',
+    reply: 'Kd7',
+    best: 'e4 Kd7',
+  };
+
+  it('does not invent a cause and contrasts with the best move', () => {
+    expect(explainFull(quiet)).toEqual({
+      reason: NO_CONCRETE_REASON,
+      detail: 'Melhor era e4: ocupa o centro.',
+    });
+  });
+
+  it('says how the standing changed', () => {
+    expect(explain({ ...quiet, cpBefore: 150, cpAfter: 0 })).toBe(
+      'A posição passa de uma vantagem para a posição equilibrada.',
+    );
   });
 });
