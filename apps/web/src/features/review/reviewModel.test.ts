@@ -21,7 +21,6 @@ import {
   shouldAutoAnalyze,
   summarizeReviews,
   withAnalysis,
-  worstMoves,
   type PositionAnalysis,
 } from './reviewModel.js';
 
@@ -325,39 +324,6 @@ describe('summarizeReviews', () => {
       bestMoves: 0,
       accuracy: 0,
     });
-  });
-});
-
-describe('worstMoves', () => {
-  const history = [
-    move(1, 'e2e4', 'e4'),
-    move(2, 'e7e5', 'e5'),
-    move(3, 'g1f3', 'Nf3'),
-    move(4, 'b8c6', 'Nc6'),
-  ];
-  // CPL: ply 1 = 0, ply 2 = 300, ply 3 = 150, ply 4 = 0.
-  const analyses = [
-    analysis(0, 0),
-    analysis(1, 0),
-    analysis(2, 300),
-    analysis(3, 150),
-    analysis(4, 150),
-  ];
-
-  it('orders by loss, worst first', () => {
-    const worst = worstMoves(buildMoveReviews(history, analyses), 2);
-    expect(worst.map((review) => review.ply)).toEqual([2, 3]);
-  });
-
-  it('never includes moves with no loss', () => {
-    const worst = worstMoves(buildMoveReviews(history, analyses), 10);
-    expect(worst.every((review) => review.cpl > 0)).toBe(true);
-  });
-
-  it('is empty for a flawless game', () => {
-    const flawless = [analysis(0, 0), analysis(1, 0), analysis(2, 0)];
-    const reviews = buildMoveReviews(history.slice(0, 2), flawless);
-    expect(worstMoves(reviews, 3)).toEqual([]);
   });
 });
 

@@ -249,8 +249,10 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
 - **Review da partida**: o botão "Analisar partida" avalia a partida inteira
   com o Stockfish em força máxima, em profundidade fixa, e mostra o gráfico de
   avaliação (chance de vitória das brancas, com os lances decisivos marcados), a perda média em centipeões de
-  cada lado, quantos lances coincidiram com o melhor da engine e os três
-  piores lances — clicar em qualquer um deles navega até aquele ply.
+  cada lado, quantos lances coincidiram com o melhor da engine e os
+  momentos-chave — clicar em um deles navega até aquele ply. Cada lance ganha
+  uma explicação do coach: táticas, o que muda na posição e o contraste com o
+  melhor lance.
 
   A análise roda **no próprio navegador** e não é salva (ADR-018): recarregar a
   página ou jogar um lance novo descarta o resultado, e reanalisar leva alguns

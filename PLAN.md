@@ -201,11 +201,12 @@ Atualizar a base é manual e raro: `node apps/web/scripts/generate-openings.mjs`
 
 ### Depois, se as fatias anteriores forem úteis no uso real
 
-1. [ ] Cravada, raio X e ataque descoberto (hoje saem como "Permite X, e depois Y ganha...")
-2. [ ] Heurísticas estratégicas: centro, desenvolvimento, segurança do rei, estrutura de peões
-3. [ ] Relatório da partida: momentos-chave, oportunidades perdidas, resumo
-4. [ ] `packages/chess-coach`, quando o review também virar pacote (ADR-020)
-5. [ ] _Opcional, depois:_ LLM apenas para redigir, **jamais** para avaliar — nada de variante ou avaliação inventada
+1. [x] Cravada, raio X, ataque descoberto e peça presa (ADR-041)
+2. [x] Heurísticas estratégicas: abertura, segurança do rei, estrutura de peões e finais
+3. [x] Momentos-chave da partida, clicáveis, no lugar dos piores lances
+4. [x] Conferir na tela, com partidas reais, os itens 1 a 3
+5. [ ] `packages/chess-coach`, quando o review também virar pacote (ADR-020)
+6. [ ] _Opcional, depois:_ LLM apenas para redigir, **jamais** para avaliar — nada de variante ou avaliação inventada
 
 ## 4.7. M9 — Player Analytics
 

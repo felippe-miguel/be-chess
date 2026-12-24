@@ -4,7 +4,7 @@ import { chessRules } from '@chesslab/chess-core';
 
 import type { CandidateMove } from './candidates.js';
 import type { MoveClassification } from './classification.js';
-import { explainMove, type Explanation } from './coach.js';
+import { explainMove, keyMoments, type Explanation } from './coach.js';
 import { MATE_SCORE_CP } from './evaluation.js';
 import type { MoveReview, PositionAnalysis } from './reviewModel.js';
 
@@ -420,7 +420,7 @@ describe('explainMove: sem motivo concreto', () => {
   it('does not invent a cause and contrasts with the best move', () => {
     expect(explainFull(quiet)).toEqual({
       reason: NO_CONCRETE_REASON,
-      detail: 'Melhor era e4: ocupa o centro.',
+      detail: 'Melhor era e4: avança o peão passado.',
     });
   });
 
@@ -428,5 +428,39 @@ describe('explainMove: sem motivo concreto', () => {
     expect(explain({ ...quiet, cpBefore: 150, cpAfter: 0 })).toBe(
       'A posição passa de uma vantagem para a posição equilibrada.',
     );
+  });
+});
+
+describe('explainMove: taticas e posicao', () => {
+  it('names the pin that wins the piece', () => {
+    expect(
+      explain({
+        fen: '4k3/8/2n5/8/8/8/8/4KB2 w - - 0 20',
+        played: 'Bb5',
+        reply: 'Kd7 Bxc6+ Kxc6',
+        classification: 'best',
+      }),
+    ).toBe('Faz uma cravada: ♗b5 prende o cavalo de c6 ao rei.');
+  });
+
+  it('points at the structure the best move would keep', () => {
+    expect(
+      explain({
+        fen: '4k3/8/8/8/8/3n4/2PP4/4K3 w - - 0 20',
+        played: 'cxd3',
+        reply: 'Kd7',
+        best: 'Kf1 Kd7',
+      }),
+    ).toBe('Deixa peões dobrados na coluna d.');
+  });
+});
+
+describe('keyMoments', () => {
+  it('is empty while nothing was analyzed', () => {
+    const review = {
+      ply: 1,
+      classification: 'blunder',
+    } as Parameters<typeof keyMoments>[0][number];
+    expect(keyMoments([review], [])).toEqual([]);
   });
 });
