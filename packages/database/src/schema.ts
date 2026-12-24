@@ -10,6 +10,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -169,6 +170,18 @@ export const gameMoves = pgTable(
     check('game_moves_clock_remaining_ms_check', sql`${table.clockRemainingMs} >= 0`),
   ],
 );
+
+/**
+ * Analise do review feita no navegador (ADR-044). JSON opaco para o banco: quem
+ * define e valida o formato e a API.
+ */
+export const gameAnalyses = pgTable('game_analyses', {
+  gameId: uuid('game_id')
+    .primaryKey()
+    .references(() => games.id, { onDelete: 'cascade' }),
+  positions: jsonb('positions').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 export type Player = typeof players.$inferSelect;
 export type NewPlayer = typeof players.$inferInsert;

@@ -54,6 +54,7 @@ import { EvalBar } from '../review/EvalBar.js';
 import { ReviewPanel, type MoveAtPly } from '../review/ReviewPanel.js';
 import { evalBarReading } from '../review/reviewModel.js';
 import { useGameReview } from '../review/useGameReview.js';
+import { useSavedAnalysis } from '../review/useSavedAnalysis.js';
 import { useVariation } from '../review/useVariation.js';
 import { useVariationAnalysis } from '../review/useVariationAnalysis.js';
 import { VariationPanel } from '../review/VariationPanel.js';
@@ -349,6 +350,7 @@ export function GameView({
     history: game.history,
     viewPly: game.viewPly,
   });
+  useSavedAnalysis(client, persistence.gameId, review);
 
   // Preview do melhor lance no tabuleiro. Ligado por default: quem roda o
   // review quer justamente ver a alternativa. O estado mora aqui porque o

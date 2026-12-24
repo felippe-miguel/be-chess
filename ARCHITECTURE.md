@@ -1332,6 +1332,37 @@ partir dele: sem isso o export perdia cabeçalhos e relógios depois de um F5.
 publica como o rating altera a curva, e um ajuste nosso precisaria ser calibrado
 contra partidas revisadas lá.
 
+## ADR-044 — A análise do navegador é salva como JSON, sem worker
+
+**Contexto.** O review roda na aba (ADR-018) e se perdia no F5.
+
+**Decisão.** A passada rápida (ADR-032) é gravada em `game_analyses`, uma linha
+por partida com as posições em `jsonb`, por `GET` e `PUT
+/api/v1/games/:id/analysis`. Rótulos, precisão e gráfico continuam derivados no
+front, então mudar a classificação não invalida o que está salvo. Uma posição
+salva só vale se o ply e o FEN ainda baterem com a partida.
+
+**Descartado.** A M6 inteira (worker, fila, Stockfish nativo) e uma tabela por
+lance: só se pagam quando houver consulta agregada no banco.
+
+**Limite aceito.** O servidor valida o formato, não a veracidade: a análise é a
+que o navegador do dono mandou. A leitura funda (ADR-030) não é salva.
+
+## ADR-045 — Limite de tentativas de login em memória, por e-mail
+
+**Decisão.** Cinco tentativas por e-mail a cada 15 minutos; acertar zera. Fica
+em memória porque há uma API só, sem dependência nova.
+
+**Por que não por IP.** Atrás do Traefik e do nginx o IP vem de
+`X-Forwarded-For`, que o cliente forja quando a API está exposta sem proxy.
+
+**Limites aceitos.** Quem sabe o e-mail consegue bloquear o dono por 15 minutos;
+reiniciar a API zera a contagem.
+
+**HTTPS continua de fora.** O homelab serve HTTP na LAN por decisão própria
+(`home.arpa` não recebe certificado público). O cookie já sai `Secure` quando a
+requisição chega por HTTPS; antes de expor fora da LAN, o TLS entra no proxy.
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.

@@ -27,6 +27,11 @@ const loginBodySchema = z.object({ email: emailSchema, password: z.string().max(
 
 const anonymousIdSchema = z.uuid();
 
+// Limite de tentativas por e-mail, e nao por IP: atras do proxy o IP vem de um
+// cabecalho que o cliente pode forjar (ADR-045).
+const MAX_ATTEMPTS = 5;
+const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+
 export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (
   fastify,
   opts,
@@ -36,6 +41,27 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (
   // Comparado quando o e-mail nao existe, para o tempo de resposta nao contar
   // quais e-mails tem conta.
   const dummyHash = await hashPassword('conta-inexistente');
+
+  const attempts = new Map<string, { count: number; resetAt: number }>();
+
+  // Conta antes de conferir a senha: uma rajada em paralelo nao passa do teto.
+  function countAttempt(email: string): void {
+    const now = Date.now();
+    for (const [key, entry] of attempts) {
+      if (entry.resetAt <= now) {
+        attempts.delete(key);
+      }
+    }
+    const entry = attempts.get(email) ?? { count: 0, resetAt: now + ATTEMPT_WINDOW_MS };
+    if (entry.count >= MAX_ATTEMPTS) {
+      throw new HttpError(
+        429,
+        'TOO_MANY_ATTEMPTS',
+        'Muitas tentativas de login. Espere 15 minutos e tente de novo.',
+      );
+    }
+    attempts.set(email, { ...entry, count: entry.count + 1 });
+  }
 
   fastify.post('/auth/register', async (request, reply) => {
     const body = parseOrThrow(registerBodySchema, request.body);
@@ -59,12 +85,14 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (
 
   fastify.post('/auth/login', async (request, reply) => {
     const body = parseOrThrow(loginBodySchema, request.body);
+    countAttempt(body.email);
     const found = await repository.findAccountByEmail(body.email);
     const matches = await verifyPassword(body.password, found?.passwordHash ?? dummyHash);
     if (found === null || !matches) {
       throw new HttpError(401, 'INVALID_CREDENTIALS', 'E-mail ou senha incorretos.');
     }
 
+    attempts.delete(body.email);
     await startSession(repository, request, reply, found.id);
     return { account: { id: found.id, email: found.email } };
   });

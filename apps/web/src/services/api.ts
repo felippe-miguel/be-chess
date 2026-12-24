@@ -6,6 +6,7 @@
  * `fetchImpl` e injetavel (default `globalThis.fetch`) para que este modulo
  * seja testavel em Node puro, sem servidor de verdade.
  */
+import type { PositionAnalysis } from '../features/review/reviewModel.js';
 import { readLegacyPlayerId } from './playerId.js';
 
 export type OpponentType = 'human' | 'engine';
@@ -146,6 +147,9 @@ export interface ApiClient {
   truncateMoves(id: string, fromPly: number): Promise<GameWithMoves>;
   importPgn(body: ImportPgnBody): Promise<GameWithMoves>;
   exportPgn(id: string): Promise<string>;
+  /** Analise gravada da partida; vazia se nunca foi analisada. */
+  findAnalysis(id: string): Promise<PositionAnalysis[]>;
+  saveAnalysis(id: string, positions: readonly PositionAnalysis[]): Promise<void>;
   /**
    * Exclui a partida (e seus lances) no servidor. Resolve tambem no 404:
    * "ja nao existe" e o estado desejado, mesmo motivo pelo qual `findGame`
@@ -330,6 +334,23 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
     async exportPgn(id: string): Promise<string> {
       const { pgn } = await request<{ pgn: string }>(`/games/${id}/pgn`);
       return pgn;
+    },
+
+    async findAnalysis(id: string): Promise<PositionAnalysis[]> {
+      const { positions } = await request<{ positions: PositionAnalysis[] }>(
+        `/games/${id}/analysis`,
+      );
+      return positions;
+    },
+
+    async saveAnalysis(
+      id: string,
+      positions: readonly PositionAnalysis[],
+    ): Promise<void> {
+      await request<void>(`/games/${id}/analysis`, {
+        method: 'PUT',
+        body: { positions },
+      });
     },
 
     async deleteGame(id: string): Promise<void> {

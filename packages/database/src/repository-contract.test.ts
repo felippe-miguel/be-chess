@@ -561,6 +561,18 @@ export function defineGameRepositoryContract(
       expect(found?.moves.map((move) => move.ply)).toEqual([1]);
       expect(found?.game.clock).toEqual(clockAfterPly1);
     });
+
+    it('grava, substitui e devolve a analise da partida', async () => {
+      const playerId = randomUUID();
+      await repository.upsertPlayer(playerId);
+      const game = await repository.createGame(playerId, buildSeed());
+      expect(await repository.findAnalysis(game.id)).toBeNull();
+
+      await repository.saveAnalysis(game.id, [{ ply: 0 }]);
+      await repository.saveAnalysis(game.id, [{ ply: 0 }, { ply: 1 }]);
+
+      expect(await repository.findAnalysis(game.id)).toEqual([{ ply: 0 }, { ply: 1 }]);
+    });
   });
 }
 

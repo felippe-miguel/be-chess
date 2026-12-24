@@ -193,6 +193,35 @@ const truncateMovesQuerySchema = z.object({
   fromPly: z.coerce.number().int(),
 });
 
+// Espelha `PositionAnalysis` do front; os tetos so limitam o tamanho (ADR-044).
+const uciSchema = z.string().max(5);
+const sanSchema = z.string().max(10);
+
+const saveAnalysisBodySchema = z.object({
+  positions: z
+    .array(
+      z.object({
+        ply: z.number().int().min(0),
+        fen: z.string().max(100),
+        cpWhitePov: z.number(),
+        bestMove: uciSchema.nullable(),
+        depth: z.number().int().min(0),
+        candidates: z
+          .array(
+            z.object({
+              rank: z.number().int().min(1),
+              uci: uciSchema,
+              san: sanSchema,
+              cpWhitePov: z.number(),
+              continuationSan: z.array(sanSchema).max(40),
+            }),
+          )
+          .max(5),
+      }),
+    )
+    .max(1000),
+});
+
 const importGameBodySchema = z.object({
   pgn: z.string().min(1),
   opponentType: z.enum(['human', 'engine']).default('human'),
@@ -395,6 +424,26 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
       throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
     }
 
+    reply.status(204);
+    return null;
+  });
+
+  async function requireGame(request: FastifyRequest, id: string): Promise<void> {
+    const playerId = await getPlayerId(request);
+    if ((await repository.findGame(playerId, id)) === null) {
+      throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
+    }
+  }
+
+  fastify.get<{ Params: GameIdParams }>('/games/:id/analysis', async (request) => {
+    await requireGame(request, request.params.id);
+    return { positions: (await repository.findAnalysis(request.params.id)) ?? [] };
+  });
+
+  fastify.put<{ Params: GameIdParams }>('/games/:id/analysis', async (request, reply) => {
+    await requireGame(request, request.params.id);
+    const body = parseOrThrow(saveAnalysisBodySchema, request.body);
+    await repository.saveAnalysis(request.params.id, body.positions);
     reply.status(204);
     return null;
   });

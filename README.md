@@ -257,9 +257,9 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   uma explicação do coach: táticas, o que muda na posição e o contraste com o
   melhor lance.
 
-  A análise roda **no próprio navegador** e não é salva (ADR-018): recarregar a
-  página ou jogar um lance novo descarta o resultado, e reanalisar leva alguns
-  segundos. Passar isso para um worker no servidor é a M6.
+  A análise roda **no próprio navegador** e, numa partida salva na sua conta, é
+  gravada junto com ela (ADR-044): dar F5 ou reabrir pelo histórico não refaz
+  o que já foi avaliado. Analisar no servidor é a M6.
 
 - **Linha alternativa**: na aba de review, volte a um lance (ou abra uma
   partida encerrada) e jogue outra coisa no tabuleiro, ou use o ▶ de um dos

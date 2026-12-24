@@ -108,6 +108,12 @@ export interface GameRepository {
    */
   updateState(id: GameId, state: GameStateFields): Promise<void>;
 
+  /** Grava a analise da partida, substituindo a anterior (ADR-044). */
+  saveAnalysis(id: GameId, positions: unknown): Promise<void>;
+
+  /** Analise gravada, ou `null`. O dono se confere antes, com `findGame`. */
+  findAnalysis(id: GameId): Promise<unknown>;
+
   /**
    * Remove a partida e todos os seus lances. Escopado por `playerId`, igual
    * a `findGame`: uma partida de outro jogador se comporta como inexistente
