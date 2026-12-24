@@ -1208,8 +1208,7 @@ partidas salvas que eles fazem falta, e ali só existe o que o banco guarda.
 **Consequência.** Abrir uma partida desliga a anterior antes da requisição, e não
 quando ela responde. O intervalo levava o tabuleiro novo para a partida antiga.
 
-**Limite aceito.** Exportar uma partida importada não devolve nomes nem resultado
-declarado. Relógio (`[%clk]`) é aceito e ignorado.
+O relógio (`[%clk]`) passou a ser guardado na ADR-043.
 
 ## ADR-038 — A linha alternativa é um ramo linear, à parte da partida e sem classificação
 
@@ -1315,6 +1314,23 @@ serve. "Forçado" é nosso e permanece.
 **Limite aceito.** O chess.com pondera o rating do jogador no "Tricky"; aqui a
 dificuldade é medida pela distância entre as duas melhores respostas. Sacrifício
 que só aparece dois lances depois não conta.
+
+## ADR-043 — Elo e relógio do PGN são registro, exibidos na barra de cada jogador
+
+**Contexto.** O import guardava os nomes e descartava Elo e `[%clk]`, e a tela
+de jogo não dizia quem estava de cada lado.
+
+**Decisão.** `WhiteElo`/`BlackElo` vão para `white_elo`/`black_elo`; o `[%clk]`
+usa o `clock_remaining_ms` que já existia, sem criar controle de tempo. Capturas
+e vantagem material são calculadas no navegador a partir da posição exibida.
+Revê o limite da ADR-037.
+
+O texto do PGN importado fica em `source_pgn`, e a partida salva é remontada a
+partir dele: sem isso o export perdia cabeçalhos e relógios depois de um F5.
+
+**Limite aceito.** O Elo ainda não entra na classificação: o chess.com não
+publica como o rating altera a curva, e um ajuste nosso precisaria ser calibrado
+contra partidas revisadas lá.
 
 ## Decisões pendentes
 

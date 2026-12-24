@@ -134,6 +134,9 @@ export function prepareGame(
     engine: metadata.value.engine,
     whiteName: null,
     blackName: null,
+    whiteElo: null,
+    blackElo: null,
+    sourcePgn: null,
     initialFen,
     timeControl: timeControl.value,
     ...state,
@@ -386,17 +389,18 @@ export function importPgn(
   }
 
   const history = game.history();
-  const moves: MoveRecord[] = history.map((move) => ({
+  const clocks = game.moveClocks();
+  const moves: MoveRecord[] = history.map((move, index) => ({
     ply: move.ply,
     uci: move.uci,
     san: move.san,
     fenBefore: move.fenBefore,
     fenAfter: move.fenAfter,
-    clockRemainingMs: null,
+    clockRemainingMs: clocks[index] ?? null,
   }));
 
   const initialFen = history[0]?.fenBefore ?? STARTING_FEN;
-  // PGN importado nao traz relogio: partida nasce sem controle de tempo.
+  // O `[%clk]` e so registro: a partida importada nasce sem controle de tempo.
   const derived = deriveState(game, null);
   // O tabuleiro manda: o cabecalho so decide o que a posicao nao mostra.
   const headers = game.pgnHeaders();
@@ -411,6 +415,9 @@ export function importPgn(
     engine: metadata.value.engine,
     whiteName: headers.white,
     blackName: headers.black,
+    whiteElo: headers.whiteElo,
+    blackElo: headers.blackElo,
+    sourcePgn: pgn,
     initialFen,
     timeControl: null,
     ...state,

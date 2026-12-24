@@ -282,6 +282,18 @@ export function useGamePersistence({
       const loaded = gameRef.current.loadHistory(
         found.game.initialFen,
         found.moves.map((move) => move.uci),
+        {
+          whiteName: found.game.whiteName,
+          blackName: found.game.blackName,
+          whiteElo: found.game.whiteElo,
+          blackElo: found.game.blackElo,
+          // Em partida com relogio quem mostra o tempo e o painel do relogio.
+          clocks:
+            found.game.timeControl === null
+              ? found.moves.map((move) => move.clockRemainingMs)
+              : [],
+        },
+        found.game.sourcePgn,
       );
       if (!loaded) {
         clearActiveGameId();

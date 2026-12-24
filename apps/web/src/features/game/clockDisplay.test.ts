@@ -237,3 +237,13 @@ describe('describeMissingClock', () => {
     expect(describeMissingClock(true, true, true)).toContain('Sincronizando');
   });
 });
+
+describe('formatClock: correspondencia', () => {
+  it('shows days from one day up and hours from one hour up', () => {
+    expect(formatClock(14 * 86_400_000 - 1000)).toBe('13 dias');
+    expect(formatClock(86_400_000)).toBe('1 dia');
+    expect(formatClock(86_399_000)).toBe('23:59:59');
+    expect(formatClock(3_600_000)).toBe('1:00:00');
+    expect(formatClock(3_599_000)).toBe('59:59');
+  });
+});

@@ -61,6 +61,8 @@ export function flaggedColorAt(clock: ClockDto, serverNowMs: number): PlayerColo
 /**
  * Formata milissegundos como "1:05"; com decimo de segundo ("0:09.4") abaixo
  * de 10s (exclusive); "0:00" exatamente no piso. Nunca formata negativo.
+ * Partida por correspondencia: "13 dias" a partir de um dia, "5:03:09" a partir
+ * de uma hora.
  */
 export function formatClock(ms: number): string {
   const clamped = Math.max(0, ms);
@@ -69,6 +71,16 @@ export function formatClock(ms: number): string {
   }
 
   const totalSeconds = clamped / 1000;
+  if (totalSeconds >= 86_400) {
+    const days = Math.floor(totalSeconds / 86_400);
+    return days === 1 ? '1 dia' : `${days} dias`;
+  }
+  if (totalSeconds >= 3600) {
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = String(Math.floor(totalSeconds / 60) % 60).padStart(2, '0');
+    const seconds = String(Math.floor(totalSeconds) % 60).padStart(2, '0');
+    return `${hours}:${minutes}:${seconds}`;
+  }
   const minutes = Math.floor(totalSeconds / 60);
   const secondsInMinute = totalSeconds - minutes * 60;
 

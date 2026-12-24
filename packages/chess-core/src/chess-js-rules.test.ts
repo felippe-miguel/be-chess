@@ -265,6 +265,8 @@ describe('pgnHeaders', () => {
     expect(game.pgnHeaders()).toEqual({
       white: 'alice',
       black: 'bob',
+      whiteElo: null,
+      blackElo: null,
       result: '1/2-1/2',
     });
   });
@@ -273,13 +275,21 @@ describe('pgnHeaders', () => {
     const game = chessRules.loadPgn(
       '[White "?"]\n[Black ""]\n[Result "*"]\n\n1. e4 e5 *',
     );
-    expect(game.pgnHeaders()).toEqual({ white: null, black: null, result: null });
+    expect(game.pgnHeaders()).toEqual({
+      white: null,
+      black: null,
+      whiteElo: null,
+      blackElo: null,
+      result: null,
+    });
   });
 
   it('is all null for a game that did not come from a pgn', () => {
     expect(chessRules.createGame().pgnHeaders()).toEqual({
       white: null,
       black: null,
+      whiteElo: null,
+      blackElo: null,
       result: null,
     });
   });
@@ -314,5 +324,14 @@ describe('board', () => {
     expect(board[0]?.[4]).toEqual({ type: 'k', color: 'b' });
     expect(board[7]?.[4]).toEqual({ type: 'k', color: 'w' });
     expect(board[2]?.[0]).toBeNull();
+  });
+});
+
+describe('moveClocks em partida por correspondencia', () => {
+  it('turns the time spent on the move into the time left', () => {
+    const game = chessRules.loadPgn(
+      ['[TimeControl "1/1209600"]', '', '1. e4 {[%clk 0:05:29]} e5 *'].join('\n'),
+    );
+    expect(game.moveClocks()).toEqual([1_209_600_000 - 329_000, null]);
   });
 });

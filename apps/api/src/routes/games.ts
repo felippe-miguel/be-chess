@@ -56,6 +56,9 @@ interface GameDto {
   engine: EngineMetadata | null;
   whiteName: string | null;
   blackName: string | null;
+  whiteElo: number | null;
+  blackElo: number | null;
+  sourcePgn: string | null;
   initialFen: string;
   currentFen: string;
   status: GameStatus;
@@ -86,6 +89,9 @@ function toGameDto(game: GameRecord): GameDto {
     engine: game.engine,
     whiteName: game.whiteName,
     blackName: game.blackName,
+    whiteElo: game.whiteElo,
+    blackElo: game.blackElo,
+    sourcePgn: game.sourcePgn,
     initialFen: game.initialFen,
     currentFen: game.currentFen,
     status: game.status,

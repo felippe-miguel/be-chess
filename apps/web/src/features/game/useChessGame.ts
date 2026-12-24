@@ -21,6 +21,7 @@ import type {
 } from '@chesslab/chess-core';
 
 import { destinationSquares, fenAtPly, resolveMoveIntent } from './moveResolution.js';
+import { restoreGame } from './restoreGame.js';
 
 export type Orientation = 'white' | 'black';
 
@@ -30,6 +31,24 @@ export interface PendingPromotion {
 }
 
 export type ImportPgnResult = { ok: true } | { ok: false; error: string };
+
+/** O que so o PGN importado sabe sobre a partida. */
+export interface PgnInfo {
+  whiteName: string | null;
+  blackName: string | null;
+  whiteElo: number | null;
+  blackElo: number | null;
+  /** Indice = ply - 1. */
+  clocks: (number | null)[];
+}
+
+const NO_PGN_INFO: PgnInfo = {
+  whiteName: null,
+  blackName: null,
+  whiteElo: null,
+  blackElo: null,
+  clocks: [],
+};
 
 function clampPly(ply: number, maxPly: number): number {
   if (ply < 0) {
@@ -55,6 +74,7 @@ export function useChessGame() {
   );
   const [history, setHistory] = useState<AppliedMove[]>([]);
   const [viewPly, setViewPly] = useState(0);
+  const [pgnInfo, setPgnInfo] = useState<PgnInfo>(NO_PGN_INFO);
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
   const [orientation, setOrientation] = useState<Orientation>('white');
   const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
@@ -165,6 +185,9 @@ export function useChessGame() {
       undoneAny = true;
     }
     if (undoneAny) {
+      // Lance refeito nao herda o relogio do que foi desfeito.
+      const kept = gameRef.current.history().length;
+      setPgnInfo((info) => ({ ...info, clocks: info.clocks.slice(0, kept) }));
       setSelectedSquare(null);
       setPendingPromotion(null);
       sync();
@@ -206,6 +229,7 @@ export function useChessGame() {
   function reset(): void {
     gameRef.current = chessRules.createGame();
     setInitialFen(STARTING_FEN);
+    setPgnInfo(NO_PGN_INFO);
     setSelectedSquare(null);
     setPendingPromotion(null);
     sync();
@@ -249,6 +273,14 @@ export function useChessGame() {
       setSnapshot(game.snapshot());
       setHistory(loadedHistory);
       setViewPly(loadedHistory.length);
+      const headers = game.pgnHeaders();
+      setPgnInfo({
+        whiteName: headers.white,
+        blackName: headers.black,
+        whiteElo: headers.whiteElo,
+        blackElo: headers.blackElo,
+        clocks: game.moveClocks(),
+      });
       return { ok: true };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'PGN invalido.';
@@ -267,20 +299,19 @@ export function useChessGame() {
    * — exatamente como `importPgn`, a partida nova so substitui `gameRef`
    * depois de toda a sequencia ter sido validada.
    */
-  function loadHistory(nextInitialFen: Fen, uciMoves: readonly Uci[]): boolean {
-    const game = chessRules.createGame({ fen: nextInitialFen });
-    for (const uci of uciMoves) {
-      const moveInput = parseUci(uci);
-      if (moveInput === null) {
-        return false;
-      }
-      const applied = game.move(moveInput);
-      if (applied === null) {
-        return false;
-      }
+  function loadHistory(
+    nextInitialFen: Fen,
+    uciMoves: readonly Uci[],
+    info: PgnInfo = NO_PGN_INFO,
+    sourcePgn: string | null = null,
+  ): boolean {
+    const game = restoreGame(nextInitialFen, uciMoves, sourcePgn);
+    if (game === null) {
+      return false;
     }
     gameRef.current = game;
     setInitialFen(nextInitialFen);
+    setPgnInfo(info);
     setSelectedSquare(null);
     setPendingPromotion(null);
     setSnapshot(game.snapshot());
@@ -293,6 +324,7 @@ export function useChessGame() {
     snapshot,
     history,
     initialFen,
+    pgnInfo,
     viewPly,
     isLive,
     displayedFen,
