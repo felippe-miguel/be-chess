@@ -54,6 +54,8 @@ export interface GameRecord {
   blackName: string | null;
   whiteElo: number | null;
   blackElo: number | null;
+  /** PGN importado, como veio; null em partida jogada aqui. */
+  sourcePgn: string | null;
   initialFen: Fen;
   currentFen: Fen;
   status: GameStatus;
@@ -107,6 +109,8 @@ export interface GameSeed extends GameStateFields {
   blackName: string | null;
   whiteElo: number | null;
   blackElo: number | null;
+  /** PGN importado, como veio; null em partida jogada aqui. */
+  sourcePgn: string | null;
   initialFen: Fen;
   timeControl: TimeControl | null;
 }

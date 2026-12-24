@@ -21,6 +21,7 @@ import type {
 } from '@chesslab/chess-core';
 
 import { destinationSquares, fenAtPly, resolveMoveIntent } from './moveResolution.js';
+import { restoreGame } from './restoreGame.js';
 
 export type Orientation = 'white' | 'black';
 
@@ -302,17 +303,11 @@ export function useChessGame() {
     nextInitialFen: Fen,
     uciMoves: readonly Uci[],
     info: PgnInfo = NO_PGN_INFO,
+    sourcePgn: string | null = null,
   ): boolean {
-    const game = chessRules.createGame({ fen: nextInitialFen });
-    for (const uci of uciMoves) {
-      const moveInput = parseUci(uci);
-      if (moveInput === null) {
-        return false;
-      }
-      const applied = game.move(moveInput);
-      if (applied === null) {
-        return false;
-      }
+    const game = restoreGame(nextInitialFen, uciMoves, sourcePgn);
+    if (game === null) {
+      return false;
     }
     gameRef.current = game;
     setInitialFen(nextInitialFen);

@@ -60,6 +60,7 @@ export interface GameDto {
   blackName: string | null;
   whiteElo: number | null;
   blackElo: number | null;
+  sourcePgn: string | null;
   initialFen: string;
   currentFen: string;
   status: GameStatus;

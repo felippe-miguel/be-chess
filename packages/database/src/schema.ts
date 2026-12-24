@@ -84,6 +84,7 @@ export const games = pgTable(
     blackName: text('black_name'),
     whiteElo: integer('white_elo'),
     blackElo: integer('black_elo'),
+    sourcePgn: text('source_pgn'),
     initialFen: text('initial_fen').notNull().$type<Fen>(),
     /**
      * Cache do FEN corrente (ADR-012) para evitar replay do historico a cada

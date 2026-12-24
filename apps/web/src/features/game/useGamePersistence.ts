@@ -293,6 +293,7 @@ export function useGamePersistence({
               ? found.moves.map((move) => move.clockRemainingMs)
               : [],
         },
+        found.game.sourcePgn,
       );
       if (!loaded) {
         clearActiveGameId();

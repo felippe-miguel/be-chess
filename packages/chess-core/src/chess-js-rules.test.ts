@@ -326,3 +326,12 @@ describe('board', () => {
     expect(board[2]?.[0]).toBeNull();
   });
 });
+
+describe('moveClocks em partida por correspondencia', () => {
+  it('turns the time spent on the move into the time left', () => {
+    const game = chessRules.loadPgn(
+      ['[TimeControl "1/1209600"]', '', '1. e4 {[%clk 0:05:29]} e5 *'].join('\n'),
+    );
+    expect(game.moveClocks()).toEqual([1_209_600_000 - 329_000, null]);
+  });
+});

@@ -25,6 +25,7 @@ function makeGame(overrides: Partial<GameDto> = {}): GameDto {
     blackName: null,
     whiteElo: null,
     blackElo: null,
+    sourcePgn: null,
     initialFen: 'startpos',
     currentFen: 'startpos',
     status: 'in_progress',

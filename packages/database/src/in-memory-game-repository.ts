@@ -130,6 +130,7 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
       blackName: seed.blackName,
       whiteElo: seed.whiteElo,
       blackElo: seed.blackElo,
+      sourcePgn: seed.sourcePgn,
       initialFen: seed.initialFen,
       currentFen: seed.currentFen,
       status: seed.status,

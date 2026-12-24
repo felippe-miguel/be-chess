@@ -296,7 +296,15 @@ class ChessJsGame implements ChessGame {
     const comments = new Map(
       this.chess.getComments().map(({ fen, comment }) => [fen, comment]),
     );
-    return this.appliedMoves.map((move) => clockValue(comments.get(move.fenAfter)));
+    // Correspondencia ("1/segundos por lance"): o chess.com grava no `%clk` o
+    // tempo gasto no lance, nao o que sobrou.
+    const perMove = /^1\/(\d+)$/.exec(this.chess.getHeaders().TimeControl ?? '');
+    return this.appliedMoves.map((move) => {
+      const clock = clockValue(comments.get(move.fenAfter));
+      return clock === null || perMove === null
+        ? clock
+        : Math.max(0, Number(perMove[1]) * 1000 - clock);
+    });
   }
 
   pgnHeaders(): PgnHeaders {

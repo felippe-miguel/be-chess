@@ -411,16 +411,16 @@ export const CLASSIFICATION_DISPLAY: Readonly<
 > = {
   brilliant: { phrase: 'é brilhante', label: 'Brilhante', symbol: '‼', isMistake: false },
   great: {
-    phrase: 'é um ótimo lance',
-    label: 'Ótimo lance',
+    phrase: 'é excelente',
+    label: 'Excelente',
     symbol: '!',
     isMistake: false,
   },
   best: { phrase: 'é o melhor', label: 'Melhor lance', symbol: '★', isMistake: false },
   book: { phrase: 'é teoria', label: 'Teoria', symbol: '≡', isMistake: false },
   excellent: {
-    phrase: 'é excelente',
-    label: 'Excelente',
+    phrase: 'é um ótimo lance',
+    label: 'Ótimo lance',
     symbol: '👍',
     isMistake: false,
   },

@@ -38,6 +38,7 @@ function buildSeed(overrides: Partial<GameSeed> = {}): GameSeed {
     blackName: null,
     whiteElo: null,
     blackElo: null,
+    sourcePgn: null,
     initialFen: STARTING_FEN,
     currentFen: STARTING_FEN,
     status: 'in_progress',

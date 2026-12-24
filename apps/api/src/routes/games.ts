@@ -58,6 +58,7 @@ interface GameDto {
   blackName: string | null;
   whiteElo: number | null;
   blackElo: number | null;
+  sourcePgn: string | null;
   initialFen: string;
   currentFen: string;
   status: GameStatus;
@@ -90,6 +91,7 @@ function toGameDto(game: GameRecord): GameDto {
     blackName: game.blackName,
     whiteElo: game.whiteElo,
     blackElo: game.blackElo,
+    sourcePgn: game.sourcePgn,
     initialFen: game.initialFen,
     currentFen: game.currentFen,
     status: game.status,
