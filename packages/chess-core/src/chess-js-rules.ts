@@ -175,6 +175,24 @@ function headerValue(value: string | undefined): string | null {
   return trimmed === '' || trimmed === '?' ? null : trimmed;
 }
 
+/** `-` e texto livre aparecem em PGN de site para jogador sem rating. */
+function eloValue(value: string | undefined): number | null {
+  const elo = Number(value?.trim());
+  return Number.isInteger(elo) && elo > 0 ? elo : null;
+}
+
+/** `[%clk 0:02:59.9]`, como o chess.com e o Lichess escrevem. */
+function clockValue(comment: string | undefined): number | null {
+  const match = /\[%clk\s+(\d+):(\d{1,2}):(\d{1,2}(?:\.\d+)?)\]/.exec(comment ?? '');
+  if (match === null) {
+    return null;
+  }
+  const [, hours, minutes, seconds] = match;
+  return Math.round(
+    (Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)) * 1000,
+  );
+}
+
 class ChessJsGame implements ChessGame {
   private readonly chess: Chess;
   private appliedMoves: AppliedMove[] = [];
@@ -274,11 +292,20 @@ class ChessJsGame implements ChessGame {
     return this.chess.pgn();
   }
 
+  moveClocks(): (number | null)[] {
+    const comments = new Map(
+      this.chess.getComments().map(({ fen, comment }) => [fen, comment]),
+    );
+    return this.appliedMoves.map((move) => clockValue(comments.get(move.fenAfter)));
+  }
+
   pgnHeaders(): PgnHeaders {
     const headers = this.chess.getHeaders();
     return {
       white: headerValue(headers.White),
       black: headerValue(headers.Black),
+      whiteElo: eloValue(headers.WhiteElo),
+      blackElo: eloValue(headers.BlackElo),
       result: OUTCOMES.find((outcome) => outcome === headers.Result) ?? null,
     };
   }

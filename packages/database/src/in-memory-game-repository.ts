@@ -128,6 +128,8 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
       engine: seed.engine,
       whiteName: seed.whiteName,
       blackName: seed.blackName,
+      whiteElo: seed.whiteElo,
+      blackElo: seed.blackElo,
       initialFen: seed.initialFen,
       currentFen: seed.currentFen,
       status: seed.status,

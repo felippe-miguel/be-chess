@@ -19,8 +19,6 @@ interface GameStatusProps {
    * (`describeOutcome`). `null`/`undefined` = nenhum dos dois.
    */
   remoteOutcome?: string | null;
-  /** "alice × bob" numa partida importada com nomes. */
-  players?: string | null;
   /** Um lance no tabuleiro comeca uma linha alternativa. */
   canExplore?: boolean;
   /** Presente enquanto o tabuleiro mostra uma linha alternativa. */
@@ -34,7 +32,6 @@ export function GameStatus({
   isLive,
   goToLive,
   remoteOutcome,
-  players,
   canExplore = false,
   onExitVariation = null,
 }: GameStatusProps) {
@@ -43,7 +40,6 @@ export function GameStatus({
 
   return (
     <div className="game-status">
-      {players ? <p className="game-status-players">{players}</p> : null}
       {outcome !== null ? (
         <p className="game-status-outcome">{outcome}</p>
       ) : (

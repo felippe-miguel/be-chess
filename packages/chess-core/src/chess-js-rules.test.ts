@@ -265,6 +265,8 @@ describe('pgnHeaders', () => {
     expect(game.pgnHeaders()).toEqual({
       white: 'alice',
       black: 'bob',
+      whiteElo: null,
+      blackElo: null,
       result: '1/2-1/2',
     });
   });
@@ -273,13 +275,21 @@ describe('pgnHeaders', () => {
     const game = chessRules.loadPgn(
       '[White "?"]\n[Black ""]\n[Result "*"]\n\n1. e4 e5 *',
     );
-    expect(game.pgnHeaders()).toEqual({ white: null, black: null, result: null });
+    expect(game.pgnHeaders()).toEqual({
+      white: null,
+      black: null,
+      whiteElo: null,
+      blackElo: null,
+      result: null,
+    });
   });
 
   it('is all null for a game that did not come from a pgn', () => {
     expect(chessRules.createGame().pgnHeaders()).toEqual({
       white: null,
       black: null,
+      whiteElo: null,
+      blackElo: null,
       result: null,
     });
   });

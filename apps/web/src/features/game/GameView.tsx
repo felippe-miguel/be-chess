@@ -45,7 +45,9 @@ import { isHumanColor, resolveHumanColor } from './gameMode.js';
 import type { PersistenceStatus } from './useGamePersistence.js';
 import { useGamePersistence } from './useGamePersistence.js';
 import { useGameClock } from './useGameClock.js';
-import { describeDeclaredResult, describePlayers } from '../history/historyRows.js';
+import { describeDeclaredResult } from '../history/historyRows.js';
+import { PlayerBar } from './PlayerBar.js';
+import { clockAtPly } from './material.js';
 import { boardOverlay } from '../review/boardOverlay.js';
 import { ClassificationBreakdown } from '../review/ClassificationBreakdown.js';
 import { EvalBar } from '../review/EvalBar.js';
@@ -674,6 +676,23 @@ export function GameView({
   const board = isExploring ? variation.board : game;
   const promotion = isExploring ? variation : game;
 
+  const topColor: Color = game.orientation === 'white' ? 'b' : 'w';
+
+  function playerBar(color: Color) {
+    const { pgnInfo } = game;
+    const isEngine = effectiveMode === 'vs-engine' && color !== humanColor;
+    const name = color === 'w' ? pgnInfo.whiteName : pgnInfo.blackName;
+    return (
+      <PlayerBar
+        color={color}
+        name={name ?? (isEngine ? 'Computador' : color === 'w' ? 'Brancas' : 'Pretas')}
+        elo={color === 'w' ? pgnInfo.whiteElo : pgnInfo.blackElo}
+        clockMs={clockAtPly(pgnInfo.clocks, game.history, game.viewPly, color)}
+        fen={board.displayedFen}
+      />
+    );
+  }
+
   const moveCountHint =
     game.history.length === 0 ? null : `${String(game.history.length)} lances`;
 
@@ -704,11 +723,15 @@ export function GameView({
           isStale={evalBar.isStale}
           orientation={game.orientation}
         />
-        <BoardPanel
-          game={board}
-          {...(isExploring ? {} : { canHumanMove })}
-          overlay={overlay}
-        />
+        <div className="board-stack">
+          {playerBar(topColor)}
+          <BoardPanel
+            game={board}
+            {...(isExploring ? {} : { canHumanMove })}
+            overlay={overlay}
+          />
+          {playerBar(topColor === 'w' ? 'b' : 'w')}
+        </div>
       </div>
       <div className="side-panel">
         <GameStatus
@@ -726,11 +749,6 @@ export function GameView({
                 (declaredResult === null
                   ? null
                   : `${describeDeclaredResult(declaredResult)}.`))
-          }
-          players={
-            persistence.remoteGame === null
-              ? null
-              : describePlayers(persistence.remoteGame)
           }
         />
         {engineEnabled ? (

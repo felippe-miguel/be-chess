@@ -52,6 +52,8 @@ export interface GameRecord {
   /** Nomes do cabecalho do PGN; null em partida jogada aqui. */
   whiteName: string | null;
   blackName: string | null;
+  whiteElo: number | null;
+  blackElo: number | null;
   initialFen: Fen;
   currentFen: Fen;
   status: GameStatus;
@@ -103,6 +105,8 @@ export interface GameSeed extends GameStateFields {
   engine: EngineMetadata | null;
   whiteName: string | null;
   blackName: string | null;
+  whiteElo: number | null;
+  blackElo: number | null;
   initialFen: Fen;
   timeControl: TimeControl | null;
 }

@@ -58,6 +58,8 @@ export interface GameDto {
   /** Nomes do cabecalho do PGN importado; null em partida jogada aqui. */
   whiteName: string | null;
   blackName: string | null;
+  whiteElo: number | null;
+  blackElo: number | null;
   initialFen: string;
   currentFen: string;
   status: GameStatus;

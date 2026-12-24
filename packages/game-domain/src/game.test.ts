@@ -57,6 +57,8 @@ function buildGameRecord(overrides: Partial<GameRecord> = {}): GameRecord {
     engine: null,
     whiteName: null,
     blackName: null,
+    whiteElo: null,
+    blackElo: null,
     initialFen: STARTING_FEN,
     currentFen: STARTING_FEN,
     status: 'in_progress',
@@ -693,5 +695,27 @@ describe('truncateMoves com relogio', () => {
     if (result.ok) {
       expect(result.value.state.clock).toBeNull();
     }
+  });
+});
+
+describe('importPgn: rating e relogio', () => {
+  it('keeps the Elo headers and the %clk of each move', () => {
+    const pgn = [
+      '[WhiteElo "1074"]',
+      '[BlackElo "?"]',
+      '',
+      '1. e4 {[%clk 0:02:59.9]} 1... e5 {[%clk 0:02:58]} 2. Nf3 *',
+    ].join('\n');
+
+    const imported = importPgn(pgn, { opponentType: 'human' });
+
+    expect(imported.ok).toBe(true);
+    if (!imported.ok) return;
+    expect(imported.value.seed).toMatchObject({ whiteElo: 1074, blackElo: null });
+    expect(imported.value.moves.map((move) => move.clockRemainingMs)).toEqual([
+      179_900,
+      178_000,
+      null,
+    ]);
   });
 });

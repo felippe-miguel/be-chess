@@ -55,6 +55,12 @@ export interface ChessGame {
 
   /** Cabecalho do PGN de origem. Tudo null numa partida que nao veio de PGN. */
   pgnHeaders(): PgnHeaders;
+
+  /**
+   * Relogio `[%clk]` de cada lance do historico, em ms: o que sobrou para quem
+   * jogou. Null no lance que nao o declara.
+   */
+  moveClocks(): (number | null)[];
 }
 
 /**

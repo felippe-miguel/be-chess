@@ -23,7 +23,9 @@
      `.game-view` (1.5rem em cima e embaixo). `dvh` e nao `vh` porque no
      celular a barra do navegador entra na conta de `vh` e o tabuleiro
      passava da tela. Mantenha em sincronia com aquele padding. */
-  --board-max-size: calc(100dvh - 3rem);
+  --player-bar-height: 2.75rem;
+  /* As duas barras de jogador saem da altura que sobra para o tabuleiro. */
+  --board-max-size: calc(100dvh - 3rem - 2 * var(--player-bar-height));
 }
 
 * {
@@ -160,6 +162,76 @@ h3 {
   flex: 0 1 420px;
 }
 
+.board-stack {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.player-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  height: var(--player-bar-height);
+}
+
+.player-bar-info {
+  min-width: 0;
+}
+
+.player-bar p {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player-bar-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.player-bar-elo {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.player-bar-captured {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.2rem;
+  font-size: 1rem;
+  line-height: 1.2rem;
+  color: var(--color-text-muted);
+}
+
+/* Pecas iguais se sobrepoem, como no chess.com. */
+.captured-group {
+  letter-spacing: -0.3em;
+  padding-right: 0.3em;
+}
+
+.captured-w {
+  color: #f4f6f8;
+}
+
+.captured-b {
+  color: #6b7583;
+}
+
+.player-bar-advantage {
+  font-size: 0.8rem;
+}
+
+.player-bar-clock {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .board-container {
   flex: 1 1 auto;
   min-width: 0;
@@ -184,6 +256,7 @@ h3 {
    seja, acompanha o tabuleiro sem nenhuma conta repetida. */
 .eval-bar {
   position: relative;
+  margin: var(--player-bar-height) 0;
   flex: 0 0 22px;
   /* O fundo e a fatia das pretas; a das brancas e desenhada por cima. */
   background: #1d232c;
@@ -441,13 +514,6 @@ h3 {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 0.9rem 1rem;
-}
-
-.game-status-players {
-  margin: 0 0 0.3rem;
-  font-size: 0.9rem;
-  color: var(--color-text-muted);
-  overflow-wrap: anywhere;
 }
 
 .game-status-turn,

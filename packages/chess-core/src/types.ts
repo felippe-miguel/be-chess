@@ -44,6 +44,8 @@ export type GameOverReason =
 export interface PgnHeaders {
   white: string | null;
   black: string | null;
+  whiteElo: number | null;
+  blackElo: number | null;
   result: GameOutcome | null;
 }
 
