@@ -1282,6 +1282,24 @@ linhas da engine ou de fato visível no tabuleiro.
 **Limite aceito.** "Tira do ataque" e "defende" são geometria: ignoram cravada e
 a troca completa na casa.
 
+## ADR-041 — Tática só explica material que a linha confirma, e posição só quando separa o lance do melhor
+
+**Contexto.** Cravada, raio X e peça presa saíam como "Permite X, e depois Y
+ganha". Erro sem material saía como "Piora a posição".
+
+**Decisão.** `tactics.ts` reconhece a tática por geometria, mas num lance ruim
+ela só é citada se preparou uma captura que a linha da engine mostra.
+`positional.ts` lista fatos sobre abertura, rei, peões e final; um defeito só
+explica o lance ruim se o melhor lance não o tivesse. Ataque, defesa e peça
+salva passam a ignorar atacante e defensor cravados. A lista de piores lances
+por CPL virou a de momentos-chave, em ordem, com o motivo de cada um.
+
+**Justificativa.** Cravada que não rende nada e peão isolado que o melhor lance
+também deixaria não são o motivo do erro.
+
+**Limite aceito.** Num lance bom, cravada, raio X e descoberto são citados pela
+geometria, sem a linha confirmar ganho. A troca completa na casa não é contada.
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.

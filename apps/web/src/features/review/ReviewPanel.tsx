@@ -1,7 +1,7 @@
 /**
  * Painel de review: dispara a analise (pelo botao ou a cada lance, com o
  * review ao vivo ligado), mostra o progresso, o grafico de avaliacao, as
- * medias por lado e os piores lances da partida. A contagem por categoria saiu
+ * medias por lado e os momentos-chave da partida. A contagem por categoria saiu
  * daqui para a primeira coluna (ver `ClassificationBreakdown`).
  *
  * Nenhum calculo aqui — tudo vem pronto de `useGameReview` e `reviewModel`.
@@ -18,22 +18,18 @@ import {
 } from './candidates.js';
 import { CLASSIFICATION_DISPLAY } from './classification.js';
 import { ClassificationIcon } from './ClassificationIcon.js';
-import { explainMove } from './coach.js';
+import { explainMove, keyMoments, type KeyMoment } from './coach.js';
 import { EvalGraph } from './EvalGraph.js';
 import { openingAtPly, type OpeningEntry } from './openingBook.js';
 import {
   formatEvaluation,
   moveVerdicts,
-  worstMoves,
   type MoveReview,
   type MoveVerdict,
   type PositionAnalysis,
   type ReviewSummary,
 } from './reviewModel.js';
 import type { ReviewStatus } from './useGameReview.js';
-
-/** Quantos lances ruins listar. Tres cabe no painel sem rolar. */
-const WORST_MOVES_SHOWN = 3;
 
 interface ReviewPanelProps {
   status: ReviewStatus;
@@ -133,6 +129,7 @@ export function ReviewPanel({
     () => (viewedReview === undefined ? null : explainMove(viewedReview, analyses)),
     [viewedReview, analyses],
   );
+  const moments = useMemo(() => keyMoments(reviews, analyses), [reviews, analyses]);
   // Carrega para tras: no lance 20 de uma Siciliana a partida ainda e uma
   // Siciliana, mesmo que a teoria tenha acabado no lance 8.
   const viewedOpening = openingAtPly(openings, viewPly);
@@ -310,7 +307,7 @@ export function ReviewPanel({
         </table>
       ) : null}
 
-      <WorstMoves reviews={reviews} goToPly={goToPly} />
+      <KeyMoments moments={moments} goToPly={goToPly} />
     </section>
   );
 }
@@ -461,36 +458,40 @@ export function CandidateMoves({
   );
 }
 
-function WorstMoves({
-  reviews,
+function KeyMoments({
+  moments,
   goToPly,
 }: {
-  reviews: readonly MoveReview[];
+  moments: readonly KeyMoment[];
   goToPly: (ply: number) => void;
 }) {
-  const worst = worstMoves(reviews, WORST_MOVES_SHOWN);
-  if (worst.length === 0) {
+  if (moments.length === 0) {
     return null;
   }
 
   return (
-    <div className="review-worst">
-      <h4>Piores lances</h4>
+    <div className="review-moments">
+      <h4>Momentos-chave</h4>
       <ul>
-        {worst.map((review) => (
+        {moments.map(({ review, reason }) => (
           <li key={review.ply}>
             <button
               type="button"
-              className="review-worst-move"
+              className="review-moment"
               onClick={() => {
                 goToPly(review.ply);
               }}
             >
-              <span className="review-worst-san">
-                {moveNumberLabel(review.ply)}
-                {review.san}
+              <span className={`class-badge class-badge-${review.classification}`}>
+                <ClassificationIcon classification={review.classification} />
               </span>
-              <span className="review-worst-cpl">-{review.cpl} cp</span>
+              <span>
+                <strong>
+                  {moveNumberLabel(review.ply)}
+                  {withFigurines(review.san, review.color)}
+                </strong>{' '}
+                {reason}
+              </span>
             </button>
           </li>
         ))}

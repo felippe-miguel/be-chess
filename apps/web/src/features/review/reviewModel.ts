@@ -266,17 +266,6 @@ function summarizeSide(reviews: readonly MoveReview[], color: Color): SideSummar
   };
 }
 
-/** Os `count` lances de maior CPL, do pior para o melhor. Empate decide pelo ply. */
-export function worstMoves(
-  reviews: readonly MoveReview[],
-  count: number,
-): readonly MoveReview[] {
-  return [...reviews]
-    .sort((a, b) => (b.cpl === a.cpl ? a.ply - b.ply : b.cpl - a.cpl))
-    .slice(0, Math.max(0, count))
-    .filter((review) => review.cpl > 0);
-}
-
 /** Um ponto do grafico de avaliacao, em coordenadas de tela. */
 export interface GraphPoint {
   readonly ply: number;

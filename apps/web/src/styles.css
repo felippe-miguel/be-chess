@@ -1081,7 +1081,7 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
-.review-worst h4 {
+.review-moments h4 {
   margin: 0 0 0.3rem;
   font-size: 0.75rem;
   color: var(--color-text-muted);
@@ -1089,20 +1089,22 @@ h3 {
   letter-spacing: 0.04em;
 }
 
-.review-worst ul {
+.review-moments ul {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
+  max-height: 16rem;
+  overflow-y: auto;
 }
 
-.review-worst-move {
+.review-moment {
   width: 100%;
   display: flex;
-  justify-content: space-between;
-  gap: 0.6rem;
+  align-items: flex-start;
+  gap: 0.5rem;
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -1110,20 +1112,24 @@ h3 {
   padding: 0.3rem 0.5rem;
   font: inherit;
   font-size: 0.85rem;
+  text-align: left;
   cursor: pointer;
 }
 
-.review-worst-move:hover {
+.review-moment:hover {
   border-color: var(--color-accent);
 }
 
-.review-worst-cpl {
-  color: var(--color-danger);
-  font-variant-numeric: tabular-nums;
+.review-moment .class-badge {
+  flex: none;
+  height: 1.5em;
+  min-width: 1.5em;
+  padding: 0 0.3em;
+  font-size: 0.8em;
 }
 
-/* Melhores lances da posicao exibida: mesma linguagem visual dos piores
-   lances, com o ranking a esquerda e a avaliacao a direita. */
+/* Melhores lances da posicao exibida: mesma linguagem visual dos
+   momentos-chave, com o ranking a esquerda e a avaliacao a direita. */
 
 .review-candidates h4 {
   margin: 0 0 0.3rem;

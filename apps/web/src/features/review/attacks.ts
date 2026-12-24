@@ -105,3 +105,32 @@ export function isAttackedBy(board: Board, square: Square, color: Color): boolea
     ),
   );
 }
+
+/**
+ * Os pares de pecas em fila a partir de `square`: a primeira que a peca de linha
+ * enxerga em cada direcao e a que esta atras dela.
+ */
+export function raysFrom(
+  board: Board,
+  square: Square,
+): readonly (readonly [Square, Square])[] {
+  const piece = pieceAt(board, square);
+  if (piece === null || !SLIDERS.has(piece.type)) {
+    return [];
+  }
+  const [row, column] = positionOf(square);
+  return stepsOf(piece).flatMap(([rowStep, columnStep]) => {
+    const found: Square[] = [];
+    for (let distance = 1; distance <= 7 && found.length < 2; distance += 1) {
+      const target = board[row + rowStep * distance]?.[column + columnStep * distance];
+      if (target === undefined) {
+        break;
+      }
+      if (target !== null) {
+        found.push(squareAt(row + rowStep * distance, column + columnStep * distance));
+      }
+    }
+    const [front, back] = found;
+    return front === undefined || back === undefined ? [] : [[front, back] as const];
+  });
+}
