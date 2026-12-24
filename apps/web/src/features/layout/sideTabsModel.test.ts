@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SIDE_TAB,
   isSideTabId,
+  visibleSideTabs,
   SIDE_TAB_IDS,
   SIDE_TAB_LABELS,
 } from './sideTabsModel.js';
@@ -27,5 +28,12 @@ describe('sideTabs', () => {
 
   it('a aba default existe', () => {
     expect(isSideTabId(DEFAULT_SIDE_TAB)).toBe(true);
+  });
+});
+
+describe('visibleSideTabs', () => {
+  it('hides review until the game unlocks it', () => {
+    expect(visibleSideTabs(false)).toEqual(['game', 'new-game']);
+    expect(visibleSideTabs(true)).toEqual(['game', 'review', 'new-game']);
   });
 });

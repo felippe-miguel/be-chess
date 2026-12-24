@@ -1,7 +1,7 @@
 /** Nome, Elo, capturas e relogio de um lado, acima ou abaixo do tabuleiro. */
 import type { Color, Fen } from '@chesslab/chess-core';
 
-import { formatClock } from './clockDisplay.js';
+import { formatClock, LOW_TIME_THRESHOLD_MS } from './clockDisplay.js';
 import { materialSummary, type CapturablePiece } from './material.js';
 
 // U+FE0E pede o desenho de texto: sem ele o peao vira emoji no Windows.
@@ -18,12 +18,22 @@ interface PlayerBarProps {
   name: string;
   elo: number | null;
   clockMs: number | null;
+  /** Relogio deste lado correndo agora. */
+  isRunning: boolean;
   fen: Fen;
 }
 
-export function PlayerBar({ color, name, elo, clockMs, fen }: PlayerBarProps) {
+export function PlayerBar({ color, name, elo, clockMs, isRunning, fen }: PlayerBarProps) {
   const { captured, advantage } = materialSummary(fen, color);
   const capturedClass = color === 'w' ? 'captured-b' : 'captured-w';
+
+  const clockClass = [
+    'player-bar-clock',
+    isRunning ? 'player-bar-clock-running' : null,
+    clockMs !== null && clockMs < LOW_TIME_THRESHOLD_MS ? 'player-bar-clock-low' : null,
+  ]
+    .filter((part) => part !== null)
+    .join(' ');
 
   return (
     <div className="player-bar">
@@ -44,7 +54,7 @@ export function PlayerBar({ color, name, elo, clockMs, fen }: PlayerBarProps) {
         </p>
       </div>
       {clockMs === null ? null : (
-        <span className="player-bar-clock">{formatClock(clockMs)}</span>
+        <span className={clockClass}>{formatClock(clockMs)}</span>
       )}
     </div>
   );

@@ -53,6 +53,8 @@ export interface UseGamePersistence {
    * detectar fim de partida por tempo. `null` antes da primeira resposta.
    */
   remoteGame: GameDto | null;
+  /** Tempo que sobrou em cada lance confirmado; null em partida sem relogio. */
+  moveClocks: readonly (number | null)[];
   /** `serverNow` da mesma resposta que trouxe `remoteGame` - calibra o offset do relogio. */
   serverNow: string | null;
   /** Cria a partida no servidor e passa a sincroniza-la. Chamado por `startNewGame`. */
@@ -68,6 +70,8 @@ export interface UseGamePersistence {
    * NO_FLAG_FALL) - nesse caso nada muda, so drift entre os relogios.
    */
   claimTimeout(): Promise<boolean>;
+  /** Encerra por desistencia, depois dos lances ainda na fila. */
+  resign(): void;
 }
 
 const OFFLINE_ERROR_MESSAGE =
@@ -83,6 +87,11 @@ export function useGamePersistence({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [remoteGame, setRemoteGame] = useState<GameDto | null>(null);
   const [serverNow, setServerNow] = useState<string | null>(null);
+  const [moveClocks, setMoveClocks] = useState<readonly (number | null)[]>([]);
+
+  function keepClocks(moves: readonly MoveDto[]): void {
+    setMoveClocks(moves.map((move) => move.clockRemainingMs));
+  }
 
   // Id da partida e ply confirmado pelo servidor nao precisam renderizar
   // nada; vivem em refs para que o efeito de sincronizacao sempre leia o
@@ -132,6 +141,10 @@ export function useGamePersistence({
         for (const move of action.moves) {
           const response = await clientRef.current.appendMove(currentGameId, move);
           syncedPlyRef.current = move.expectedPly;
+          setMoveClocks((clocks) => [
+            ...clocks.slice(0, move.expectedPly - 1),
+            response.move.clockRemainingMs,
+          ]);
           setRemoteGame(response.game);
           setServerNow(response.serverNow);
         }
@@ -141,6 +154,7 @@ export function useGamePersistence({
           action.fromPly,
         );
         syncedPlyRef.current = action.fromPly - 1;
+        setMoveClocks((clocks) => clocks.slice(0, action.fromPly - 1));
         setRemoteGame(response.game);
         setServerNow(response.serverNow);
       }
@@ -156,6 +170,7 @@ export function useGamePersistence({
           const refreshed = await clientRef.current.findGame(currentGameId);
           if (refreshed !== null) {
             syncedPlyRef.current = refreshed.moves.length;
+            keepClocks(refreshed.moves);
             setRemoteGame(refreshed.game);
             setServerNow(refreshed.serverNow);
           }
@@ -213,6 +228,7 @@ export function useGamePersistence({
     gameIdRef.current = null;
     setGameId(null);
     setRemoteGame(null);
+    setMoveClocks([]);
     setServerNow(null);
     setStatus('syncing');
     setErrorMessage(null);
@@ -228,6 +244,7 @@ export function useGamePersistence({
         }
         gameIdRef.current = created.game.id;
         syncedPlyRef.current = created.moves.length;
+        keepClocks(created.moves);
         setGameId(created.game.id);
         setRemoteGame(created.game);
         setServerNow(created.serverNow);
@@ -301,6 +318,7 @@ export function useGamePersistence({
       }
       gameIdRef.current = found.game.id;
       syncedPlyRef.current = found.moves.length;
+      keepClocks(found.moves);
       setGameId(found.game.id);
       setRemoteGame(found.game);
       setServerNow(found.serverNow);
@@ -312,6 +330,29 @@ export function useGamePersistence({
       setErrorMessage(error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE);
       return null;
     }
+  }
+
+  function resign(): void {
+    const session = sessionRef.current;
+    enqueueSync(async () => {
+      const currentGameId = gameIdRef.current;
+      if (currentGameId === null || session !== sessionRef.current) {
+        return;
+      }
+      try {
+        const result = await clientRef.current.resign(currentGameId);
+        keepClocks(result.moves);
+        setRemoteGame(result.game);
+        setServerNow(result.serverNow);
+        setStatus('synced');
+        setErrorMessage(null);
+      } catch (error) {
+        setStatus('offline');
+        setErrorMessage(
+          error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE,
+        );
+      }
+    });
   }
 
   async function claimTimeout(): Promise<boolean> {
@@ -327,6 +368,7 @@ export function useGamePersistence({
         return false;
       }
       syncedPlyRef.current = result.moves.length;
+      keepClocks(result.moves);
       setRemoteGame(result.game);
       setServerNow(result.serverNow);
       setStatus('synced');
@@ -344,10 +386,12 @@ export function useGamePersistence({
     gameId,
     errorMessage,
     remoteGame,
+    moveClocks,
     serverNow,
     startGame,
     importGame,
     resumeActiveGame,
     claimTimeout,
+    resign,
   };
 }

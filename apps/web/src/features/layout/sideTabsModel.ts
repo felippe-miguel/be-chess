@@ -2,10 +2,8 @@
  * Abas da barra lateral: identidade e rotulos em um modulo puro, fora do
  * React (ADR-008), para que a lista e o type guard sejam testaveis em Node.
  *
- * Cada aba agrupa blocos relacionados; blocos podem aparecer em mais de uma
- * aba (lances e navegacao aparecem em "Partida" e em "Review") — o estado do
- * jogo vive no `GameView`, entao renderizar o mesmo bloco duas vezes nao
- * duplica estado nenhum.
+ * Lances e navegacao aparecem em "Partida" e em "Review". "Review" so existe
+ * quando a partida o libera (ADR-047).
  */
 
 export const SIDE_TAB_IDS = ['game', 'review', 'new-game'] as const;
@@ -20,6 +18,10 @@ export const SIDE_TAB_LABELS: Record<SideTabId, string> = {
   review: 'Review',
   'new-game': 'Novo jogo',
 };
+
+export function visibleSideTabs(reviewUnlocked: boolean): readonly SideTabId[] {
+  return SIDE_TAB_IDS.filter((id) => reviewUnlocked || id !== 'review');
+}
 
 export function isSideTabId(value: string): value is SideTabId {
   return (SIDE_TAB_IDS as readonly string[]).includes(value);

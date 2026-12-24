@@ -218,23 +218,16 @@ describe('acceptsMoveNow', () => {
 });
 
 describe('describeMissingClock', () => {
-  it('explica a partida sem controle de tempo antes de falar da API', () => {
-    // Mesmo com a API no ar, uma partida sem controle de tempo nunca teria
-    // relogio: essa causa vem primeiro.
-    expect(describeMissingClock(false, true, true)).toContain('nao tem relogio');
-    expect(describeMissingClock(false, false, false)).toContain('nao tem relogio');
+  it('blames the offline API first', () => {
+    expect(describeMissingClock(false, true)).toContain('API');
   });
 
-  it('aponta a API quando a partida tem controle de tempo mas o servidor nao responde', () => {
-    expect(describeMissingClock(true, false, true)).toContain('API');
+  it('asks for an account when signed out', () => {
+    expect(describeMissingClock(true, false)).toContain('conta');
   });
 
-  it('pede a conta quando a API responde mas nao ha sessao', () => {
-    expect(describeMissingClock(true, true, false)).toContain('conta');
-  });
-
-  it('fala de sincronizacao quando ha controle de tempo e a API esta online', () => {
-    expect(describeMissingClock(true, true, true)).toContain('Sincronizando');
+  it('otherwise reports it is still syncing', () => {
+    expect(describeMissingClock(true, true)).toContain('Sincronizando');
   });
 });
 

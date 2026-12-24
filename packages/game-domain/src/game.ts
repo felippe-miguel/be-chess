@@ -364,7 +364,24 @@ export function exportPgn(
   if (!rebuilt.ok) {
     return rebuilt;
   }
-  return ok(rebuilt.value.toPgn());
+  const engineName = (color: Color): string | null =>
+    game.engine !== null && game.playerColor !== color ? game.engine.name : null;
+  const engineElo = (color: Color): number | null =>
+    game.engine !== null && game.playerColor !== color ? game.engine.elo : null;
+
+  return ok(
+    rebuilt.value.toPgn({
+      date: game.createdAt,
+      white: game.whiteName ?? engineName('w'),
+      black: game.blackName ?? engineName('b'),
+      whiteElo: game.whiteElo ?? engineElo('w'),
+      blackElo: game.blackElo ?? engineElo('b'),
+      result: game.result,
+      timeControl: game.timeControl,
+      clocks: moves.map((move) => move.clockRemainingMs),
+      sourcePgn: game.sourcePgn,
+    }),
+  );
 }
 
 /**
@@ -424,6 +441,30 @@ export function importPgn(
   };
 
   return ok({ seed, moves });
+}
+
+/**
+ * Encerra a partida por desistencia. Contra a engine desiste o humano; no
+ * hot-seat, quem tem a vez. `resultReason` fica null, como num PGN com
+ * resultado declarado.
+ */
+export function resignGame(game: GameRecord, now: Date): DomainResult<GameStateFields> {
+  if (game.status !== 'in_progress') {
+    return fail(
+      'GAME_NOT_IN_PROGRESS',
+      'A partida ja terminou e nao aceita desistencia.',
+    );
+  }
+
+  const loser = game.playerColor ?? (game.currentFen.split(' ')[1] === 'b' ? 'b' : 'w');
+
+  return ok({
+    currentFen: game.currentFen,
+    status: 'finished',
+    result: loser === 'w' ? '0-1' : '1-0',
+    resultReason: null,
+    clock: game.clock === null ? null : stopClock(game.clock, now),
+  });
 }
 
 /**

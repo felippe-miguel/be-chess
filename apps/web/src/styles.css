@@ -139,7 +139,8 @@ h3 {
   /* O teto de 880px quase nunca manda: em tela normal quem decide e a altura
      disponivel (`--board-max-size`). Ele existe so para monitor muito alto,
      onde um tabuleiro de 1200px seria desconfortavel. */
-  width: min(var(--board-max-size), 880px);
+  /* 70px: barra de vantagem, icones e os dois gaps. */
+  width: min(calc(var(--board-max-size) + 70px), 950px);
   min-width: 320px;
   /* Reserva a largura minima da barra lateral (300px) mais o gap (1.5rem).
      Sem isto, numa janela estreita e alta o tabuleiro ficaria largo demais
@@ -224,12 +225,51 @@ h3 {
   font-size: 0.8rem;
 }
 
+.board-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: var(--player-bar-height);
+}
+
+.board-tools button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+}
+
+.board-tools svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .player-bar-clock {
   padding: 0.2rem 0.6rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.player-bar-clock-running {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent) inset;
+}
+
+.player-bar-clock-low {
+  color: var(--color-danger);
+}
+
+.player-bar-clock-running.player-bar-clock-low {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 1px var(--color-danger) inset;
 }
 
 .board-container {
@@ -445,7 +485,6 @@ h3 {
    nao empilhar duas bordas. As regras originais continuam valendo onde o
    bloco for usado fora de uma secao. */
 .panel-section-body > .game-setup,
-.panel-section-body > .game-controls,
 .panel-section-body > .move-list,
 .panel-section-body > .pgn-panel,
 .panel-section-body > .review-panel {
@@ -460,51 +499,6 @@ h3 {
   font-size: 0.85rem;
   line-height: 1.4;
   color: var(--color-text-muted);
-}
-
-/* Clock panel */
-
-.clock-panel {
-  display: flex;
-  gap: 0.75rem;
-}
-
-.clock-side {
-  flex: 1 1 0;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 0.6rem 0.9rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
-.clock-side-label {
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.clock-side-value {
-  font-size: 1.6rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.clock-side-running {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 1px var(--color-accent) inset;
-}
-
-.clock-side-low .clock-side-value {
-  color: var(--color-danger);
-}
-
-.clock-side-running.clock-side-low {
-  border-color: var(--color-danger);
-  box-shadow: 0 0 0 1px var(--color-danger) inset;
 }
 
 /* Game status */
@@ -554,21 +548,17 @@ h3 {
 
 /* Controls */
 
-.game-controls {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 0.9rem 1rem;
+.history-controls {
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
-.game-controls-main,
+.history-actions,
 .game-controls-nav {
   display: flex;
   gap: 0.5rem;
-  flex-wrap: wrap;
 }
 
 .game-controls-nav button {
@@ -915,6 +905,17 @@ h3 {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   padding: 0.45rem 0.6rem;
+}
+
+.game-setup-toggle {
+  flex: 1 1 100%;
+}
+
+.game-setup-start {
+  flex: 1 1 100%;
+  background: var(--color-accent-strong);
+  border-color: var(--color-accent-strong);
+  font-weight: 700;
 }
 
 /* Engine banner (carregando / pensando / falha) */
@@ -1500,24 +1501,6 @@ h3 {
   font-size: 0.85rem;
   color: var(--color-text-muted);
   cursor: pointer;
-}
-
-/* Bloco "Som": interruptor, nota e os botoes de audicao de cada som. */
-.sound-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.sound-panel-buttons {
-  display: flex;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-}
-
-.sound-panel-buttons button {
-  font-size: 0.8rem;
-  padding: 0.3rem 0.6rem;
 }
 
 /* Perfil */

@@ -15,6 +15,7 @@ import type {
   ChessGame,
   Fen,
   GameStateSnapshot,
+  PgnExport,
   PromotionPiece,
   Square,
   Uci,
@@ -196,7 +197,7 @@ export function useChessGame() {
 
   /**
    * Assinatura sem parametros preservada de proposito: este handler e
-   * passado direto como `onClick` em `GameControls` (`onClick={undo}`), e um
+   * passado direto como `onClick` (`onClick={undo}`), e um
    * parametro opcional receberia o `MouseEvent` do clique em vez de um
    * numero de plies.
    */
@@ -256,8 +257,8 @@ export function useChessGame() {
     goToPly(history.length);
   }
 
-  function exportPgn(): string {
-    return gameRef.current.toPgn();
+  function exportPgn(info?: PgnExport): string {
+    return gameRef.current.toPgn(info);
   }
 
   function importPgn(pgn: string): ImportPgnResult {

@@ -121,6 +121,20 @@ export function flaggedColorFromResult(
   return null;
 }
 
+/** Por que uma partida com controle de tempo ainda nao mostra relogio. */
+export function describeMissingClock(apiOnline: boolean, signedIn: boolean): string {
+  if (!apiOnline) {
+    return 'O relogio e mantido pelo servidor: sem a API no ar, nao ha contagem.';
+  }
+  if (!signedIn) {
+    return 'O relogio e mantido pelo servidor: entre na sua conta para ter contagem.';
+  }
+  return 'Sincronizando o relogio com o servidor...';
+}
+
+/** Abaixo deste valor o relogio entra no destaque visual de tempo baixo. */
+export const LOW_TIME_THRESHOLD_MS = 10_000;
+
 /**
  * Decide se uma partida pode aceitar um lance novo agora, dado o estado da
  * sincronizacao com o servidor.
@@ -134,34 +148,6 @@ export function flaggedColorFromResult(
  * aceita o lance seguinte depois que o anterior foi confirmado — sem
  * servidor nao existe relogio autoritativo.
  */
-/**
- * Por que nao ha relogio para mostrar.
- *
- * O bloco "Relogio" da barra lateral e renderizado sempre, mesmo sem
- * relogio: ele desaparecia quando a partida nao tinha controle de tempo, e
- * um bloco ausente e indistinguivel de um bloco que a interface esqueceu de
- * desenhar — quem procura o relogio nao tem como saber qual dos dois é.
- * Esta funcao escolhe a explicacao, em ordem de causa: sem controle de tempo
- * escolhido vem antes de API offline, porque mesmo com a API no ar aquela
- * partida nunca teria relogio.
- */
-export function describeMissingClock(
-  hasTimeControl: boolean,
-  apiOnline: boolean,
-  signedIn: boolean,
-): string {
-  if (!hasTimeControl) {
-    return 'Esta partida nao tem relogio. Escolha um controle de tempo na aba "Novo jogo" — trocar reinicia a partida.';
-  }
-  if (!apiOnline) {
-    return 'O relogio e mantido pelo servidor: sem a API no ar, nao ha contagem.';
-  }
-  if (!signedIn) {
-    return 'O relogio e mantido pelo servidor: entre na sua conta para ter contagem.';
-  }
-  return 'Sincronizando o relogio com o servidor...';
-}
-
 export function acceptsMoveNow(
   hasClock: boolean,
   syncStatus: PersistenceStatus,

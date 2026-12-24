@@ -1,7 +1,6 @@
 /**
- * Selecao de modo de jogo (dois jogadores / contra o computador), lado do
- * humano, nivel de dificuldade quando o modo e contra o computador, e
- * controle de tempo da partida.
+ * Configuracao da proxima partida. Nada aqui mexe na partida em andamento:
+ * so o botao "Comecar partida" a substitui.
  */
 import { STRENGTH_LEVELS } from '@chesslab/chess-engine';
 
@@ -25,15 +24,19 @@ export const TIME_CONTROL_PRESETS: Record<
   rapid: { label: 'Rapida 10+0', timeControl: { initialMs: 600_000, incrementMs: 0 } },
 };
 
-interface GameSetupPanelProps {
+export interface GameSetup {
   mode: GameMode;
   humanSide: HumanSide;
   levelId: string;
   timeControlPresetId: TimeControlPresetId;
-  onModeChange: (mode: GameMode) => void;
-  onSideChange: (side: HumanSide) => void;
-  onLevelChange: (levelId: string) => void;
-  onTimeControlChange: (presetId: TimeControlPresetId) => void;
+  liveReview: boolean;
+  allowUndo: boolean;
+}
+
+interface GameSetupPanelProps {
+  value: GameSetup;
+  onChange: (value: GameSetup) => void;
+  onStart: () => void;
 }
 
 function isGameMode(value: string): value is GameMode {
@@ -48,16 +51,12 @@ function isTimeControlPresetId(value: string): value is TimeControlPresetId {
   return value === 'none' || value === 'bullet' || value === 'blitz' || value === 'rapid';
 }
 
-export function GameSetupPanel({
-  mode,
-  humanSide,
-  levelId,
-  timeControlPresetId,
-  onModeChange,
-  onSideChange,
-  onLevelChange,
-  onTimeControlChange,
-}: GameSetupPanelProps) {
+export function GameSetupPanel({ value, onChange, onStart }: GameSetupPanelProps) {
+  const { mode, humanSide, levelId, timeControlPresetId } = value;
+  const set = (patch: Partial<GameSetup>): void => {
+    onChange({ ...value, ...patch });
+  };
+
   return (
     <div className="game-setup">
       <label className="game-setup-field">
@@ -66,7 +65,7 @@ export function GameSetupPanel({
           value={mode}
           onChange={(event) => {
             if (isGameMode(event.target.value)) {
-              onModeChange(event.target.value);
+              set({ mode: event.target.value });
             }
           }}
         >
@@ -81,7 +80,7 @@ export function GameSetupPanel({
           value={timeControlPresetId}
           onChange={(event) => {
             if (isTimeControlPresetId(event.target.value)) {
-              onTimeControlChange(event.target.value);
+              set({ timeControlPresetId: event.target.value });
             }
           }}
         >
@@ -101,7 +100,7 @@ export function GameSetupPanel({
               value={humanSide}
               onChange={(event) => {
                 if (isHumanSide(event.target.value)) {
-                  onSideChange(event.target.value);
+                  set({ humanSide: event.target.value });
                 }
               }}
             >
@@ -116,7 +115,7 @@ export function GameSetupPanel({
             <select
               value={levelId}
               onChange={(event) => {
-                onLevelChange(event.target.value);
+                set({ levelId: event.target.value });
               }}
             >
               {STRENGTH_LEVELS.map((level) => (
@@ -128,6 +127,31 @@ export function GameSetupPanel({
           </label>
         </>
       ) : null}
+
+      <label className="review-toggle game-setup-toggle">
+        <input
+          type="checkbox"
+          checked={value.liveReview}
+          onChange={(event) => {
+            set({ liveReview: event.target.checked });
+          }}
+        />
+        Liberar review durante a partida
+      </label>
+      <label className="review-toggle game-setup-toggle">
+        <input
+          type="checkbox"
+          checked={value.allowUndo}
+          onChange={(event) => {
+            set({ allowUndo: event.target.checked });
+          }}
+        />
+        Permitir desfazer
+      </label>
+
+      <button type="button" className="game-setup-start" onClick={onStart}>
+        Comecar partida
+      </button>
     </div>
   );
 }

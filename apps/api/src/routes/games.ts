@@ -13,6 +13,7 @@ import {
   exportPgn,
   importPgn,
   prepareGame,
+  resignGame,
   truncateMoves,
   type DomainError,
   type DomainErrorCode,
@@ -516,6 +517,33 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
     }
 
     reply.status(200);
+    return {
+      game: toGameDto(refreshed.game),
+      moves: refreshed.moves.map(toMoveDto),
+      serverNow: now.toISOString(),
+    };
+  });
+
+  fastify.post<{ Params: GameIdParams }>('/games/:id/resign', async (request) => {
+    const now = new Date();
+    const playerId = await getPlayerId(request);
+
+    const found = await repository.findGame(playerId, request.params.id);
+    if (found === null) {
+      throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
+    }
+
+    const resigned = resignGame(found.game, now);
+    if (!resigned.ok) {
+      throwDomainError(request, resigned.error);
+    }
+
+    await repository.updateState(found.game.id, resigned.value);
+    const refreshed = await repository.findGame(playerId, found.game.id);
+    if (refreshed === null) {
+      throw new Error('games route: partida desapareceu depois de resignGame.');
+    }
+
     return {
       game: toGameDto(refreshed.game),
       moves: refreshed.moves.map(toMoveDto),
