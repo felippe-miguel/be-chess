@@ -53,6 +53,11 @@ export interface ClockDto {
 export interface AccuracyDto {
   white: number;
   black: number;
+  /** Lances por classificacao; falta em analise salva antes disso. */
+  counts?: {
+    white: Readonly<Record<string, number>>;
+    black: Readonly<Record<string, number>>;
+  };
 }
 
 export interface GameDto {

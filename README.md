@@ -269,7 +269,9 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
 
 - **Perfil**: números, gráficos de resultado e de precisão e as últimas
   partidas. No histórico, cada partida mostra a origem (Chess.com, Lichess) e,
-  se analisada, a precisão das brancas e das pretas.
+  se analisada, a precisão das brancas e das pretas. O perfil também soma os
+  seus lances por classificação e os erros por partida (partida analisada antes
+  disso entra ao ser reaberta).
 
 - **Linha alternativa**: na aba de review, volte a um lance (ou abra uma
   partida encerrada) e jogue outra coisa no tabuleiro, ou use o ▶ de um dos

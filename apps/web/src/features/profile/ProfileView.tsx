@@ -4,8 +4,14 @@ import { useEffect, useState } from 'react';
 import type { AccountDto, ApiClient, GameDto } from '../../services/api.js';
 import { defaultStorage } from '../../services/storage.js';
 import { GameSummary } from '../history/GameSummary.js';
-import { accuracyHistory, computeStats, playerNames } from '../stats/stats.js';
+import {
+  accuracyHistory,
+  classificationTotals,
+  computeStats,
+  playerNames,
+} from '../stats/stats.js';
 import { AccuracyChart } from './AccuracyChart.js';
+import { MoveQuality } from './MoveQuality.js';
 import { OutcomeBars } from './OutcomeBars.js';
 
 const MY_NAME_KEY = 'chesslab.statsName';
@@ -67,6 +73,7 @@ export function ProfileView({
     chosenName !== null && names.includes(chosenName) ? chosenName : (names[0] ?? null);
   const stats = computeStats(games ?? [], myName);
   const history = accuracyHistory(games ?? [], myName);
+  const moveTotals = classificationTotals(games ?? [], myName);
   const { wins, draws, losses } = stats.total;
   const decided = wins + draws + losses;
   const average =
@@ -159,6 +166,13 @@ export function ProfileView({
             <section className="profile-card">
               <h3>Evolução da precisão</h3>
               <AccuracyChart points={history} onOpenGame={onOpenGame} />
+            </section>
+          ) : null}
+
+          {moveTotals.games > 0 ? (
+            <section className="profile-card">
+              <h3>Seus lances</h3>
+              <MoveQuality totals={moveTotals} />
             </section>
           ) : null}
 

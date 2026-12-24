@@ -1399,6 +1399,21 @@ desistir nunca libera o review.
 migration só para mudar o texto do histórico. Desistência feita offline não é
 reenviada: depois do F5 a partida volta em andamento.
 
+## ADR-048 — As contagens de classificação vão junto da precisão
+
+**Decisão.** O perfil mostra os lances por classificação e os erros por partida.
+O front grava as contagens de cada lado em `game_analyses.accuracy`, o mesmo
+JSON da precisão (ADR-046), e o perfil soma o lado do dono. Sem migration nem
+endpoint novo. A análise é regravada quando a base de aberturas termina de
+carregar, senão os lances de teoria entrariam na categoria errada.
+
+**Descartado.** Baixar as análises inteiras para classificar no perfil, e uma
+tabela por lance (só se paga com a M6).
+
+**Limite aceito.** Análise salva antes disto só entra quando a partida é
+reaberta, e o mesmo vale se os limiares de classificação mudarem. Erro por tipo
+de lance (garfo, peça sem defesa) não é salvo.
+
 ## Decisões pendentes
 
 Registradas aqui para não serem redescobertas depois.

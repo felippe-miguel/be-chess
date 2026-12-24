@@ -1627,6 +1627,10 @@ h3 {
   font-size: 0.85rem;
 }
 
+.quality-row {
+  grid-template-columns: 10rem 1fr 7rem;
+}
+
 .outcome-track {
   display: flex;
   gap: 2px;

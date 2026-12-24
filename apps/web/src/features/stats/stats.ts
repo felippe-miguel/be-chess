@@ -4,6 +4,11 @@
  */
 import type { GameDto } from '../../services/api.js';
 import { playedAt } from '../history/gameOrigin.js';
+import {
+  countClassifications,
+  CLASSIFICATION_ORDER,
+  type ClassificationCounts,
+} from '../review/classification.js';
 
 export interface Tally {
   readonly label: string;
@@ -112,6 +117,36 @@ export interface AccuracyPoint {
   readonly id: string;
   readonly playedAt: string;
   readonly accuracy: number;
+}
+
+export interface MoveTotals {
+  /** Partidas que entraram na soma. */
+  readonly games: number;
+  readonly counts: ClassificationCounts;
+}
+
+/** Os seus lances por classificacao, somando as partidas analisadas. */
+export function classificationTotals(
+  games: readonly GameDto[],
+  myName: string | null,
+): MoveTotals {
+  const mine = games.flatMap((game) => {
+    const color = ownColor(game, myName);
+    const counts = game.accuracy?.counts;
+    if (!counts || color === null) {
+      return [];
+    }
+    return [color === 'w' ? counts.white : counts.black];
+  });
+  const totals: Record<keyof ClassificationCounts, number> = {
+    ...countClassifications([]),
+  };
+  for (const counts of mine) {
+    for (const key of CLASSIFICATION_ORDER) {
+      totals[key] += counts[key] ?? 0;
+    }
+  }
+  return { games: mine.length, counts: totals };
 }
 
 /** A sua precisao em cada partida analisada, da mais antiga para a mais nova. */

@@ -19,6 +19,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { Color, Fen, GameOutcome, San, Uci } from '@chesslab/chess-core';
 import type { GameEndReason } from '@chesslab/game-domain';
+import type { AnalysisAccuracy } from './repository.js';
 
 /**
  * Jogador, com ou sem conta (ADR-039).
@@ -180,8 +181,8 @@ export const gameAnalyses = pgTable('game_analyses', {
     .primaryKey()
     .references(() => games.id, { onDelete: 'cascade' }),
   positions: jsonb('positions').notNull(),
-  /** Precisao por lado; null enquanto a analise nao cobre a partida toda. */
-  accuracy: jsonb('accuracy').$type<{ white: number; black: number }>(),
+  /** Resumo por lado; null enquanto a analise nao cobre a partida toda. */
+  accuracy: jsonb('accuracy').$type<AnalysisAccuracy>(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

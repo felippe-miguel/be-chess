@@ -619,7 +619,8 @@ describe('games routes — analise salva', () => {
       app.inject({ method: 'GET', url: '/api/v1/games', headers: { cookie } });
     expect((await list()).json().games[0].accuracy).toBeNull();
 
-    const accuracy = { white: 88.2, black: 71 };
+    const counts = { white: { best: 3 }, black: { blunder: 1 } };
+    const accuracy = { white: 88.2, black: 71, counts };
     await app.inject({
       method: 'PUT',
       url,

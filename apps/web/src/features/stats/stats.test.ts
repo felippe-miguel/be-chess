@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import type { GameDto } from '../../services/api.js';
-import { accuracyHistory, computeStats, playerNames } from './stats.js';
+import {
+  accuracyHistory,
+  classificationTotals,
+  computeStats,
+  playerNames,
+} from './stats.js';
 
 function game(overrides: Partial<GameDto>): GameDto {
   return {
@@ -93,6 +98,27 @@ describe('accuracyHistory', () => {
       ['a', 90],
       ['b', 60],
     ]);
+  });
+});
+
+describe('classificationTotals', () => {
+  it('sums only your side of the games that have counts', () => {
+    const accuracy = {
+      white: 90,
+      black: 60,
+      counts: { white: { best: 2, mistake: 1 }, black: { blunder: 3 } },
+    };
+    const totals = classificationTotals(
+      [
+        game({ playerColor: 'w', accuracy }),
+        game({ playerColor: 'b', accuracy }),
+        game({ playerColor: 'w', accuracy: { white: 80, black: 80 } }),
+        game({ accuracy }),
+      ],
+      null,
+    );
+    expect(totals.games).toBe(2);
+    expect(totals.counts).toMatchObject({ best: 2, mistake: 1, blunder: 3, good: 0 });
   });
 });
 
