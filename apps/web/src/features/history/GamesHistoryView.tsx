@@ -20,6 +20,7 @@ interface GamesHistoryViewProps {
   client: ApiClient;
   onOpenGame(id: string): void;
   onBack(): void;
+  onOpenStats(): void;
   /**
    * Chamado quando a partida excluida era a partida ativa. O `App` limpa o
    * id ativo do storage e remonta o `GameView`, para a tela de jogo nao
@@ -49,6 +50,7 @@ export function GamesHistoryView({
   client,
   onOpenGame,
   onBack,
+  onOpenStats,
   onActiveGameDeleted,
 }: GamesHistoryViewProps) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
@@ -136,6 +138,9 @@ export function GamesHistoryView({
     <div className="history-view">
       <header className="history-header">
         <h2>Partidas salvas</h2>
+        <button type="button" onClick={onOpenStats}>
+          Estatísticas
+        </button>
         <button type="button" onClick={onBack}>
           Voltar ao jogo
         </button>

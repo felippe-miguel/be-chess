@@ -36,7 +36,7 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 | **M6**  | Análise no servidor           | 3                   | ⬜ adiada    |
 | **M7**  | Classificação de lances       | 4                   | ✅ concluída |
 | **M8**  | Chess Coach (explicações)     | 4                   | 🟡 fatia A   |
-| **M9**  | Player Analytics              | 5                   | ⬜ pendente  |
+| **M9**  | Player Analytics              | 5                   | 🟡 fatia A   |
 | **M10** | Autenticação e contas         | 6 (antecipada)      | ✅ concluída |
 | **M11** | Linhas alternativas no review | 3                   | ✅ concluída |
 
@@ -210,8 +210,15 @@ Atualizar a base é manual e raro: `node apps/web/scripts/generate-openings.mjs`
 
 ## 4.7. M9 — Player Analytics
 
+### Fatia A — Resultados, só no front
+
+1. [x] Vitórias, empates e derrotas, por cor e por controle de tempo (`#/estatisticas`)
+2. [x] Conferir na tela, com partidas reais
+
+### Depois, se a tela for útil (pede análise persistida)
+
 1. [ ] Agregações: precisão média, distribuição de classificações, erros mais frequentes
-2. [ ] Desempenho por fase do jogo, por cor e por controle de tempo
+2. [ ] Desempenho por fase do jogo
 3. [ ] Dashboard do jogador, histórico de partidas e de análises
 4. [ ] Identificação de padrões de erro e recomendações de treinamento
 

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { AccountView } from './features/account/AccountView.js';
 import { GamesHistoryView } from './features/history/GamesHistoryView.js';
+import { StatsView } from './features/stats/StatsView.js';
 import { useHashRoute } from './features/navigation/useHashRoute.js';
 import { GameView } from './features/game/GameView.js';
 import { createApiClient, type AccountDto } from './services/api.js';
@@ -80,8 +81,9 @@ export function App() {
     return <p className="history-empty">Carregando...</p>;
   }
 
-  // O historico e da conta: sem ela, a rota cai na tela de entrar.
-  if (route.name === 'account' || (route.name === 'history' && account === null)) {
+  // Historico e estatisticas sao da conta: sem ela, caem na tela de entrar.
+  const needsAccount = route.name === 'history' || route.name === 'stats';
+  if (route.name === 'account' || (needsAccount && account === null)) {
     return (
       <AccountView
         client={client}
@@ -101,12 +103,19 @@ export function App() {
     );
   }
 
+  if (route.name === 'stats') {
+    return <StatsView client={client} onBack={openHistory} />;
+  }
+
   if (route.name === 'history') {
     return (
       <GamesHistoryView
         client={client}
         onOpenGame={openSavedGame}
         onBack={backToGame}
+        onOpenStats={() => {
+          navigate({ name: 'stats' });
+        }}
         onActiveGameDeleted={handleActiveGameDeleted}
       />
     );

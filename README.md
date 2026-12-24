@@ -246,6 +246,9 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   dela ou excluí-la — inclusive a partida em andamento, com confirmação na
   própria linha. Excluir a partida em andamento devolve o tabuleiro a uma
   partida nova. A navegação é por hash, sem dependência de router (ADR-015).
+- **Estatísticas**: a partir da tela de partidas salvas, vitórias, empates e
+  derrotas por cor e por controle de tempo, contra o computador e nas partidas
+  importadas.
 - **Review da partida**: o botão "Analisar partida" avalia a partida inteira
   com o Stockfish em força máxima, em profundidade fixa, e mostra o gráfico de
   avaliação (chance de vitória das brancas, com os lances decisivos marcados), a perda média em centipeões de
