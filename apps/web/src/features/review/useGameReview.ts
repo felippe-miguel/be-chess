@@ -6,9 +6,8 @@
  * Este hook so orquestra — o calculo de avaliacao, CPL e grafico vive em
  * `evaluation.ts` e `reviewModel.ts`, puros e testados em Node (ADR-008).
  *
- * A analise nao e persistida: o resultado vive enquanto a aba estiver aberta.
- * Passar isso para o servidor (fila, worker e tabela) e a M6; ate la,
- * reanalisar custa alguns segundos e nenhuma migration.
+ * Gravar e restaurar a analise de uma partida salva e de `useSavedAnalysis`
+ * (ADR-044); este hook so aceita as posicoes prontas em `restore`.
  *
  * Dentro da aba, porem, ela sobrevive a lances novos: a partida so cresce,
  * entao as posicoes ja avaliadas continuam valendo e `start()` so faz as que
@@ -195,6 +194,8 @@ export interface UseGameReviewResult {
   errorMessage: string | null;
   /** Comeca (ou recomeca) a analise da partida atual. */
   start: () => void;
+  /** Aproveita posicoes ja avaliadas antes; as desta aba tem preferencia. */
+  restore: (saved: readonly PositionAnalysis[]) => void;
   /** Interrompe a analise mantendo o que ja foi avaliado. */
   cancel: () => void;
   /** `true` quando cada lance novo dispara a analise sozinho. */
@@ -415,6 +416,20 @@ export function useGameReview({
     setStatus((current) => (current === 'running' ? 'done' : current));
   }
 
+  function restore(saved: readonly PositionAnalysis[]): void {
+    const positions = positionsToAnalyze(initialFenRef.current, historyRef.current);
+    const merged = keepValidAnalyses(
+      positions,
+      settledRef.current.reduce(withAnalysis, saved),
+    );
+    settledRef.current = merged;
+    setSettled(merged);
+    setProgress({ done: merged.length, total: positions.length });
+    setStatus((current) =>
+      current !== 'running' && merged.length === positions.length ? 'done' : current,
+    );
+  }
+
   function start(): void {
     interrupt();
     const runId = runIdRef.current;
@@ -526,6 +541,7 @@ export function useGameReview({
     progress,
     errorMessage,
     start,
+    restore,
     cancel,
     isLive,
     setLive,

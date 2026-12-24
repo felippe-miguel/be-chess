@@ -1,9 +1,9 @@
 # ChessLab — Plano de Execução
 
-**Atualizado em:** 2026-12-23
+**Atualizado em:** 2026-12-24
 **Estado atual:** M1–M5 e M7 (classificação de lances) concluídas. A M6 está
-adiada a pedido. A M8 (Chess Coach) tem a fatia A
-entregue e conferida, e a importação de PGN está completa. A M11 (linhas
+adiada a pedido, mas a análise do navegador já é salva (ADR-044). A M8 (Chess
+Coach) tem as fatias A e B entregues e conferidas, e a importação de PGN está completa. A M11 (linhas
 alternativas no review) está concluída na versão enxuta (ADR-038). A M10
 (contas, ADR-039) está concluída e conferida.
 
@@ -88,13 +88,13 @@ quando a milestone vizinha tocar o mesmo código.
 | `try_files $uri $uri/ /index.html` faz asset estático ausente voltar como `index.html` com status 200, então `response.ok` não detecta o problema (mordeu na M7 fatia C) | `infrastructure/docker/nginx.conf`              | quando outro asset for buscado com `fetch`       |
 | Proxy `/api` do `vite.config.ts` vale só em `vite dev`                                                                                                                   | ADR-010                                         | antes de deploy remoto                           |
 | Nenhum teste de renderização nem e2e, e **não haverá** por nossa mão: teste de interação com a tela é verificação manual do Felippe, não trabalho de agente              | ADR-008                                         | não se aplica (decidido na M4)                   |
-| Login sem limite de tentativas, e sem HTTPS a senha trafega aberta na rede                                                                                               | `apps/api/src/routes/auth.ts`                   | antes de expor fora da rede local                |
+| Sem HTTPS a senha trafega aberta na rede (o limite de tentativas já existe, ADR-045)                                                                                     | `apps/api/src/routes/auth.ts`                   | antes de expor fora da rede local                |
 | Elo dos degraus `novice` e `easy` é aproximação **não calibrada** — nenhuma partida de teste mediu rating real                                                           | `packages/chess-engine/src/strength.ts`         | quando houver partidas suficientes para calibrar |
 | Partida cronometrada não joga offline: sem API não há relógio autoritativo, e o tabuleiro trava até a sincronização voltar (ADR-017)                                     | `apps/web/src/features/game/clockDisplay.ts`    | se incomodar no uso real                         |
 | Bandeira caída com material insuficiente para dar mate deveria ser empate, não derrota — hoje é sempre derrota de quem caiu                                              | `packages/game-domain/src/game.ts`              | quando alguém reclamar                           |
 | Partida contra a engine: se a bandeira do Stockfish cai, ninguém reivindica o fim (ADR-017)                                                                              | ADR-017                                         | Fase 6 (multiplayer)                             |
 | TypeScript travado em 6.x porque `typescript-eslint` recusa a 7.x                                                                                                        | ARCHITECTURE § pendentes                        | revisar quando houver suporte                    |
-| Review roda na aba e não é persistido: recarregar a página descarta a análise, e partida longa no celular sofre                                                          | `apps/web/src/features/review/useGameReview.ts` | M6 (análise no servidor)                         |
+| Review roda na aba: partida longa no celular sofre (o resultado já é salvo, ADR-044)                                                                                     | `apps/web/src/features/review/useGameReview.ts` | M6 (análise no servidor)                         |
 
 ---
 
@@ -139,6 +139,12 @@ análise persistida. Só faz sentido depois que a M5 provou o formato do dado.
 10. [ ] Registrar `engine_name`, `engine_version`, `engine_depth`, `engine_config` — reprodutibilidade
 11. [ ] `POST /api/v1/games/:id/analyses` enfileira e **retorna imediatamente**; progresso por polling
 12. [ ] UI passa a consumir a análise salva, com o review do navegador como fallback offline
+
+**Antecipado em versão enxuta (ADR-044):** a análise feita no navegador é salva
+com a partida e restaurada ao abri-la.
+
+1. [x] Tabela `game_analyses` e `GET`/`PUT /games/:id/analysis`
+2. [ ] Conferir na tela: analisar, dar F5 e reabrir pelo histórico
 
 ## 4.5. M7 — Classificação de lances ✅ **concluída**
 
@@ -236,7 +242,9 @@ histórico pertença a um usuário e não a um `localStorage`. Porquês e limite
 6. [x] Tela de conta (`#/conta`); sem sessão, o histórico pede login
 7. [x] Histórico por usuário
 8. [x] Conferir na tela
-9. [ ] _Depois, se fizer falta:_ OAuth, recuperação de senha, limite de tentativas
+9. [ ] _Depois, se fizer falta:_ OAuth e recuperação de senha
+
+> Limite de tentativas de login entregue depois (ADR-045).
 
 > Não entra aqui: multiplayer, matchmaking, rating e rankings continuam na
 > Fase 6. Autenticação é pré-requisito deles, não a feature deles.

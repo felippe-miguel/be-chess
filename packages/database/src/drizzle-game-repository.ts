@@ -20,7 +20,7 @@ import type {
 } from '@chesslab/game-domain';
 
 import type { Database } from './client.js';
-import { gameMoves, games, players, sessions } from './schema.js';
+import { gameAnalyses, gameMoves, games, players, sessions } from './schema.js';
 import type { Game, GameMove } from './schema.js';
 import type {
   Account,
@@ -498,6 +498,25 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
         updatedAt: new Date(),
       })
       .where(eq(games.id, id));
+  }
+
+  async saveAnalysis(id: GameId, positions: unknown): Promise<void> {
+    const updatedAt = new Date();
+    await this.db
+      .insert(gameAnalyses)
+      .values({ gameId: id, positions, updatedAt })
+      .onConflictDoUpdate({
+        target: gameAnalyses.gameId,
+        set: { positions, updatedAt },
+      });
+  }
+
+  async findAnalysis(id: GameId): Promise<unknown> {
+    const [row] = await this.db
+      .select({ positions: gameAnalyses.positions })
+      .from(gameAnalyses)
+      .where(eq(gameAnalyses.gameId, id));
+    return row?.positions ?? null;
   }
 
   async deleteGame(playerId: PlayerId, id: GameId): Promise<boolean> {

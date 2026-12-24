@@ -29,6 +29,7 @@ import type {
 interface StoredGame {
   game: GameRecord;
   moves: MoveRecord[];
+  analysis?: unknown;
 }
 
 interface StoredPlayer {
@@ -249,6 +250,20 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
       clock: cloneClock(state.clock),
       updatedAt: new Date(),
     };
+  }
+
+  async saveAnalysis(id: GameId, positions: unknown): Promise<void> {
+    const stored = this.games.get(id);
+    if (stored === undefined) {
+      throw new Error(
+        `InMemoryGameRepository.saveAnalysis: partida nao encontrada: ${id}`,
+      );
+    }
+    stored.analysis = structuredClone(positions);
+  }
+
+  async findAnalysis(id: GameId): Promise<unknown> {
+    return structuredClone(this.games.get(id)?.analysis ?? null);
   }
 
   async deleteGame(playerId: PlayerId, id: GameId): Promise<boolean> {

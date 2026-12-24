@@ -566,6 +566,65 @@ describe('games routes', () => {
 // que a rota le, sem mexer em setTimeout/setImmediate/microtasks, que o
 // Fastify usa internamente em `app.inject()` — fakear tambem os timers
 // trava a resolucao das promises do inject.
+describe('games routes — analise salva', () => {
+  let app: FastifyInstance;
+  let cookie: string;
+  let url: string;
+
+  const position = {
+    ply: 0,
+    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    cpWhitePov: 30,
+    bestMove: 'e2e4',
+    depth: 12,
+    candidates: [
+      { rank: 1, uci: 'e2e4', san: 'e4', cpWhitePov: 30, continuationSan: ['e4', 'e5'] },
+    ],
+  };
+
+  beforeEach(async () => {
+    app = await buildApp({ repository: new InMemoryGameRepository() });
+    cookie = await signIn(app);
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/games',
+      headers: { cookie },
+      payload: { opponentType: 'human' },
+    });
+    url = `/api/v1/games/${created.json().game.id}/analysis`;
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  const get = (session = cookie) =>
+    app.inject({ method: 'GET', url, headers: { cookie: session } });
+  const put = (positions: unknown[], session = cookie) =>
+    app.inject({
+      method: 'PUT',
+      url,
+      headers: { cookie: session },
+      payload: { positions },
+    });
+
+  it('vazia ate gravar, e devolve o que foi gravado', async () => {
+    expect((await get()).json()).toEqual({ positions: [] });
+    expect((await put([position])).statusCode).toBe(204);
+    expect((await get()).json()).toEqual({ positions: [position] });
+  });
+
+  it('400 para posicao fora do formato', async () => {
+    expect((await put([{ ply: 0 }])).statusCode).toBe(400);
+  });
+
+  it('404 para a partida de outra conta', async () => {
+    const other = await signIn(app);
+    expect((await get(other)).statusCode).toBe(404);
+    expect((await put([position], other)).statusCode).toBe(404);
+  });
+});
+
 describe('games routes — relogio de xadrez', () => {
   let app: FastifyInstance;
   let cookie: string;

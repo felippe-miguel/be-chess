@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { InMemoryGameRepository } from '@chesslab/database';
 import type { FastifyInstance } from 'fastify';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildApp } from '../app.js';
 
@@ -80,6 +80,34 @@ describe('auth routes', () => {
     });
     expect(badEmail.statusCode).toBe(400);
     expect(shortPassword.statusCode).toBe(400);
+  });
+
+  it('429 depois de 5 senhas erradas, ate a janela passar', async () => {
+    await post('/auth/register', CREDENTIALS);
+    const wrong = { ...CREDENTIALS, password: 'senha-errada' };
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      expect((await post('/auth/login', wrong)).statusCode).toBe(401);
+    }
+
+    const blocked = await post('/auth/login', CREDENTIALS);
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.json().error.code).toBe('TOO_MANY_ATTEMPTS');
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 16 * 60 * 1000);
+    expect((await post('/auth/login', CREDENTIALS)).statusCode).toBe(200);
+    vi.useRealTimers();
+  });
+
+  it('login certo zera a contagem de tentativas', async () => {
+    await post('/auth/register', CREDENTIALS);
+    const wrong = { ...CREDENTIALS, password: 'senha-errada' };
+    for (let round = 0; round < 2; round += 1) {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        await post('/auth/login', wrong);
+      }
+      expect((await post('/auth/login', CREDENTIALS)).statusCode).toBe(200);
+    }
   });
 
   it('login com a senha certa abre outra sessao', async () => {
