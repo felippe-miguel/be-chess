@@ -24,10 +24,17 @@ import type {
 export type AppendMoveResult =
   { ok: true; move: MoveRecord } | { ok: false; reason: 'ply_conflict' };
 
-/** Precisao de cada lado numa analise completa, calculada no front. */
+/** Resumo de cada lado numa analise completa, calculado no front. */
 export interface AnalysisAccuracy {
   white: number;
   black: number;
+  /** Lances por classificacao. */
+  counts?:
+    | {
+        white: Readonly<Record<string, number>>;
+        black: Readonly<Record<string, number>>;
+      }
+    | undefined;
 }
 
 /** Jogador com conta, como a API o expoe. */

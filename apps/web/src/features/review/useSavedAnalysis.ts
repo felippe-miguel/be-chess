@@ -15,7 +15,7 @@ export function useSavedAnalysis(
 ): void {
   // So grava depois de ler: senao uma analise parcial apagaria a completa.
   const [loadedId, setLoadedId] = useState<string | null>(null);
-  const savedRef = useRef<UseGameReviewResult['analyses'] | null>(null);
+  const savedRef = useRef<{ analyses: unknown; openings: unknown } | null>(null);
   const restoreRef = useRef(review.restore);
   restoreRef.current = review.restore;
 
@@ -39,7 +39,8 @@ export function useSavedAnalysis(
     };
   }, [client, gameId]);
 
-  const { analyses, status } = review;
+  // `openings` entra porque a base carrega depois e muda as contagens.
+  const { analyses, openings, status } = review;
   // Lido dentro do efeito: `summary` e um objeto novo a cada render.
   const reviewRef = useRef(review);
   reviewRef.current = review;
@@ -49,19 +50,23 @@ export function useSavedAnalysis(
       gameId !== loadedId ||
       status === 'running' ||
       analyses.length === 0 ||
-      analyses === savedRef.current
+      (analyses === savedRef.current?.analyses && openings === savedRef.current.openings)
     ) {
       return;
     }
-    savedRef.current = analyses;
+    savedRef.current = { analyses, openings };
     const { summary, progress } = reviewRef.current;
     const accuracy =
       summary !== null &&
       progress.done === progress.total &&
       summary.white.moves > 0 &&
       summary.black.moves > 0
-        ? { white: summary.white.accuracy, black: summary.black.accuracy }
+        ? {
+            white: summary.white.accuracy,
+            black: summary.black.accuracy,
+            counts: { white: summary.white.counts, black: summary.black.counts },
+          }
         : null;
     client.saveAnalysis(gameId, analyses, accuracy).catch(() => undefined);
-  }, [client, gameId, loadedId, analyses, status]);
+  }, [client, gameId, loadedId, analyses, openings, status]);
 }

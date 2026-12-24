@@ -200,9 +200,15 @@ const sanSchema = z.string().max(10);
 
 const accuracySchema = z.number().min(0).max(100);
 
+const countsSchema = z.record(z.string().max(20), z.number().int().min(0));
+
 const saveAnalysisBodySchema = z.object({
   accuracy: z
-    .object({ white: accuracySchema, black: accuracySchema })
+    .object({
+      white: accuracySchema,
+      black: accuracySchema,
+      counts: z.object({ white: countsSchema, black: countsSchema }).optional(),
+    })
     .nullable()
     .default(null),
   positions: z

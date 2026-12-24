@@ -1,11 +1,11 @@
 # ChessLab — Plano de Execução
 
 **Atualizado em:** 2026-12-24
-**Estado atual:** M1–M5 e M7 (classificação de lances) concluídas. A M6 está
-adiada a pedido, mas a análise do navegador já é salva (ADR-044). A M8 (Chess
-Coach) tem as fatias A e B entregues e conferidas, e a importação de PGN está completa. A M11 (linhas
-alternativas no review) está concluída na versão enxuta (ADR-038). A M10
-(contas, ADR-039) está concluída e conferida.
+**Estado atual:** M1–M5, M7, M8, M10 e M11 concluídas. A M9 (Player Analytics)
+tem as fatias A e B (qualidade dos lances, ADR-048) e o perfil (ADR-046),
+conferidos na tela. A M6 está adiada a pedido, mas a análise do navegador já
+é salva (ADR-044). A importação de PGN está completa, e a tela de jogo foi
+reorganizada, com desistência (ADR-047).
 
 Este documento é o **mapa de execução**: o que já está pronto, o que está
 pendente e qual é o próximo passo, feature por feature.
@@ -35,8 +35,8 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 | **M5**  | Review no navegador           | 3                   | ✅ concluída |
 | **M6**  | Análise no servidor           | 3                   | ⬜ adiada    |
 | **M7**  | Classificação de lances       | 4                   | ✅ concluída |
-| **M8**  | Chess Coach (explicações)     | 4                   | 🟡 fatia A   |
-| **M9**  | Player Analytics              | 5                   | 🟡 fatia A   |
+| **M8**  | Chess Coach (explicações)     | 4                   | ✅ concluída |
+| **M9**  | Player Analytics              | 5                   | 🟡 fatia B   |
 | **M10** | Autenticação e contas         | 6 (antecipada)      | ✅ concluída |
 | **M11** | Linhas alternativas no review | 3                   | ✅ concluída |
 
@@ -45,8 +45,8 @@ Os outros documentos têm papéis distintos e não devem ser duplicados aqui:
 (`game-review`, `move-classification`, `chess-coach`, `shared`) nascem junto com
 o código que os justifica (ADR-007).
 
-**Sinal de saúde atual:** `pnpm test` → 36 arquivos / 675 testes passando, mais
-23 pulados (a suíte de contrato do repositório Drizzle, que só roda com
+**Sinal de saúde atual:** `pnpm test` → 42 arquivos / 736 testes passando, mais
+24 pulados (a suíte de contrato do repositório Drizzle, que só roda com
 `DATABASE_TEST_URL` definida — ADR-014). `pnpm typecheck`, `pnpm lint`,
 `pnpm format:check` e `pnpm --filter @chesslab/web build` fazem parte do ciclo.
 
@@ -100,8 +100,8 @@ quando a milestone vizinha tocar o mesmo código.
 
 # 4. Milestones: passo a passo
 
-A M3 fica aqui com seus passos marcados (é o detalhamento que o §2 resume); as
-seguintes são o plano propriamente dito.
+Milestones concluídas ficam resumidas; o passo a passo detalhado é só das que
+ainda têm pendência ou foram entregues depois da M5.
 
 ## 4.1 a 4.3. M3, M4 e M5 ✅ **concluídas e verificadas**
 
@@ -144,7 +144,7 @@ análise persistida. Só faz sentido depois que a M5 provou o formato do dado.
 com a partida e restaurada ao abri-la.
 
 1. [x] Tabela `game_analyses` e `GET`/`PUT /games/:id/analysis`
-2. [ ] Conferir na tela: analisar, dar F5 e reabrir pelo histórico
+2. [x] Conferir na tela: analisar, dar F5 e reabrir pelo histórico
 
 ## 4.5. M7 — Classificação de lances ✅ **concluída**
 
@@ -190,7 +190,9 @@ entra de graça. Consulta em `openingBook.ts`, carregamento em
 
 Atualizar a base é manual e raro: `node apps/web/scripts/generate-openings.mjs`.
 
-## 4.6. M8 — Chess Coach
+## 4.6. M8 — Chess Coach ✅ **concluída**
+
+Os itens 5 e 6 do fim da seção são opcionais e não seguram a milestone.
 
 ### Fatia A — Uma frase por lance ruim (ADR-036)
 
@@ -221,18 +223,21 @@ Atualizar a base é manual e raro: `node apps/web/scripts/generate-openings.mjs`
 1. [x] Vitórias, empates e derrotas, por cor e por controle de tempo (`#/estatisticas`)
 2. [x] Conferir na tela, com partidas reais
 
-### Depois, se a tela for útil (pede análise persistida)
+### Fatia B — Qualidade dos lances (ADR-048)
 
-1. [ ] Agregações: precisão média, distribuição de classificações, erros mais frequentes
-2. [ ] Desempenho por fase do jogo
-3. [ ] Dashboard do jogador, histórico de partidas e de análises
-4. [ ] Identificação de padrões de erro e recomendações de treinamento
+1. [x] Precisão média, distribuição de classificações e erros por partida no perfil
+2. [x] Conferir na tela: reabrir partidas já analisadas e olhar o perfil
+
+### Depois, se fizer falta
+
+1. [ ] Desempenho por fase do jogo
+2. [ ] Padrões de erro por tipo (garfo, peça sem defesa) e recomendações de treinamento
 
 ### Perfil (ADR-046)
 
 1. [x] Selo de origem e de análise com precisão no histórico
 2. [x] Tela `#/perfil`: conta, números, gráficos e últimas partidas
-3. [ ] Conferir na tela
+3. [x] Conferir na tela
 
 ## 4.8. M10 — Autenticação e contas ✅ **concluída e verificada**
 
