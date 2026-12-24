@@ -201,7 +201,7 @@ export interface GameViewProps {
   client: ApiClient;
   /** Navega para a tela de historico de partidas (ver `App.tsx`, ADR-015). */
   onOpenHistory(): void;
-  onOpenAccount(): void;
+  onOpenProfile(): void;
   /** Sem conta se joga, mas nada vai para o servidor (ADR-039). */
   signedIn: boolean;
 }
@@ -209,7 +209,7 @@ export interface GameViewProps {
 export function GameView({
   client,
   onOpenHistory,
-  onOpenAccount,
+  onOpenProfile,
   signedIn,
 }: GameViewProps) {
   const game = useChessGame();
@@ -881,8 +881,8 @@ export function GameView({
           <button type="button" className="history-link" onClick={onOpenHistory}>
             Partidas salvas
           </button>
-          <button type="button" className="history-link" onClick={onOpenAccount}>
-            {signedIn ? 'Conta' : 'Entrar para salvar'}
+          <button type="button" className="history-link" onClick={onOpenProfile}>
+            {signedIn ? 'Perfil' : 'Entrar para salvar'}
           </button>
           <span>
             {[apiStatusText(apiStatus), persistenceStatusText(persistence.status)]

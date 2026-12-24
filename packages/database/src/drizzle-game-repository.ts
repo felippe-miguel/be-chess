@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { and, asc, desc, eq, gt, gte, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull } from 'drizzle-orm';
 import type {
   ClockState,
   EngineMetadata,
@@ -25,6 +25,7 @@ import type { Game, GameMove } from './schema.js';
 import type {
   Account,
   AccountRepository,
+  AnalysisAccuracy,
   AppendMoveResult,
   GameRepository,
 } from './repository.js';
@@ -500,15 +501,31 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
       .where(eq(games.id, id));
   }
 
-  async saveAnalysis(id: GameId, positions: unknown): Promise<void> {
+  async saveAnalysis(
+    id: GameId,
+    positions: unknown,
+    accuracy: AnalysisAccuracy | null,
+  ): Promise<void> {
     const updatedAt = new Date();
     await this.db
       .insert(gameAnalyses)
-      .values({ gameId: id, positions, updatedAt })
+      .values({ gameId: id, positions, accuracy, updatedAt })
       .onConflictDoUpdate({
         target: gameAnalyses.gameId,
-        set: { positions, updatedAt },
+        set: { positions, accuracy, updatedAt },
       });
+  }
+
+  async findAccuracies(ids: readonly GameId[]): Promise<Map<GameId, AnalysisAccuracy>> {
+    const rows = await this.db
+      .select({ gameId: gameAnalyses.gameId, accuracy: gameAnalyses.accuracy })
+      .from(gameAnalyses)
+      .where(inArray(gameAnalyses.gameId, [...ids]));
+    return new Map(
+      rows.flatMap((row) =>
+        row.accuracy === null ? [] : [[row.gameId, row.accuracy] as const],
+      ),
+    );
   }
 
   async findAnalysis(id: GameId): Promise<unknown> {

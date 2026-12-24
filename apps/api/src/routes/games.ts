@@ -197,7 +197,13 @@ const truncateMovesQuerySchema = z.object({
 const uciSchema = z.string().max(5);
 const sanSchema = z.string().max(10);
 
+const accuracySchema = z.number().min(0).max(100);
+
 const saveAnalysisBodySchema = z.object({
+  accuracy: z
+    .object({ white: accuracySchema, black: accuracySchema })
+    .nullable()
+    .default(null),
   positions: z
     .array(
       z.object({
@@ -275,7 +281,14 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
       offset: query.offset,
     });
 
-    return { games: games.map(toGameDto) };
+    const accuracies = await repository.findAccuracies(games.map((game) => game.id));
+
+    return {
+      games: games.map((game) => ({
+        ...toGameDto(game),
+        accuracy: accuracies.get(game.id) ?? null,
+      })),
+    };
   });
 
   fastify.get<{ Params: GameIdParams }>('/games/:id', async (request, reply) => {
@@ -443,7 +456,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
   fastify.put<{ Params: GameIdParams }>('/games/:id/analysis', async (request, reply) => {
     await requireGame(request, request.params.id);
     const body = parseOrThrow(saveAnalysisBodySchema, request.body);
-    await repository.saveAnalysis(request.params.id, body.positions);
+    await repository.saveAnalysis(request.params.id, body.positions, body.accuracy);
     reply.status(204);
     return null;
   });

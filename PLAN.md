@@ -228,6 +228,12 @@ Atualizar a base é manual e raro: `node apps/web/scripts/generate-openings.mjs`
 3. [ ] Dashboard do jogador, histórico de partidas e de análises
 4. [ ] Identificação de padrões de erro e recomendações de treinamento
 
+### Perfil (ADR-046)
+
+1. [x] Selo de origem e de análise com precisão no histórico
+2. [x] Tela `#/perfil`: conta, números, gráficos e últimas partidas
+3. [ ] Conferir na tela
+
 ## 4.8. M10 — Autenticação e contas ✅ **concluída e verificada**
 
 **Objetivo.** Trocar o `x-player-id` por identidade de verdade, para que o

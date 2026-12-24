@@ -614,6 +614,22 @@ describe('games routes — analise salva', () => {
     expect((await get()).json()).toEqual({ positions: [position] });
   });
 
+  it('a listagem traz a precisao da analise completa', async () => {
+    const list = () =>
+      app.inject({ method: 'GET', url: '/api/v1/games', headers: { cookie } });
+    expect((await list()).json().games[0].accuracy).toBeNull();
+
+    const accuracy = { white: 88.2, black: 71 };
+    await app.inject({
+      method: 'PUT',
+      url,
+      headers: { cookie },
+      payload: { positions: [position], accuracy },
+    });
+
+    expect((await list()).json().games[0].accuracy).toEqual(accuracy);
+  });
+
   it('400 para posicao fora do formato', async () => {
     expect((await put([{ ply: 0 }])).statusCode).toBe(400);
   });

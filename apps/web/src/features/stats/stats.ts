@@ -3,6 +3,7 @@
  * em Node (ADR-008).
  */
 import type { GameDto } from '../../services/api.js';
+import { playedAt } from '../history/gameOrigin.js';
 
 export interface Tally {
   readonly label: string;
@@ -105,4 +106,27 @@ export function computeStats(games: readonly GameDto[], myName: string | null): 
       ),
     ),
   };
+}
+
+export interface AccuracyPoint {
+  readonly id: string;
+  readonly playedAt: string;
+  readonly accuracy: number;
+}
+
+/** A sua precisao em cada partida analisada, da mais antiga para a mais nova. */
+export function accuracyHistory(
+  games: readonly GameDto[],
+  myName: string | null,
+): readonly AccuracyPoint[] {
+  return games
+    .flatMap((game) => {
+      const color = ownColor(game, myName);
+      if (!game.accuracy || color === null) {
+        return [];
+      }
+      const accuracy = color === 'w' ? game.accuracy.white : game.accuracy.black;
+      return [{ id: game.id, playedAt: playedAt(game), accuracy }];
+    })
+    .sort((a, b) => Date.parse(a.playedAt) - Date.parse(b.playedAt));
 }

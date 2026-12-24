@@ -1,0 +1,1 @@
+ALTER TABLE "game_analyses" ADD COLUMN "accuracy" jsonb;

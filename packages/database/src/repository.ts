@@ -24,6 +24,12 @@ import type {
 export type AppendMoveResult =
   { ok: true; move: MoveRecord } | { ok: false; reason: 'ply_conflict' };
 
+/** Precisao de cada lado numa analise completa, calculada no front. */
+export interface AnalysisAccuracy {
+  white: number;
+  black: number;
+}
+
 /** Jogador com conta, como a API o expoe. */
 export interface Account {
   id: PlayerId;
@@ -109,7 +115,14 @@ export interface GameRepository {
   updateState(id: GameId, state: GameStateFields): Promise<void>;
 
   /** Grava a analise da partida, substituindo a anterior (ADR-044). */
-  saveAnalysis(id: GameId, positions: unknown): Promise<void>;
+  saveAnalysis(
+    id: GameId,
+    positions: unknown,
+    accuracy: AnalysisAccuracy | null,
+  ): Promise<void>;
+
+  /** Precisao das partidas de `ids` com analise completa; as demais ficam fora. */
+  findAccuracies(ids: readonly GameId[]): Promise<Map<GameId, AnalysisAccuracy>>;
 
   /** Analise gravada, ou `null`. O dono se confere antes, com `findGame`. */
   findAnalysis(id: GameId): Promise<unknown>;

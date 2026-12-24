@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { GameDto } from '../../services/api.js';
-import { computeStats, playerNames } from './stats.js';
+import { accuracyHistory, computeStats, playerNames } from './stats.js';
 
 function game(overrides: Partial<GameDto>): GameDto {
   return {
@@ -62,6 +62,37 @@ describe('computeStats', () => {
       null,
     );
     expect(stats.byTimeControl.map((row) => row.label)).toEqual(['3+2', 'Sem relógio']);
+  });
+});
+
+describe('accuracyHistory', () => {
+  it('takes your side of each analyzed game, oldest first', () => {
+    const accuracy = { white: 90, black: 60 };
+    const points = accuracyHistory(
+      [
+        game({
+          id: 'b',
+          playerColor: 'b',
+          accuracy,
+          createdAt: '2026-02-01',
+          sourcePgn: null,
+        }),
+        game({
+          id: 'a',
+          playerColor: 'w',
+          accuracy,
+          createdAt: '2026-01-01',
+          sourcePgn: null,
+        }),
+        game({ id: 'sem-analise', playerColor: 'w', sourcePgn: null }),
+        game({ id: 'hot-seat', accuracy, sourcePgn: null }),
+      ],
+      null,
+    );
+    expect(points.map((point) => [point.id, point.accuracy])).toEqual([
+      ['a', 90],
+      ['b', 60],
+    ]);
   });
 });
 

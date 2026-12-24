@@ -9,18 +9,14 @@ import { useEffect, useState } from 'react';
 
 import { readActiveGameId } from '../../services/activeGame.js';
 import type { ApiClient, GameDto } from '../../services/api.js';
-import {
-  describeOpponent,
-  describeResult,
-  formatPlayedAt,
-  removeGameRow,
-} from './historyRows.js';
+import { GameSummary } from './GameSummary.js';
+import { removeGameRow } from './historyRows.js';
 
 interface GamesHistoryViewProps {
   client: ApiClient;
   onOpenGame(id: string): void;
   onBack(): void;
-  onOpenStats(): void;
+  onOpenProfile(): void;
   /**
    * Chamado quando a partida excluida era a partida ativa. O `App` limpa o
    * id ativo do storage e remonta o `GameView`, para a tela de jogo nao
@@ -50,7 +46,7 @@ export function GamesHistoryView({
   client,
   onOpenGame,
   onBack,
-  onOpenStats,
+  onOpenProfile,
   onActiveGameDeleted,
 }: GamesHistoryViewProps) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
@@ -138,8 +134,8 @@ export function GamesHistoryView({
     <div className="history-view">
       <header className="history-header">
         <h2>Partidas salvas</h2>
-        <button type="button" onClick={onOpenStats}>
-          Estatísticas
+        <button type="button" onClick={onOpenProfile}>
+          Perfil
         </button>
         <button type="button" onClick={onBack}>
           Voltar ao jogo
@@ -171,11 +167,7 @@ export function GamesHistoryView({
                 className={isActive ? 'history-row history-row-active' : 'history-row'}
               >
                 <div className="history-row-info">
-                  <span className="history-row-date">
-                    {formatPlayedAt(game.createdAt)}
-                  </span>
-                  <span className="history-row-opponent">{describeOpponent(game)}</span>
-                  <span className="history-row-result">{describeResult(game)}</span>
+                  <GameSummary game={game} />
                   {isActive ? (
                     <span className="history-row-badge">Em andamento</span>
                   ) : null}

@@ -246,9 +246,6 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   dela ou excluí-la — inclusive a partida em andamento, com confirmação na
   própria linha. Excluir a partida em andamento devolve o tabuleiro a uma
   partida nova. A navegação é por hash, sem dependência de router (ADR-015).
-- **Estatísticas**: a partir da tela de partidas salvas, vitórias, empates e
-  derrotas por cor e por controle de tempo, contra o computador e nas partidas
-  importadas.
 - **Review da partida**: o botão "Analisar partida" avalia a partida inteira
   com o Stockfish em força máxima, em profundidade fixa, e mostra o gráfico de
   avaliação (chance de vitória das brancas, com os lances decisivos marcados), a perda média em centipeões de
@@ -260,6 +257,10 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   A análise roda **no próprio navegador** e, numa partida salva na sua conta, é
   gravada junto com ela (ADR-044): dar F5 ou reabrir pelo histórico não refaz
   o que já foi avaliado. Analisar no servidor é a M6.
+
+- **Perfil**: números, gráficos de resultado e de precisão e as últimas
+  partidas. No histórico, cada partida mostra a origem (Chess.com, Lichess) e,
+  se analisada, a precisão das brancas e das pretas.
 
 - **Linha alternativa**: na aba de review, volte a um lance (ou abra uma
   partida encerrada) e jogue outra coisa no tabuleiro, ou use o ▶ de um dos

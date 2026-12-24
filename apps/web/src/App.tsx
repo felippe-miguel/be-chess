@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { AccountView } from './features/account/AccountView.js';
 import { GamesHistoryView } from './features/history/GamesHistoryView.js';
-import { StatsView } from './features/stats/StatsView.js';
+import { ProfileView } from './features/profile/ProfileView.js';
 import { useHashRoute } from './features/navigation/useHashRoute.js';
 import { GameView } from './features/game/GameView.js';
 import { createApiClient, type AccountDto } from './services/api.js';
@@ -81,30 +81,37 @@ export function App() {
     return <p className="history-empty">Carregando...</p>;
   }
 
-  // Historico e estatisticas sao da conta: sem ela, caem na tela de entrar.
-  const needsAccount = route.name === 'history' || route.name === 'stats';
-  if (route.name === 'account' || (needsAccount && account === null)) {
+  // Historico e perfil sao da conta: sem ela, caem na tela de entrar.
+  if ((route.name === 'history' || route.name === 'profile') && account === null) {
     return (
       <AccountView
         client={client}
-        account={account}
         onSignedIn={(signedIn) => {
           setAccount(signedIn);
-          if (route.name === 'account') {
+          if (route.name === 'profile') {
             backToGame();
           }
-        }}
-        onSignedOut={() => {
-          clearActiveGameId();
-          setAccount(null);
         }}
         onBack={backToGame}
       />
     );
   }
 
-  if (route.name === 'stats') {
-    return <StatsView client={client} onBack={openHistory} />;
+  if (route.name === 'profile' && account !== null) {
+    return (
+      <ProfileView
+        client={client}
+        account={account}
+        onSignedOut={() => {
+          clearActiveGameId();
+          setAccount(null);
+          backToGame();
+        }}
+        onOpenGame={openSavedGame}
+        onOpenHistory={openHistory}
+        onBack={backToGame}
+      />
+    );
   }
 
   if (route.name === 'history') {
@@ -113,8 +120,8 @@ export function App() {
         client={client}
         onOpenGame={openSavedGame}
         onBack={backToGame}
-        onOpenStats={() => {
-          navigate({ name: 'stats' });
+        onOpenProfile={() => {
+          navigate({ name: 'profile' });
         }}
         onActiveGameDeleted={handleActiveGameDeleted}
       />
@@ -127,8 +134,8 @@ export function App() {
       client={client}
       signedIn={account !== null}
       onOpenHistory={openHistory}
-      onOpenAccount={() => {
-        navigate({ name: 'account' });
+      onOpenProfile={() => {
+        navigate({ name: 'profile' });
       }}
     />
   );

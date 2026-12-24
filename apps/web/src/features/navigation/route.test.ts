@@ -57,6 +57,12 @@ describe('parseRoute', () => {
   });
 });
 
+describe('rotas antigas', () => {
+  it.each(['#/conta', '#/estatisticas'])('%s cai no perfil', (hash) => {
+    expect(parseRoute(hash)).toEqual({ name: 'profile' });
+  });
+});
+
 describe('routeToHash', () => {
   it('produces "#/" for the game route', () => {
     expect(routeToHash({ name: 'game' })).toBe('#/');
@@ -77,7 +83,7 @@ describe('round-trip parseRoute(routeToHash(route))', () => {
   const routes: Route[] = [
     { name: 'game' },
     { name: 'history' },
-    { name: 'account' },
+    { name: 'profile' },
     { name: 'savedGame', id: 'abc-123' },
     { name: 'savedGame', id: 'id com espaco & caracteres/estranhos' },
   ];
