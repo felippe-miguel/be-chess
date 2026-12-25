@@ -14,6 +14,7 @@
 import { findLevel } from '@chesslab/chess-engine';
 
 import type { GameDto, GameOutcomeDto } from '../../services/api.js';
+import { opponentName } from '../online/onlineSync.js';
 
 /** "alice × bob" numa partida importada, ou null se o PGN nao trazia nomes. */
 export function describePlayers(
@@ -30,6 +31,10 @@ export function describePlayers(
  * do ladder>", com fallback por Elo.
  */
 export function describeOpponent(game: GameDto): string {
+  if (game.opponentType === 'online') {
+    const name = opponentName(game);
+    return name === null ? 'Online' : `Online — ${name}`;
+  }
   const players = describePlayers(game);
   if (players !== null) {
     return players;
@@ -58,13 +63,28 @@ export function describeDeclaredResult(result: GameOutcomeDto): string {
   return result === '1-0' ? 'Vitória das brancas' : 'Vitória das pretas';
 }
 
-/** Texto em portugues do desfecho da partida, cobrindo os 5 `GameOverReason`. */
+/**
+ * A online em andamento ou encerrada e tambem do adversario: o servidor nao
+ * deixa excluir.
+ */
+export function canDeleteGame(game: Pick<GameDto, 'opponentType' | 'status'>): boolean {
+  return (
+    game.opponentType !== 'online' ||
+    game.status === 'waiting' ||
+    game.status === 'abandoned'
+  );
+}
+
+/** Texto em portugues do desfecho da partida. */
 export function describeResult(game: GameDto): string {
+  if (game.status === 'waiting') {
+    return 'Aguardando adversário';
+  }
   if (game.status === 'in_progress') {
     return 'Em andamento';
   }
   if (game.status === 'abandoned') {
-    return 'Abandonada';
+    return game.opponentType === 'online' ? 'Cancelada' : 'Abandonada';
   }
   if (game.result === null) {
     return 'Finalizada';
@@ -72,15 +92,20 @@ export function describeResult(game: GameDto): string {
   if (game.resultReason === null) {
     return describeDeclaredResult(game.result);
   }
-  if (game.resultReason === 'checkmate') {
-    const winner = game.result === '1-0' ? 'brancas' : 'pretas';
-    return `Vitória das ${winner} (xeque-mate)`;
-  }
-  // `GameDto.resultReason` e tipado como `string` (espelha o JSON da API,
-  // ver `services/api.ts`), nao o literal `GameOverReason` de `chess-core` —
-  // por isso o `default` abaixo e um fallback defensivo, nao uma checagem
-  // de exaustividade em tipo.
+  const winner = game.result === '1-0' ? 'brancas' : 'pretas';
   switch (game.resultReason) {
+    case 'checkmate':
+      return `Vitória das ${winner} (xeque-mate)`;
+    case 'resignation':
+      return `Vitória das ${winner} (desistência)`;
+    case 'abandonment':
+      return `Vitória das ${winner} (abandono)`;
+    case 'timeout':
+      return game.result === '1/2-1/2'
+        ? 'Empate (tempo)'
+        : `Vitória das ${winner} (tempo)`;
+    case 'agreement':
+      return 'Empate (acordo)';
     case 'stalemate':
       return 'Empate (afogamento)';
     case 'insufficient_material':

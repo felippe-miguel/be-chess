@@ -54,7 +54,7 @@ export function AccountView({ client, onSignedIn, onBack }: AccountViewProps) {
       </header>
 
       <form className="account-card" onSubmit={handleSubmit}>
-        <p>Sem conta da para jogar, mas as partidas nao sao salvas.</p>
+        <p>Sem conta da para jogar, mas nao salvar partidas nem jogar online.</p>
         <label>
           E-mail
           <input

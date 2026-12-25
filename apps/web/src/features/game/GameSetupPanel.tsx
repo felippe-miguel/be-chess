@@ -4,31 +4,23 @@
  */
 import { STRENGTH_LEVELS } from '@chesslab/chess-engine';
 
-import type { TimeControlDto } from '../../services/api.js';
 import type { GameMode, HumanSide } from './gameMode.js';
+import {
+  isTimeControlPresetId,
+  resolveTimeControl,
+  TIME_CONTROL_IDS,
+  timeControlLabel,
+  describeTimeControl,
+  type TimeControlChoice,
+} from './timeControl.js';
 
-/** Id de preset de controle de tempo - "none" e o default (sem relogio). */
-export type TimeControlPresetId = 'none' | 'bullet' | 'blitz' | 'rapid';
+/** `online` so existe no painel: cria um convite e nao vira preferencia. */
+export type SetupMode = GameMode | 'online';
 
-/**
- * Presets oferecidos nesta milestone: bullet 1+0, blitz 3+2, rapida 10+0, e
- * "sem relogio" (default). Nao ha tempo customizado.
- */
-export const TIME_CONTROL_PRESETS: Record<
-  TimeControlPresetId,
-  { label: string; timeControl: TimeControlDto | null }
-> = {
-  none: { label: 'Sem relogio', timeControl: null },
-  bullet: { label: 'Bullet 1+0', timeControl: { initialMs: 60_000, incrementMs: 0 } },
-  blitz: { label: 'Blitz 3+2', timeControl: { initialMs: 180_000, incrementMs: 2_000 } },
-  rapid: { label: 'Rapida 10+0', timeControl: { initialMs: 600_000, incrementMs: 0 } },
-};
-
-export interface GameSetup {
-  mode: GameMode;
+export interface GameSetup extends TimeControlChoice {
+  mode: SetupMode;
   humanSide: HumanSide;
   levelId: string;
-  timeControlPresetId: TimeControlPresetId;
   liveReview: boolean;
   allowUndo: boolean;
 }
@@ -37,22 +29,33 @@ interface GameSetupPanelProps {
   value: GameSetup;
   onChange: (value: GameSetup) => void;
   onStart: () => void;
+  /** Convidar exige conta. */
+  signedIn: boolean;
+  onSignIn: () => void;
+  inviting: boolean;
+  inviteError: string | null;
 }
 
-function isGameMode(value: string): value is GameMode {
-  return value === 'hotseat' || value === 'vs-engine';
+function isSetupMode(value: string): value is SetupMode {
+  return value === 'hotseat' || value === 'vs-engine' || value === 'online';
 }
 
 function isHumanSide(value: string): value is HumanSide {
   return value === 'white' || value === 'black' || value === 'random';
 }
 
-function isTimeControlPresetId(value: string): value is TimeControlPresetId {
-  return value === 'none' || value === 'bullet' || value === 'blitz' || value === 'rapid';
-}
-
-export function GameSetupPanel({ value, onChange, onStart }: GameSetupPanelProps) {
+export function GameSetupPanel({
+  value,
+  onChange,
+  onStart,
+  signedIn,
+  onSignIn,
+  inviting,
+  inviteError,
+}: GameSetupPanelProps) {
   const { mode, humanSide, levelId, timeControlPresetId } = value;
+  const isOnline = mode === 'online';
+  const resolved = resolveTimeControl(value);
   const set = (patch: Partial<GameSetup>): void => {
     onChange({ ...value, ...patch });
   };
@@ -64,13 +67,14 @@ export function GameSetupPanel({ value, onChange, onStart }: GameSetupPanelProps
         <select
           value={mode}
           onChange={(event) => {
-            if (isGameMode(event.target.value)) {
+            if (isSetupMode(event.target.value)) {
               set({ mode: event.target.value });
             }
           }}
         >
           <option value="hotseat">Dois jogadores</option>
           <option value="vs-engine">Contra o computador</option>
+          <option value="online">Convidar jogador</option>
         </select>
       </label>
 
@@ -84,74 +88,123 @@ export function GameSetupPanel({ value, onChange, onStart }: GameSetupPanelProps
             }
           }}
         >
-          {Object.entries(TIME_CONTROL_PRESETS).map(([id, preset]) => (
+          {TIME_CONTROL_IDS.map((id) => (
             <option key={id} value={id}>
-              {preset.label}
+              {timeControlLabel(id)}
             </option>
           ))}
         </select>
       </label>
 
-      {mode === 'vs-engine' ? (
+      {timeControlPresetId === 'custom' ? (
         <>
           <label className="game-setup-field">
-            <span>Jogar de</span>
-            <select
-              value={humanSide}
+            <span>Minutos (0,25 a 180)</span>
+            <input
+              inputMode="decimal"
+              value={value.customMinutes}
               onChange={(event) => {
-                if (isHumanSide(event.target.value)) {
-                  set({ humanSide: event.target.value });
-                }
+                set({ customMinutes: event.target.value });
               }}
-            >
-              <option value="white">Brancas</option>
-              <option value="black">Pretas</option>
-              <option value="random">Aleatorio</option>
-            </select>
+            />
           </label>
-
           <label className="game-setup-field">
-            <span>Dificuldade</span>
-            <select
-              value={levelId}
+            <span>Incremento em segundos (0 a 180)</span>
+            <input
+              inputMode="numeric"
+              value={value.customIncrement}
               onChange={(event) => {
-                set({ levelId: event.target.value });
+                set({ customIncrement: event.target.value });
               }}
-            >
-              {STRENGTH_LEVELS.map((level) => (
-                <option key={level.id} value={level.id}>
-                  {level.label}
-                </option>
-              ))}
-            </select>
+            />
           </label>
+          <p className={resolved.ok ? 'panel-section-note' : 'history-row-error'}>
+            {resolved.ok ? describeTimeControl(resolved.timeControl) : resolved.error}
+          </p>
         </>
       ) : null}
 
-      <label className="review-toggle game-setup-toggle">
-        <input
-          type="checkbox"
-          checked={value.liveReview}
-          onChange={(event) => {
-            set({ liveReview: event.target.checked });
-          }}
-        />
-        Liberar review durante a partida
-      </label>
-      <label className="review-toggle game-setup-toggle">
-        <input
-          type="checkbox"
-          checked={value.allowUndo}
-          onChange={(event) => {
-            set({ allowUndo: event.target.checked });
-          }}
-        />
-        Permitir desfazer
-      </label>
+      {mode !== 'hotseat' ? (
+        <label className="game-setup-field">
+          <span>Jogar de</span>
+          <select
+            value={humanSide}
+            onChange={(event) => {
+              if (isHumanSide(event.target.value)) {
+                set({ humanSide: event.target.value });
+              }
+            }}
+          >
+            <option value="white">Brancas</option>
+            <option value="black">Pretas</option>
+            <option value="random">Aleatorio</option>
+          </select>
+        </label>
+      ) : null}
 
-      <button type="button" className="game-setup-start" onClick={onStart}>
-        Comecar partida
-      </button>
+      {mode === 'vs-engine' ? (
+        <label className="game-setup-field">
+          <span>Dificuldade</span>
+          <select
+            value={levelId}
+            onChange={(event) => {
+              set({ levelId: event.target.value });
+            }}
+          >
+            {STRENGTH_LEVELS.map((level) => (
+              <option key={level.id} value={level.id}>
+                {level.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+
+      {isOnline ? null : (
+        <>
+          <label className="review-toggle game-setup-toggle">
+            <input
+              type="checkbox"
+              checked={value.liveReview}
+              onChange={(event) => {
+                set({ liveReview: event.target.checked });
+              }}
+            />
+            Liberar review durante a partida
+          </label>
+          <label className="review-toggle game-setup-toggle">
+            <input
+              type="checkbox"
+              checked={value.allowUndo}
+              onChange={(event) => {
+                set({ allowUndo: event.target.checked });
+              }}
+            />
+            Permitir desfazer
+          </label>
+        </>
+      )}
+
+      {isOnline && !signedIn ? (
+        <>
+          <p className="panel-section-note">Entre na sua conta para convidar alguem.</p>
+          <button type="button" className="game-setup-start" onClick={onSignIn}>
+            Entrar
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          className="game-setup-start"
+          disabled={!resolved.ok || (isOnline && inviting)}
+          onClick={onStart}
+        >
+          {isOnline ? 'Criar convite' : 'Comecar partida'}
+        </button>
+      )}
+      {isOnline && inviteError !== null ? (
+        <p className="history-row-error">{inviteError}</p>
+      ) : null}
     </div>
   );
 }

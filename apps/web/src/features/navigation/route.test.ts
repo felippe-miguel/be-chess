@@ -85,6 +85,8 @@ describe('round-trip parseRoute(routeToHash(route))', () => {
     { name: 'history' },
     { name: 'profile' },
     { name: 'savedGame', id: 'abc-123' },
+    { name: 'online', id: 'abc-123' },
+    { name: 'invite', code: 'XyZ_9-a' },
     { name: 'savedGame', id: 'id com espaco & caracteres/estranhos' },
   ];
 

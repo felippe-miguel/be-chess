@@ -14,7 +14,8 @@ function readCurrentRoute(): Route {
 
 export interface UseHashRoute {
   route: Route;
-  navigate(route: Route): void;
+  /** `replace` e para redirecionamento: o "voltar" nao cai de novo nele. */
+  navigate(route: Route, options?: { replace?: boolean }): void;
 }
 
 export function useHashRoute(): UseHashRoute {
@@ -30,8 +31,12 @@ export function useHashRoute(): UseHashRoute {
     };
   }, []);
 
-  const navigate = useCallback((next: Route) => {
-    window.location.hash = routeToHash(next);
+  const navigate = useCallback((next: Route, options?: { replace?: boolean }) => {
+    if (options?.replace === true) {
+      window.location.replace(routeToHash(next));
+    } else {
+      window.location.hash = routeToHash(next);
+    }
   }, []);
 
   return { route, navigate };

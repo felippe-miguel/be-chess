@@ -158,7 +158,7 @@ export function ProfileView({
             </section>
           ) : (
             <p className="history-empty">
-              Nenhuma partida terminada contra o computador ou importada ainda.
+              Nenhuma partida terminada online, contra o computador ou importada ainda.
             </p>
           )}
 

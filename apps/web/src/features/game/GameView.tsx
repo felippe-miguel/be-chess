@@ -19,7 +19,12 @@ import type { Color, Fen, Uci } from '@chesslab/chess-core';
 import { findLevel, STRENGTH_LEVELS } from '@chesslab/chess-engine';
 import type { StrengthLevel } from '@chesslab/chess-engine';
 
-import type { ApiClient, CreateGameBody, PlayerColor } from '../../services/api.js';
+import {
+  ApiError,
+  type ApiClient,
+  type CreateGameBody,
+  type TimeControlDto,
+} from '../../services/api.js';
 import {
   readGameRules,
   readPreferences,
@@ -33,23 +38,20 @@ import { useEngineOpponent } from '../engine/useEngineOpponent.js';
 import { BoardPanel } from './BoardPanel.js';
 import type { ApiStatus } from './bootPersistence.js';
 import { decideBoot } from './bootPersistence.js';
-import {
-  acceptsMoveNow,
-  describeMissingClock,
-  describeTimeout,
-  flaggedColorFromResult,
-} from './clockDisplay.js';
+import { acceptsMoveNow, describeMissingClock } from './clockDisplay.js';
 import { MoveNavigation } from './MoveNavigation.js';
 import { useHistoryKeys } from './useHistoryKeys.js';
-import { GameSetupPanel, TIME_CONTROL_PRESETS } from './GameSetupPanel.js';
-import type { GameSetup, TimeControlPresetId } from './GameSetupPanel.js';
+import { GameSetupPanel } from './GameSetupPanel.js';
+import type { GameSetup } from './GameSetupPanel.js';
+import { describeEnd, endedOffBoard } from './gameResult.js';
+import { choiceForTimeControl, resolveTimeControl } from './timeControl.js';
+import { opensInOnlineView } from '../online/onlineSync.js';
 import { GameStatus } from './GameStatus.js';
 import type { GameMode, HumanSide } from './gameMode.js';
 import { isHumanColor, resolveHumanColor } from './gameMode.js';
 import type { PersistenceStatus } from './useGamePersistence.js';
 import { useGamePersistence } from './useGamePersistence.js';
 import { useGameClock } from './useGameClock.js';
-import { describeDeclaredResult } from '../history/historyRows.js';
 import { PlayerBar } from './PlayerBar.js';
 import { clockAtPly } from './material.js';
 import { boardOverlay } from '../review/boardOverlay.js';
@@ -58,6 +60,7 @@ import { EvalBar } from '../review/EvalBar.js';
 import { ReviewPanel, type MoveAtPly } from '../review/ReviewPanel.js';
 import { evalBarReading } from '../review/reviewModel.js';
 import { useGameReview } from '../review/useGameReview.js';
+import { AnalysisSource } from '../review/AnalysisSource.js';
 import { useSavedAnalysis } from '../review/useSavedAnalysis.js';
 import { useVariation } from '../review/useVariation.js';
 import { useVariationAnalysis } from '../review/useVariationAnalysis.js';
@@ -163,9 +166,8 @@ function buildCreateGameBody(
   gameMode: GameMode,
   humanColor: Color,
   level: StrengthLevel,
-  timeControlPresetId: TimeControlPresetId,
+  timeControl: TimeControlDto | null,
 ): CreateGameBody {
-  const timeControl = TIME_CONTROL_PRESETS[timeControlPresetId].timeControl;
   if (gameMode !== 'vs-engine') {
     return { opponentType: 'human', timeControl };
   }
@@ -181,27 +183,6 @@ function buildCreateGameBody(
   };
 }
 
-/**
- * Preset cujo `timeControl` bate exatamente com o da partida retomada, para
- * a selecao do `GameSetupPanel` refletir o que o servidor diz - ou `'none'`
- * quando nao ha relogio ou o controle de tempo nao corresponde a nenhum dos
- * quatro presets (nao ha tempo customizado nesta milestone; se isso
- * acontecer e porque a partida veio de outro caminho, ex. import de PGN).
- */
-function presetIdForTimeControl(
-  timeControl: CreateGameBody['timeControl'],
-): TimeControlPresetId {
-  if (timeControl === null || timeControl === undefined) {
-    return 'none';
-  }
-  const match = Object.entries(TIME_CONTROL_PRESETS).find(
-    ([, preset]) =>
-      preset.timeControl?.initialMs === timeControl.initialMs &&
-      preset.timeControl?.incrementMs === timeControl.incrementMs,
-  );
-  return (match?.[0] as TimeControlPresetId | undefined) ?? 'none';
-}
-
 export interface GameViewProps {
   client: ApiClient;
   /** Navega para a tela de historico de partidas (ver `App.tsx`, ADR-015). */
@@ -209,6 +190,8 @@ export interface GameViewProps {
   onOpenProfile(): void;
   /** Sem conta se joga, mas nada vai para o servidor (ADR-039). */
   signedIn: boolean;
+  accountId: string | null;
+  onOpenOnline(id: string): void;
 }
 
 export function GameView({
@@ -216,6 +199,8 @@ export function GameView({
   onOpenHistory,
   onOpenProfile,
   signedIn,
+  accountId,
+  onOpenOnline,
 }: GameViewProps) {
   const game = useChessGame();
   const apiStatus = useApiHealth();
@@ -250,21 +235,17 @@ export function GameView({
     mode: initialPreferences?.mode ?? 'hotseat',
     humanSide: initialPreferences?.humanSide ?? 'white',
     levelId: initialPreferences?.levelId ?? DEFAULT_LEVEL_ID,
-    timeControlPresetId: 'none',
+    ...choiceForTimeControl(null),
     liveReview: initialPreferences?.liveReview ?? false,
     allowUndo: initialPreferences?.allowUndo ?? true,
   }));
   // "Sem relogio" e o default desta milestone - nao ha preferencia gravada
   // para controle de tempo (ver `GameSetupPanel.tsx`).
-  const [timeControlPresetId, setTimeControlPresetId] =
-    useState<TimeControlPresetId>('none');
-  // Cor que ficou sem tempo, confirmada pelo servidor (`POST
-  // .../timeout`). So preenchido pelo fim de partida por tempo - um fim por
-  // xeque-mate/afogamento continua vindo do `snapshot` local de sempre (ver
-  // `GameStatus.tsx`).
-  const [timedOutColor, setTimedOutColor] = useState<PlayerColor | null>(null);
-  // Desistencia vivida nesta sessao; depois do F5 ela volta como
-  // `declaredResult`, e sem partida salva so existe aqui.
+  const [wantsClock, setWantsClock] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  // Desistencia vivida nesta sessao; depois do F5 ela volta do servidor, e sem
+  // partida salva so existe aqui.
   const [resignedColor, setResignedColor] = useState<Color | null>(null);
   // Incrementado em toda operacao que invalida uma busca em andamento, para
   // que o resultado de uma busca superada nunca seja aplicado por engano
@@ -302,34 +283,23 @@ export function GameView({
   const persistenceRef = useRef(persistence);
   persistenceRef.current = persistence;
 
-  // Verdadeiro tambem ao retomar (F5) uma partida que ja tinha acabado por
-  // tempo antes do boot - nao so na queda de bandeira vivida nesta sessao.
-  const remotelyFinishedByTimeout =
-    persistence.remoteGame?.status === 'finished' &&
-    persistence.remoteGame.resultReason === 'timeout';
+  // Fim que so o servidor conhece: tempo, desistencia, acordo, abandono ou o
+  // resultado declarado num PGN importado. A posicao ainda tem lances, mas a
+  // partida ja tem resultado.
+  const { remoteGame } = persistence;
+  const serverEnded = endedOffBoard(remoteGame);
+  // Partida online so chega aqui encerrada, para analise.
+  const isOnline = remoteGame?.opponentType === 'online';
 
-  // PGN importado de partida que acabou por abandono, acordo ou tempo: a posicao
-  // ainda tem lances, mas a partida ja tem resultado.
-  const declaredResult =
-    persistence.remoteGame?.status === 'finished' &&
-    persistence.remoteGame.resultReason === null
-      ? persistence.remoteGame.result
-      : null;
-
-  // Se a engine falhou ao carregar, ou a partida acabou por tempo, a
-  // interacao se comporta como hot-seat (tabuleiro nao trava, mas tambem
-  // nao joga mais nada) em vez de travar - mesmo mecanismo de robustez para
-  // os dois casos.
-  const effectiveMode: GameMode =
-    engineStatus === 'failed' || remotelyFinishedByTimeout ? 'hotseat' : mode;
+  // Se a engine falhou ao carregar, a interacao se comporta como hot-seat
+  // (tabuleiro nao trava).
+  const effectiveMode: GameMode = engineStatus === 'failed' ? 'hotseat' : mode;
 
   // Enquanto a retomada esta em curso, a engine fica desligada (modo
   // hot-seat efetivo) para nao pensar nem jogar sobre uma posicao que ainda
   // vai ser substituida por `loadHistory`.
   const engineOpponentMode: GameMode =
-    resuming || resignedColor !== null || declaredResult !== null
-      ? 'hotseat'
-      : effectiveMode;
+    resuming || resignedColor !== null || serverEnded ? 'hotseat' : effectiveMode;
 
   const { thinking, stopSearch } = useEngineOpponent({
     mode: engineOpponentMode,
@@ -344,11 +314,10 @@ export function GameView({
   const stopSearchRef = useRef(stopSearch);
   stopSearchRef.current = stopSearch;
 
-  async function handleClockFlag(flaggedColor: PlayerColor): Promise<boolean> {
+  async function handleClockFlag(): Promise<boolean> {
     const confirmed = await persistenceRef.current.claimTimeout();
     if (confirmed) {
       stopSearchRef.current();
-      setTimedOutColor(flaggedColor);
     }
     return confirmed;
   }
@@ -370,7 +339,8 @@ export function GameView({
     history: game.history,
     viewPly: game.viewPly,
   });
-  useSavedAnalysis(client, persistence.gameId, review);
+  const saved = useSavedAnalysis(client, persistence.gameId, accountId, review);
+  const viewingOther = saved.source === 'other';
 
   // Preview do melhor lance no tabuleiro. Ligado por default: quem roda o
   // review quer justamente ver a alternativa. O estado mora aqui porque o
@@ -419,22 +389,6 @@ export function GameView({
   );
   const branchAnalysis = trunkAnalysis ?? explored.analysis;
 
-  // `describeTimeout` precisa de uma cor concreta. Na queda vivida nesta
-  // sessao ela vem de `handleClockFlag`; ao retomar (F5) uma partida ja
-  // encerrada por tempo, vem do `result` que o servidor persistiu.
-  const flaggedColor =
-    timedOutColor ??
-    (remotelyFinishedByTimeout
-      ? flaggedColorFromResult(persistence.remoteGame?.result ?? null)
-      : null);
-
-  const timeoutOutcome =
-    flaggedColor !== null
-      ? describeTimeout(flaggedColor)
-      : remotelyFinishedByTimeout
-        ? 'Tempo esgotado! Partida encerrada por tempo.'
-        : null;
-
   // No fim de uma partida em andamento o lance e de verdade; em qualquer outra
   // posicao do review, ele abre uma linha alternativa.
   const resignOutcome =
@@ -443,10 +397,13 @@ export function GameView({
       : resignedColor === 'w'
         ? 'As brancas desistiram. Vitoria das pretas.'
         : 'As pretas desistiram. Vitoria das brancas.';
+  const serverOutcome =
+    serverEnded && remoteGame !== null
+      ? describeEnd(remoteGame.result, remoteGame.resultReason)
+      : null;
   // Fim que o tabuleiro nao mostra: nem lance novo nem desfazer.
-  const endedOffBoard =
-    resignOutcome !== null || timeoutOutcome !== null || declaredResult !== null;
-  const isFinished = game.snapshot.isGameOver || endedOffBoard;
+  const offBoard = serverEnded || resignOutcome !== null;
+  const isFinished = game.snapshot.isGameOver || offBoard || isOnline;
   const reviewUnlocked = rules.liveReview || isFinished;
   const activeTab: SideTabId = sideTab === 'review' && !reviewUnlocked ? 'game' : sideTab;
 
@@ -587,8 +544,14 @@ export function GameView({
         setHumanColor(nextHumanColor);
         applyRules(setup);
         void persistenceRef.current.startGame(
-          buildCreateGameBody(mode, nextHumanColor, level, timeControlPresetId),
+          buildCreateGameBody(mode, nextHumanColor, level, null),
         );
+      } else if (opensInOnlineView(resumed.game)) {
+        onOpenOnline(resumed.game.id);
+        return;
+      } else if (resumed.game.opponentType === 'online') {
+        setMode('hotseat');
+        game.setOrientation(resumed.game.playerColor === 'b' ? 'black' : 'white');
       } else {
         const resumedMode: GameMode =
           resumed.game.opponentType === 'engine' ? 'vs-engine' : 'hotseat';
@@ -603,7 +566,7 @@ export function GameView({
             setLevelId(resumedLevel.id);
           }
         }
-        setTimeControlPresetId(presetIdForTimeControl(resumed.game.timeControl));
+        setWantsClock(resumed.game.timeControl !== null);
         const { playerColor } = resumed.game;
         setSetup((current) => ({
           ...current,
@@ -616,7 +579,7 @@ export function GameView({
                 ? 'white'
                 : 'black',
           levelId: findLevel(resumed.game.engine?.level ?? '')?.id ?? current.levelId,
-          timeControlPresetId: presetIdForTimeControl(resumed.game.timeControl),
+          ...choiceForTimeControl(resumed.game.timeControl),
         }));
       }
       setResuming(false);
@@ -630,7 +593,44 @@ export function GameView({
     writeGameRules(next);
   }
 
+  /** Nao mexe no tabuleiro nem na partida ativa: a local continua retomavel. */
+  function createInvite(timeControl: TimeControlDto | null): void {
+    setInviting(true);
+    setInviteError(null);
+    client
+      .createGame({
+        opponentType: 'online',
+        playerColor: resolveHumanColor(setup.humanSide),
+        engine: null,
+        timeControl,
+      })
+      .then(
+        (created) => {
+          onOpenOnline(created.game.id);
+        },
+        (failure: unknown) => {
+          setInviting(false);
+          setInviteError(
+            failure instanceof ApiError
+              ? failure.message
+              : 'Nao foi possivel criar o convite.',
+          );
+        },
+      );
+  }
+
   function startNewGame(): void {
+    const resolved = resolveTimeControl(setup);
+    if (!resolved.ok) {
+      return;
+    }
+    if (setup.mode === 'online') {
+      createInvite(resolved.timeControl);
+      return;
+    }
+    if (isOnline) {
+      game.setOrientation('white');
+    }
     bootHandledRef.current = true;
     userStartedRef.current = true;
     setResuming(false);
@@ -640,9 +640,8 @@ export function GameView({
     setMode(setup.mode);
     setHumanSide(setup.humanSide);
     setLevelId(setup.levelId);
-    setTimeControlPresetId(setup.timeControlPresetId);
+    setWantsClock(resolved.timeControl !== null);
     applyRules(setup);
-    setTimedOutColor(null);
     setResignedColor(null);
     const nextHumanColor = resolveHumanColor(setup.humanSide);
     setHumanColor(nextHumanColor);
@@ -665,7 +664,7 @@ export function GameView({
         setup.mode,
         nextHumanColor,
         findLevel(setup.levelId) ?? level,
-        setup.timeControlPresetId,
+        resolved.timeControl,
       ),
     );
   }
@@ -681,10 +680,9 @@ export function GameView({
     stopSearch();
     // Sem o hot-seat a engine responderia ao ultimo lance da partida importada.
     setMode('hotseat');
-    setTimeControlPresetId('none');
+    setWantsClock(false);
     // Partida importada e para estudar: review e desfazer liberados.
     applyRules({ liveReview: true, allowUndo: true });
-    setTimedOutColor(null);
     setResignedColor(null);
     setGeneration((value) => value + 1);
     void persistenceRef.current.importGame(pgn);
@@ -717,15 +715,9 @@ export function GameView({
     if (resuming) {
       return false;
     }
-    // Fim por tempo ou declarado no PGN e autoridade do servidor: mesmo que o tabuleiro local
-    // nao ache a partida terminada (sem xeque-mate/afogamento), nenhum
-    // lance novo e aceito depois dele.
-    if (
-      timedOutColor !== null ||
-      resignedColor !== null ||
-      remotelyFinishedByTimeout ||
-      declaredResult !== null
-    ) {
+    // Fim decidido no servidor vale mesmo que o tabuleiro local nao ache a
+    // partida terminada: nenhum lance novo depois dele.
+    if (offBoard || isOnline) {
       return false;
     }
     // Partida cronometrada nao joga offline nem adiantada: ver
@@ -768,9 +760,13 @@ export function GameView({
     );
   }
 
-  const loserByRule = resignedColor ?? flaggedColor;
-  const exportResult =
-    loserByRule === null ? declaredResult : loserByRule === 'w' ? '0-1' : '1-0';
+  const exportResult = serverEnded
+    ? (remoteGame?.result ?? null)
+    : resignedColor === null
+      ? null
+      : resignedColor === 'w'
+        ? '0-1'
+        : '1-0';
   // Memorizado porque o relogio renderiza a tela dez vezes por segundo.
   const pgnText = useMemo(() => {
     const engineSide = mode === 'vs-engine' ? (humanColor === 'w' ? 'b' : 'w') : null;
@@ -865,15 +861,7 @@ export function GameView({
           goToLive={game.last}
           canExplore={canExplore}
           onExitVariation={branch === null ? null : variation.exit}
-          remoteOutcome={
-            branch !== null
-              ? null
-              : (resignOutcome ??
-                timeoutOutcome ??
-                (declaredResult === null
-                  ? null
-                  : `${describeDeclaredResult(declaredResult)}.`))
-          }
+          remoteOutcome={branch !== null ? null : (serverOutcome ?? resignOutcome)}
         />
         {engineEnabled ? (
           <EngineBanner
@@ -883,7 +871,7 @@ export function GameView({
           />
         ) : null}
 
-        {timeControlPresetId !== 'none' && remoteClock === null ? (
+        {wantsClock && remoteClock === null ? (
           <p className="engine-banner">
             {describeMissingClock(apiStatus === 'online', signedIn)}
           </p>
@@ -910,13 +898,11 @@ export function GameView({
               <MoveNavigation {...nav} />
               {activeTab === 'game' ? (
                 <div className="history-actions">
-                  {rules.allowUndo ? (
+                  {rules.allowUndo && !isOnline ? (
                     <button
                       type="button"
                       onClick={handleUndo}
-                      disabled={
-                        !game.isLive || game.history.length === 0 || endedOffBoard
-                      }
+                      disabled={!game.isLive || game.history.length === 0 || offBoard}
                       aria-label="Desfazer o ultimo lance"
                     >
                       Desfazer
@@ -939,7 +925,15 @@ export function GameView({
 
         {activeTab === 'new-game' ? (
           <SidePanelSection title="Configuracao da partida">
-            <GameSetupPanel value={setup} onChange={setSetup} onStart={startNewGame} />
+            <GameSetupPanel
+              value={setup}
+              onChange={setSetup}
+              onStart={startNewGame}
+              signedIn={signedIn}
+              onSignIn={onOpenProfile}
+              inviting={inviting}
+              inviteError={inviteError}
+            />
           </SidePanelSection>
         ) : null}
 
@@ -960,6 +954,7 @@ export function GameView({
       {hasReviewColumn ? (
         <div className="side-panel side-panel-review">
           <SidePanelSection title="Review da partida">
+            <AnalysisSource saved={saved} busy={review.status === 'running'} />
             {branch !== null ? (
               <VariationPanel
                 variation={branch}
@@ -989,10 +984,15 @@ export function GameView({
                 historyLength={game.history.length}
                 viewPly={game.viewPly}
                 goToPly={goToPly}
-                start={review.start}
+                start={viewingOther ? saved.runOwn : review.start}
                 cancel={review.cancel}
                 isLive={review.isLive}
-                onLiveChange={review.setLive}
+                onLiveChange={(live) => {
+                  if (live && viewingOther) {
+                    saved.runOwn();
+                  }
+                  review.setLive(live);
+                }}
                 showBestMove={showBestMove}
                 onShowBestMoveChange={setShowBestMove}
                 previewMove={previewMove}

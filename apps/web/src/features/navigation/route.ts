@@ -8,7 +8,9 @@ export type Route =
   | { name: 'game' }
   | { name: 'history' }
   | { name: 'profile' }
-  | { name: 'savedGame'; id: string };
+  | { name: 'savedGame'; id: string }
+  | { name: 'online'; id: string }
+  | { name: 'invite'; code: string };
 
 /**
  * Interpreta `location.hash`. Aceita com ou sem `#` inicial, com ou sem `/`
@@ -39,6 +41,12 @@ export function parseRoute(hash: string): Route {
   if (segments.length === 2 && segments[0] === 'partidas') {
     return { name: 'savedGame', id: decodeURIComponent(segments[1] ?? '') };
   }
+  if (segments.length === 2 && segments[0] === 'jogo') {
+    return { name: 'online', id: decodeURIComponent(segments[1] ?? '') };
+  }
+  if (segments.length === 2 && segments[0] === 'convite') {
+    return { name: 'invite', code: decodeURIComponent(segments[1] ?? '') };
+  }
   return { name: 'game' };
 }
 
@@ -53,6 +61,10 @@ export function routeToHash(route: Route): string {
       return '#/perfil';
     case 'savedGame':
       return `#/partidas/${encodeURIComponent(route.id)}`;
+    case 'online':
+      return `#/jogo/${encodeURIComponent(route.id)}`;
+    case 'invite':
+      return `#/convite/${encodeURIComponent(route.code)}`;
     default: {
       const exhaustiveCheck: never = route;
       return exhaustiveCheck;

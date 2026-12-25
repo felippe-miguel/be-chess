@@ -10,6 +10,9 @@ import { GamesHistoryView } from './features/history/GamesHistoryView.js';
 import { ProfileView } from './features/profile/ProfileView.js';
 import { useHashRoute } from './features/navigation/useHashRoute.js';
 import { GameView } from './features/game/GameView.js';
+import { InviteView } from './features/online/InviteView.js';
+import { OnlineGameView } from './features/online/OnlineGameView.js';
+import { opensInOnlineView } from './features/online/onlineSync.js';
 import { createApiClient, type AccountDto } from './services/api.js';
 import { clearActiveGameId, writeActiveGameId } from './services/activeGame.js';
 
@@ -45,10 +48,29 @@ export function App() {
       });
   }, [client]);
 
+  function openOnlineGame(id: string): void {
+    // Saindo de um endereco de passagem, o "voltar" nao deve cair nele.
+    // Tambem de uma online para a revanche: voltar a antiga so traria de novo.
+    const replace =
+      route.name === 'savedGame' || route.name === 'invite' || route.name === 'online';
+    navigate({ name: 'online', id }, { replace });
+  }
+
+  // Online nao terminada vai para a tela propria e nao toca na partida ativa,
+  // para a partida local continuar retomavel.
   function openSavedGame(id: string): void {
-    writeActiveGameId(id);
-    navigate({ name: 'game' });
-    setGameViewKey((value) => value + 1);
+    void client
+      .findGame(id)
+      .catch(() => null)
+      .then((found) => {
+        if (found !== null && opensInOnlineView(found.game)) {
+          openOnlineGame(id);
+          return;
+        }
+        writeActiveGameId(id);
+        navigate({ name: 'game' }, { replace: route.name === 'savedGame' });
+        setGameViewKey((value) => value + 1);
+      });
   }
 
   // Trata o caso de a rota `savedGame` chegar direto pela URL (o usuario
@@ -77,12 +99,13 @@ export function App() {
     setGameViewKey((value) => value + 1);
   }
 
-  if (account === undefined) {
+  if (account === undefined || route.name === 'savedGame') {
     return <p className="history-empty">Carregando...</p>;
   }
 
-  // Historico e perfil sao da conta: sem ela, caem na tela de entrar.
-  if ((route.name === 'history' || route.name === 'profile') && account === null) {
+  // Historico, perfil e multiplayer sao da conta: sem ela, caem na tela de
+  // entrar. O endereco fica, entao o convite reaparece depois do login.
+  if (route.name !== 'game' && account === null) {
     return (
       <AccountView
         client={client}
@@ -93,6 +116,33 @@ export function App() {
           }
         }}
         onBack={backToGame}
+      />
+    );
+  }
+
+  if (route.name === 'invite') {
+    return (
+      <InviteView
+        key={route.code}
+        client={client}
+        code={route.code}
+        onOpenOnline={openOnlineGame}
+        onBack={backToGame}
+      />
+    );
+  }
+
+  if (route.name === 'online' && account !== null) {
+    return (
+      <OnlineGameView
+        key={route.id}
+        client={client}
+        gameId={route.id}
+        accountId={account.id}
+        onOpenGame={openSavedGame}
+        onOpenOnline={openOnlineGame}
+        onBack={backToGame}
+        onOpenHistory={openHistory}
       />
     );
   }
@@ -133,6 +183,8 @@ export function App() {
       key={gameViewKey}
       client={client}
       signedIn={account !== null}
+      accountId={account?.id ?? null}
+      onOpenOnline={openOnlineGame}
       onOpenHistory={openHistory}
       onOpenProfile={() => {
         navigate({ name: 'profile' });

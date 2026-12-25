@@ -8,7 +8,7 @@
  * bandeira realmente caiu e o servidor (`POST /games/:id/timeout`); as
  * funcoes abaixo apenas espelham a mesma semantica para a UI reagir.
  */
-import type { ClockDto, GameOutcomeDto, PlayerColor } from '../../services/api.js';
+import type { ClockDto, PlayerColor } from '../../services/api.js';
 import type { PersistenceStatus } from './useGamePersistence.js';
 
 /**
@@ -100,25 +100,6 @@ export function formatClock(ms: number): string {
 export function describeTimeout(loserColor: PlayerColor): string {
   const winner = loserColor === 'w' ? 'As pretas' : 'As brancas';
   return `Tempo esgotado! ${winner} venceram.`;
-}
-
-/**
- * Deriva qual lado caiu de bandeira a partir do resultado persistido. Serve
- * ao caso de retomada (F5) de uma partida ja encerrada por tempo, em que a
- * queda nao foi vivida nesta sessao: `result` esta em notacao PGN, entao
- * "0-1" significa que quem caiu foram as brancas. Null quando o resultado
- * nao atribui vitoria a ninguem (empate, ou partida sem resultado).
- */
-export function flaggedColorFromResult(
-  result: GameOutcomeDto | null,
-): PlayerColor | null {
-  if (result === '1-0') {
-    return 'b';
-  }
-  if (result === '0-1') {
-    return 'w';
-  }
-  return null;
 }
 
 /** Por que uma partida com controle de tempo ainda nao mostra relogio. */

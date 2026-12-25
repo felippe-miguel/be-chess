@@ -9,9 +9,9 @@
 import type { PositionAnalysis } from '../features/review/reviewModel.js';
 import { readLegacyPlayerId } from './playerId.js';
 
-export type OpponentType = 'human' | 'engine';
+export type OpponentType = 'human' | 'engine' | 'online';
 export type PlayerColor = 'w' | 'b';
-export type GameStatus = 'in_progress' | 'finished' | 'abandoned';
+export type GameStatus = 'waiting' | 'in_progress' | 'finished' | 'abandoned';
 
 export interface EngineMetadataDto {
   name: string;
@@ -32,7 +32,10 @@ export type GameEndReasonDto =
   | 'insufficient_material'
   | 'threefold_repetition'
   | 'fifty_move_rule'
-  | 'timeout';
+  | 'timeout'
+  | 'resignation'
+  | 'agreement'
+  | 'abandonment';
 
 /** Controle de tempo de uma partida: tempo inicial e incremento por lance, em ms. */
 export interface TimeControlDto {
@@ -60,6 +63,28 @@ export interface AccuracyDto {
   };
 }
 
+/** Jogador visto por outro: so o id e o nome publico, nunca o e-mail. */
+export interface PublicPlayerDto {
+  id: string;
+  name: string;
+}
+
+export interface InviteDto {
+  gameId: string;
+  inviter: PublicPlayerDto;
+  inviteeColor: PlayerColor;
+  timeControl: TimeControlDto | null;
+}
+
+export interface PlayerAnalysisDto {
+  player: PublicPlayerDto;
+  positions: PositionAnalysis[];
+  accuracy: AccuracyDto | null;
+  updatedAt: string;
+}
+
+export type DrawAction = 'offer' | 'accept' | 'decline';
+
 export interface GameDto {
   /** So vem na listagem, e so para analise que cobre a partida toda. */
   accuracy?: AccuracyDto | null;
@@ -84,6 +109,13 @@ export interface GameDto {
   timeControl: TimeControlDto | null;
   /** null = partida sem relogio. */
   clock: ClockDto | null;
+  /** Preenchidos so em partida online. */
+  whitePlayer: PublicPlayerDto | null;
+  blackPlayer: PublicPlayerDto | null;
+  /** So para o criador, enquanto o convite nao foi aceito. */
+  inviteCode: string | null;
+  drawOfferedBy: PlayerColor | null;
+  rematchGameId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -159,8 +191,8 @@ export interface ApiClient {
   truncateMoves(id: string, fromPly: number): Promise<GameWithMoves>;
   importPgn(body: ImportPgnBody): Promise<GameWithMoves>;
   exportPgn(id: string): Promise<string>;
-  /** Analise gravada da partida; vazia se nunca foi analisada. */
-  findAnalysis(id: string): Promise<PositionAnalysis[]>;
+  /** Analises gravadas, a de quem pede primeiro; vazia se ninguem analisou. */
+  findAnalysis(id: string): Promise<PlayerAnalysisDto[]>;
   saveAnalysis(
     id: string,
     positions: readonly PositionAnalysis[],
@@ -181,6 +213,14 @@ export interface ApiClient {
    */
   claimTimeout(id: string): Promise<GameWithMoves | null>;
   resign(id: string): Promise<GameWithMoves>;
+  /** `null` quando o convite nao existe mais (404). */
+  findInvite(code: string): Promise<InviteDto | null>;
+  acceptInvite(code: string): Promise<GameWithMoves>;
+  draw(id: string, action: DrawAction): Promise<GameWithMoves>;
+  abort(id: string): Promise<GameWithMoves>;
+  claimAbandonment(id: string): Promise<GameWithMoves>;
+  /** Pede a revanche, ou aceita a que o outro pediu; devolve a partida nova. */
+  rematch(id: string): Promise<GameWithMoves>;
 }
 
 export interface CreateApiClientOptions {
@@ -353,11 +393,11 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
       return pgn;
     },
 
-    async findAnalysis(id: string): Promise<PositionAnalysis[]> {
-      const { positions } = await request<{ positions: PositionAnalysis[] }>(
+    async findAnalysis(id: string): Promise<PlayerAnalysisDto[]> {
+      const { analyses } = await request<{ analyses: PlayerAnalysisDto[] }>(
         `/games/${id}/analysis`,
       );
-      return positions;
+      return analyses;
     },
 
     async saveAnalysis(
@@ -384,6 +424,37 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
 
     resign(id: string): Promise<GameWithMoves> {
       return request<GameWithMoves>(`/games/${id}/resign`, { method: 'POST' });
+    },
+
+    async findInvite(code: string): Promise<InviteDto | null> {
+      try {
+        return await request<InviteDto>(`/invites/${encodeURIComponent(code)}`);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          return null;
+        }
+        throw error;
+      }
+    },
+
+    acceptInvite(code: string): Promise<GameWithMoves> {
+      return request(`/invites/${encodeURIComponent(code)}/accept`, { method: 'POST' });
+    },
+
+    draw(id: string, action: DrawAction): Promise<GameWithMoves> {
+      return request(`/games/${id}/draw`, { method: 'POST', body: { action } });
+    },
+
+    abort(id: string): Promise<GameWithMoves> {
+      return request(`/games/${id}/abort`, { method: 'POST' });
+    },
+
+    claimAbandonment(id: string): Promise<GameWithMoves> {
+      return request(`/games/${id}/claim-abandonment`, { method: 'POST' });
+    },
+
+    rematch(id: string): Promise<GameWithMoves> {
+      return request(`/games/${id}/rematch`, { method: 'POST' });
     },
 
     async claimTimeout(id: string): Promise<GameWithMoves | null> {

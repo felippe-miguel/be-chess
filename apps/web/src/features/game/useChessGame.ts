@@ -332,6 +332,7 @@ export function useChessGame() {
     selectedSquare,
     legalDestinations,
     orientation,
+    setOrientation,
     flip,
     pendingPromotion,
     lastMove,

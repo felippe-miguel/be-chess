@@ -25,6 +25,7 @@ import {
   readActiveGameId,
   writeActiveGameId,
 } from '../../services/activeGame.js';
+import { opensInOnlineView } from '../online/onlineSync.js';
 import { resolveSync } from './movesToSync.js';
 import type { UseChessGame } from './useChessGame.js';
 
@@ -61,7 +62,10 @@ export interface UseGamePersistence {
   startGame(input: CreateGameBody): Promise<void>;
   /** Salva um PGN ja carregado no tabuleiro como partida nova. */
   importGame(pgn: string): Promise<void>;
-  /** Carrega a partida ativa gravada no storage para dentro do tabuleiro. */
+  /**
+   * Carrega a partida ativa gravada no storage para dentro do tabuleiro.
+   * Partida online nao terminada volta sem ser carregada: ela tem tela propria.
+   */
   resumeActiveGame(): Promise<ResumedGame | null>;
   /**
    * Reivindica o fim da partida por tempo (`POST /games/:id/timeout`).
@@ -296,12 +300,16 @@ export function useGamePersistence({
         clearActiveGameId();
         return null;
       }
+      if (opensInOnlineView(found.game)) {
+        clearActiveGameId();
+        return { game: found.game, moves: found.moves };
+      }
       const loaded = gameRef.current.loadHistory(
         found.game.initialFen,
         found.moves.map((move) => move.uci),
         {
-          whiteName: found.game.whiteName,
-          blackName: found.game.blackName,
+          whiteName: found.game.whiteName ?? found.game.whitePlayer?.name ?? null,
+          blackName: found.game.blackName ?? found.game.blackPlayer?.name ?? null,
           whiteElo: found.game.whiteElo,
           blackElo: found.game.blackElo,
           // Em partida com relogio quem mostra o tempo e o painel do relogio.

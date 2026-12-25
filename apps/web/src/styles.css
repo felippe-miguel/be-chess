@@ -1705,3 +1705,61 @@ h3 {
 .analysis-badge {
   --tone: var(--color-warning);
 }
+
+/* Partida online e analise por jogador */
+
+.online-card,
+.analysis-source {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.online-card {
+  padding: 0.9rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.analysis-source {
+  margin-bottom: 0.75rem;
+}
+
+.online-card p,
+.analysis-source p {
+  margin: 0;
+}
+
+.online-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.online-invite input {
+  width: 100%;
+  padding: 0.5rem;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+/* Oferecer empate, abortar, desistir: quebram linha no celular. */
+.history-controls .history-actions,
+.online-card .history-actions {
+  flex-wrap: wrap;
+}
+
+.game-setup-field input {
+  width: 100%;
+  padding: 0.45rem 0.5rem;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}

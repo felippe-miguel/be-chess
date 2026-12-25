@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { readActiveGameId } from '../../services/activeGame.js';
 import type { ApiClient, GameDto } from '../../services/api.js';
 import { GameSummary } from './GameSummary.js';
-import { removeGameRow } from './historyRows.js';
+import { canDeleteGame, removeGameRow } from './historyRows.js';
 
 interface GamesHistoryViewProps {
   client: ApiClient;
@@ -211,14 +211,16 @@ export function GamesHistoryView({
                       >
                         Copiar PGN
                       </button>
-                      <button
-                        type="button"
-                        className="history-row-danger"
-                        disabled={deletingId === game.id}
-                        onClick={() => handleRequestDelete(game.id)}
-                      >
-                        Excluir
-                      </button>
+                      {canDeleteGame(game) ? (
+                        <button
+                          type="button"
+                          className="history-row-danger"
+                          disabled={deletingId === game.id}
+                          onClick={() => handleRequestDelete(game.id)}
+                        >
+                          Excluir
+                        </button>
+                      ) : null}
                     </>
                   )}
                   {copyFeedback?.gameId === game.id ? (

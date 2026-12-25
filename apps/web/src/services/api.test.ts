@@ -33,6 +33,11 @@ function makeGame(overrides: Partial<GameDto> = {}): GameDto {
     resultReason: null,
     timeControl: null,
     clock: null,
+    whitePlayer: null,
+    blackPlayer: null,
+    inviteCode: null,
+    drawOfferedBy: null,
+    rematchGameId: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
@@ -292,5 +297,52 @@ describe('createApiClient', () => {
     const client = createApiClient({ legacyPlayerId: PLAYER_ID, fetchImpl });
 
     await expect(client.claimTimeout('game-1')).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('findAnalysis returns one entry per player', async () => {
+    const analyses = [
+      {
+        player: { id: PLAYER_ID, name: 'Ana' },
+        positions: [],
+        accuracy: null,
+        updatedAt: SERVER_NOW,
+      },
+    ];
+    const fetchImpl = vi.fn(async () => jsonResponse(200, { analyses }));
+    const client = createApiClient({ legacyPlayerId: null, fetchImpl });
+
+    expect(await client.findAnalysis('game-1')).toEqual(analyses);
+  });
+
+  it('findInvite translates a 404 into null', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(404, { error: { code: 'INVITE_NOT_FOUND', message: 'x' } }),
+    );
+    const client = createApiClient({ legacyPlayerId: null, fetchImpl });
+
+    expect(await client.findInvite('abc')).toBeNull();
+  });
+
+  it('posts the online actions to their routes', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(200, { game: makeGame(), moves: [], serverNow: SERVER_NOW }),
+    );
+    const client = createApiClient({ legacyPlayerId: null, fetchImpl });
+
+    await client.acceptInvite('abc');
+    await client.draw('game-1', 'offer');
+    await client.abort('game-1');
+    await client.claimAbandonment('game-1');
+    await client.rematch('game-1');
+
+    const calls = fetchImpl.mock.calls as unknown as [string, RequestInit][];
+    expect(calls.map(([url, init]) => `${String(init.method)} ${url}`)).toEqual([
+      'POST /api/v1/invites/abc/accept',
+      'POST /api/v1/games/game-1/draw',
+      'POST /api/v1/games/game-1/abort',
+      'POST /api/v1/games/game-1/claim-abandonment',
+      'POST /api/v1/games/game-1/rematch',
+    ]);
+    expect(calls[1]?.[1].body).toBe(JSON.stringify({ action: 'offer' }));
   });
 });
