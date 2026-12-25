@@ -119,16 +119,29 @@ export interface Account {
 
 /** Contas e sessoes (ADR-039). Senha e token chegam aqui ja em hash. */
 export interface AccountRepository {
+  createSignupInvite(codeHash: string, expiresAt: Date): Promise<void>;
+
   /**
    * Cria a conta. Se `anonymousId` for de um jogador sem conta, e ele que
    * ganha a credencial (e as partidas vem junto). `null` = e-mail em uso.
+   *
+   * Com `inviteHash`, gasta o convite na mesma transacao: `invalid_invite` se
+   * ele nao existe ou venceu; e-mail em uso nao o gasta.
    */
   registerAccount(
     email: string,
     passwordHash: string,
     anonymousId: PlayerId | null,
     displayName?: string | null,
-  ): Promise<Account | null>;
+    inviteHash?: string,
+  ): Promise<Account | 'invalid_invite' | null>;
+
+  /** Troca a senha e encerra as sessoes da conta, menos `keepTokenHash`. */
+  updatePassword(
+    id: PlayerId,
+    passwordHash: string,
+    keepTokenHash: string | null,
+  ): Promise<void>;
 
   /** Perfil da propria conta, com os dados privados. */
   findProfile(id: PlayerId): Promise<AccountProfile | null>;

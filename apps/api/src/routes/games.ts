@@ -34,6 +34,7 @@ import {
 import { HttpError } from '../http-error.js';
 import { newInviteCode } from '../invite-code.js';
 import { parseOrThrow } from '../parse.js';
+import { createRateLimiter } from '../rate-limit.js';
 
 // --- Schemas de entrada ------------------------------------------------
 
@@ -149,8 +150,11 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
     snapshotOf,
     retrying,
   } = gameAccess(opts);
+  // Partida nova ou importada, por IP.
+  const limitCreation = createRateLimiter(60, 10 * 60_000);
 
   fastify.post('/games', async (request, reply) => {
+    limitCreation(request.ip);
     const now = new Date();
     const playerId = await getPlayerId(request);
     const body = parseOrThrow(createGameBodySchema, request.body);
@@ -333,6 +337,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
   });
 
   fastify.post('/games/import', async (request, reply) => {
+    limitCreation(request.ip);
     const now = new Date();
     const playerId = await getPlayerId(request);
     const body = parseOrThrow(importGameBodySchema, request.body);

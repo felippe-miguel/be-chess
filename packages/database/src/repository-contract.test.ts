@@ -79,6 +79,18 @@ function buildState(overrides: Partial<GameStateFields> = {}): GameStateFields {
   };
 }
 
+/** `registerAccount` sem convite: nunca devolve `invalid_invite`. */
+async function createAccount(
+  repository: Repository,
+  ...args: Parameters<Repository['registerAccount']>
+) {
+  const account = await repository.registerAccount(...args);
+  if (account === 'invalid_invite') {
+    throw new Error('convite inesperado');
+  }
+  return account;
+}
+
 /**
  * Declara a suite de contrato para uma implementacao de `GameRepository`.
  * `createRepository` nulo significa "pular esta implementacao agora" — usado
@@ -107,10 +119,10 @@ export function defineGameRepositoryContract(
 
     it('registra uma conta, recusa o e-mail repetido e a encontra', async () => {
       const email = newEmail();
-      const account = await repository.registerAccount(email, 'hash-1', null);
+      const account = await createAccount(repository, email, 'hash-1', null);
       expect(account?.email).toBe(email);
 
-      expect(await repository.registerAccount(email, 'hash-2', null)).toBeNull();
+      expect(await createAccount(repository, email, 'hash-2', null)).toBeNull();
       expect(await repository.findAccountByEmail(email)).toEqual({
         ...account,
         passwordHash: 'hash-1',
@@ -123,22 +135,22 @@ export function defineGameRepositoryContract(
       await repository.upsertPlayer(anonymousId);
       const game = await repository.createGame(anonymousId, buildSeed());
 
-      const owner = await repository.registerAccount(newEmail(), 'h', anonymousId);
+      const owner = await createAccount(repository, newEmail(), 'h', anonymousId);
       expect(owner?.id).toBe(anonymousId);
       expect(await repository.findGame(anonymousId, game.id)).not.toBeNull();
 
-      const second = await repository.registerAccount(newEmail(), 'h', anonymousId);
+      const second = await createAccount(repository, newEmail(), 'h', anonymousId);
       expect(second?.id).not.toBe(anonymousId);
     });
 
     it('id anonimo desconhecido nao e adotado', async () => {
       const unknown = randomUUID();
-      const account = await repository.registerAccount(newEmail(), 'h', unknown);
+      const account = await createAccount(repository, newEmail(), 'h', unknown);
       expect(account?.id).not.toBe(unknown);
     });
 
     it('sessao vale ate vencer ou ser apagada', async () => {
-      const account = await repository.registerAccount(newEmail(), 'h', null);
+      const account = await createAccount(repository, newEmail(), 'h', null);
       const token = randomUUID();
       const expiresAt = new Date('2030-01-01T00:00:00Z');
       await repository.createSession(token, account!.id, expiresAt);
@@ -771,7 +783,7 @@ export function defineGameRepositoryContract(
 
     it('perfil: atualiza so o que veio e nunca expoe o e-mail a terceiros', async () => {
       const email = newEmail();
-      const { id } = (await repository.registerAccount(email, 'h', null, 'Ana'))!;
+      const { id } = (await createAccount(repository, email, 'h', null, 'Ana'))!;
       await repository.updateProfile(id, {});
       await repository.updateProfile(id, { bio: 'oi', importNames: ['ana99'] });
       await repository.updateProfile(id, { boardTheme: 'wood' });
@@ -790,7 +802,7 @@ export function defineGameRepositoryContract(
     });
 
     it('avatar: grava, troca de versao e apaga', async () => {
-      const { id } = (await repository.registerAccount(newEmail(), 'h', null))!;
+      const { id } = (await createAccount(repository, newEmail(), 'h', null))!;
       const version = async () =>
         (await repository.findPlayers([id])).get(id)!.avatarVersion;
       await repository.saveAvatar(id, { mime: 'image/png', data: Buffer.from([1, 2]) });
@@ -810,13 +822,8 @@ export function defineGameRepositoryContract(
 
     it('busca so contas, por parte do nome, com % e _ literais', async () => {
       const mark = randomUUID().slice(0, 8);
-      const percent = await repository.registerAccount(
-        newEmail(),
-        'h',
-        null,
-        `${mark}%A`,
-      );
-      await repository.registerAccount(newEmail(), 'h', null, `${mark}xA`);
+      const percent = await createAccount(repository, newEmail(), 'h', null, `${mark}%A`);
+      await createAccount(repository, newEmail(), 'h', null, `${mark}xA`);
       await repository.upsertPlayer(randomUUID(), `${mark}%anonimo`);
       const search = async (query: string) =>
         (await repository.searchPlayers(query, 10)).map((player) => player.id);
@@ -826,7 +833,7 @@ export function defineGameRepositoryContract(
       expect(await search(mark)).toHaveLength(2);
       expect(await repository.searchPlayers(mark, 1)).toHaveLength(1);
 
-      const unnamed = (await repository.registerAccount(newEmail(), 'h', null))!;
+      const unnamed = (await createAccount(repository, newEmail(), 'h', null))!;
       expect(await search(`jogador ${unnamed.id.slice(0, 4)}`)).toContain(unnamed.id);
     });
 
@@ -893,6 +900,75 @@ export function defineGameRepositoryContract(
       expect(await repository.listStudyProgress(playerId)).toMatchObject([
         { itemId: 'mate:1', attempts: 6, solvedAt: solved.solvedAt },
       ]);
+    });
+
+    describe('convites de cadastro e senha', () => {
+      const HOUR = 60 * 60 * 1000;
+      const email = () => `${randomUUID()}@teste.local`;
+
+      async function invite(expiresIn = HOUR): Promise<string> {
+        const hash = randomUUID();
+        await repository.createSignupInvite(hash, new Date(Date.now() + expiresIn));
+        return hash;
+      }
+      const register = (hash: string, address = email(), anonymousId = null) =>
+        repository.registerAccount(address, 'hash', anonymousId, null, hash);
+
+      it('o convite vale uma vez', async () => {
+        const hash = await invite();
+        expect(await register(hash)).toMatchObject({ id: expect.any(String) });
+        expect(await register(hash)).toBe('invalid_invite');
+        expect(await register(randomUUID())).toBe('invalid_invite');
+      });
+
+      it('vencido nao vale e nao cria a conta', async () => {
+        const address = email();
+        expect(await register(await invite(-HOUR), address)).toBe('invalid_invite');
+        expect(await repository.findAccountByEmail(address)).toBeNull();
+      });
+
+      it('e-mail repetido nao gasta o convite, nem adotando jogador anonimo', async () => {
+        const address = email();
+        await register(await invite(), address);
+        const hash = await invite();
+        const anonymousId = randomUUID();
+        await repository.upsertPlayer(anonymousId);
+
+        expect(await register(hash, address)).toBeNull();
+        expect(
+          await repository.registerAccount(address, 'hash', anonymousId, null, hash),
+        ).toBeNull();
+        expect(
+          await repository.registerAccount(email(), 'hash', anonymousId, null, hash),
+        ).toMatchObject({ id: anonymousId });
+      });
+
+      it('simultaneos: so um passa', async () => {
+        const hash = await invite();
+        const results = await Promise.all([register(hash), register(hash)]);
+        expect(results.filter((result) => result === 'invalid_invite')).toHaveLength(1);
+      });
+
+      it('updatePassword encerra as sessoes, menos a mantida', async () => {
+        const address = email();
+        const account = await register(await invite(), address);
+        if (account === null || account === 'invalid_invite') {
+          throw new Error('registro falhou');
+        }
+        const [kept, dropped] = [randomUUID(), randomUUID()];
+        const expiresAt = new Date(Date.now() + HOUR);
+        await repository.createSession(kept, account.id, expiresAt);
+        await repository.createSession(dropped, account.id, expiresAt);
+        const alive = async (token: string) =>
+          (await repository.findSessionAccount(token, new Date())) !== null;
+
+        await repository.updatePassword(account.id, 'novo', kept);
+        expect((await repository.findAccountByEmail(address))?.passwordHash).toBe('novo');
+        expect([await alive(kept), await alive(dropped)]).toEqual([true, false]);
+
+        await repository.updatePassword(account.id, 'outro', null);
+        expect(await alive(kept)).toBe(false);
+      });
     });
   });
 }

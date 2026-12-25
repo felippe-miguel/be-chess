@@ -56,6 +56,9 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   const app = Fastify({
     logger: resolveLoggerOptions(config.NODE_ENV),
+    // Funcao, e nao o numero: o Fastify 5 recusa todo mundo com `trustProxy: n`.
+    // Com 0, nenhum salto e confiavel.
+    trustProxy: (_address: string, hop: number) => hop < config.TRUST_PROXY_HOPS,
   });
 
   await app.register(cors, {
@@ -107,7 +110,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   });
 
   await app.register(healthRoutes, { prefix: '/api/v1', version: config.API_VERSION });
-  await app.register(authRoutes, { prefix: '/api/v1', repository });
+  await app.register(authRoutes, {
+    prefix: '/api/v1',
+    repository,
+    registration: config.REGISTRATION,
+  });
   await app.register(meRoutes, { prefix: '/api/v1', repository });
   await app.register(playerRoutes, { prefix: '/api/v1', repository });
   const hub = new GameHub();

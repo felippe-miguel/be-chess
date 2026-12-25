@@ -24,6 +24,7 @@ import {
 import { loadPlayers, toSnapshot } from '../game-views.js';
 import { HttpError } from '../http-error.js';
 import { parseOrThrow } from '../parse.js';
+import { createRateLimiter } from '../rate-limit.js';
 
 const HEARTBEAT_MS = 20_000;
 
@@ -39,6 +40,8 @@ export const onlineRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
 ) => {
   const { repository, hub, getPlayerId, requireGame, snapshotOf, retrying } =
     gameAccess(opts);
+  // Consulta e aceite somados, por IP: segura a adivinhacao de codigo.
+  const limitInvites = createRateLimiter(60, 60_000);
 
   function inviteNotFound(): HttpError {
     return new HttpError(404, 'INVITE_NOT_FOUND', 'Convite nao encontrado.');
@@ -58,6 +61,7 @@ export const onlineRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
   }
 
   fastify.get<{ Params: CodeParams }>('/invites/:code', async (request) => {
+    limitInvites(request.ip);
     const playerId = await getPlayerId(request);
     const game = await requireInvite(request.params.code, playerId);
     const player = await loadPlayers(repository, [game.playerId]);
@@ -70,6 +74,7 @@ export const onlineRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
   });
 
   fastify.post<{ Params: CodeParams }>('/invites/:code/accept', async (request) => {
+    limitInvites(request.ip);
     const playerId = await getPlayerId(request);
     const game = await requireInvite(request.params.code, playerId);
     if (game.playerId === playerId) {

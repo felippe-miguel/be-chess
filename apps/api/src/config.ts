@@ -11,6 +11,12 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3100),
   HOST: z.string().min(1).default('0.0.0.0'),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+  // `invite`: cadastro so com convite (ADR-051).
+  REGISTRATION: z.enum(['open', 'invite']).default('open'),
+  // Endereco que o navegador usa; so a CLI de admin monta links com ele.
+  PUBLIC_URL: z.string().url().default('http://localhost:5173'),
+  // Quantos proxies a frente acrescentam X-Forwarded-For; 0 ignora o cabecalho.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   // Default aponta para a porta que o docker compose expoe no host (5433),
   // para que `pnpm dev` funcione sem `.env`.
   DATABASE_URL: z

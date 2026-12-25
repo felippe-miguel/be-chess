@@ -17,6 +17,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lte,
   ne,
   or,
   sql,
@@ -44,6 +45,7 @@ import {
   playerAvatars,
   players,
   sessions,
+  signupInvites,
   studyProgress,
 } from './schema.js';
 import type { Game, GameMove } from './schema.js';
@@ -64,6 +66,9 @@ import type {
 
 /** Desfaz a transacao do lance quando a partida mudou desde a leitura. */
 class StaleGameError extends Error {}
+
+/** Desfaz a transacao do registro quando o convite nao vale. */
+class InvalidInviteError extends Error {}
 
 /** Codigo SQLSTATE do Postgres para violacao de unique constraint. */
 const UNIQUE_VIOLATION_SQLSTATE = '23505';
@@ -330,33 +335,81 @@ function rowToProfile(row: {
 export class DrizzleGameRepository implements GameRepository, AccountRepository {
   constructor(private readonly db: Database) {}
 
+  async createSignupInvite(codeHash: string, expiresAt: Date): Promise<void> {
+    await this.db.delete(signupInvites).where(lte(signupInvites.expiresAt, new Date()));
+    await this.db.insert(signupInvites).values({ codeHash, expiresAt });
+  }
+
   async registerAccount(
     email: string,
     passwordHash: string,
     anonymousId: PlayerId | null,
     displayName: string | null = null,
-  ): Promise<Account | null> {
+    inviteHash?: string,
+  ): Promise<Account | 'invalid_invite' | null> {
     try {
-      if (anonymousId !== null) {
-        // O `is null` no proprio update impede tomar a conta de outra pessoa.
-        const [claimed] = await this.db
-          .update(players)
-          .set({ email, passwordHash, ...(displayName === null ? {} : { displayName }) })
-          .where(and(eq(players.id, anonymousId), isNull(players.email)))
-          .returning({ id: players.id });
-        if (claimed !== undefined) {
-          return { id: claimed.id, email };
+      return await this.db.transaction(async (tx) => {
+        if (inviteHash !== undefined) {
+          // O `delete` trava a linha: o segundo simultaneo espera e nao acha nada.
+          const spent = await tx
+            .delete(signupInvites)
+            .where(
+              and(
+                eq(signupInvites.codeHash, inviteHash),
+                gt(signupInvites.expiresAt, new Date()),
+              ),
+            )
+            .returning({ codeHash: signupInvites.codeHash });
+          if (spent.length === 0) {
+            throw new InvalidInviteError();
+          }
         }
-      }
-      const id = randomUUID();
-      await this.db.insert(players).values({ id, email, passwordHash, displayName });
-      return { id, email };
+        if (anonymousId !== null) {
+          // O `is null` no proprio update impede tomar a conta de outra pessoa.
+          const [claimed] = await tx
+            .update(players)
+            .set({
+              email,
+              passwordHash,
+              ...(displayName === null ? {} : { displayName }),
+            })
+            .where(and(eq(players.id, anonymousId), isNull(players.email)))
+            .returning({ id: players.id });
+          if (claimed !== undefined) {
+            return { id: claimed.id, email };
+          }
+        }
+        const id = randomUUID();
+        await tx.insert(players).values({ id, email, passwordHash, displayName });
+        return { id, email };
+      });
     } catch (error) {
+      if (error instanceof InvalidInviteError) {
+        return 'invalid_invite';
+      }
       if (isUniqueViolation(error)) {
         return null;
       }
       throw error;
     }
+  }
+
+  async updatePassword(
+    id: PlayerId,
+    passwordHash: string,
+    keepTokenHash: string | null,
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.update(players).set({ passwordHash }).where(eq(players.id, id));
+      await tx
+        .delete(sessions)
+        .where(
+          and(
+            eq(sessions.playerId, id),
+            keepTokenHash === null ? undefined : ne(sessions.tokenHash, keepTokenHash),
+          ),
+        );
+    });
   }
 
   async findAccountByEmail(

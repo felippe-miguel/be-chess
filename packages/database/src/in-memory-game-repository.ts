@@ -106,6 +106,7 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
   private readonly sessions = new Map<string, { playerId: PlayerId; expiresAt: Date }>();
   private readonly games = new Map<GameId, StoredGame>();
   private readonly study = new Map<PlayerId, Map<string, StudyItem>>();
+  private readonly signupInvites = new Map<string, Date>();
   private nextGameId = 1;
 
   private generateGameId(): GameId {
@@ -120,14 +121,46 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
     }
   }
 
+  async createSignupInvite(codeHash: string, expiresAt: Date): Promise<void> {
+    this.signupInvites.set(codeHash, expiresAt);
+  }
+
+  async updatePassword(
+    id: PlayerId,
+    passwordHash: string,
+    keepTokenHash: string | null,
+  ): Promise<void> {
+    const player = this.players.get(id);
+    if (player !== undefined) {
+      player.passwordHash = passwordHash;
+    }
+    for (const [tokenHash, session] of this.sessions) {
+      if (session.playerId === id && tokenHash !== keepTokenHash) {
+        this.sessions.delete(tokenHash);
+      }
+    }
+  }
+
   async registerAccount(
     email: string,
     passwordHash: string,
     anonymousId: PlayerId | null,
     displayName: string | null = null,
-  ): Promise<Account | null> {
-    if ((await this.findAccountByEmail(email)) !== null) {
+    inviteHash?: string,
+  ): Promise<Account | 'invalid_invite' | null> {
+    const taken = (await this.findAccountByEmail(email)) !== null;
+    // Daqui ate o fim sem `await`: e a transacao do duble.
+    if (inviteHash !== undefined) {
+      const expiresAt = this.signupInvites.get(inviteHash);
+      if (expiresAt === undefined || expiresAt <= new Date()) {
+        return 'invalid_invite';
+      }
+    }
+    if (taken) {
       return null;
+    }
+    if (inviteHash !== undefined) {
+      this.signupInvites.delete(inviteHash);
     }
     const claimable =
       anonymousId !== null && this.players.get(anonymousId)?.email === null;

@@ -19,6 +19,10 @@ services:
       PORT: 3000
       HOST: 0.0.0.0
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      REGISTRATION: ${REGISTRATION:-open}
+      # O nginx do `web`: sem isto a casa toda dividiria o mesmo limite por IP.
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       DATABASE_URL: postgresql://chesslab:${POSTGRES_PASSWORD:-chesslab}@postgres:5432/chesslab
     depends_on:
       postgres:

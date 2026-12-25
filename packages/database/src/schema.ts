@@ -89,6 +89,12 @@ export const sessions = pgTable(
   (table) => [index('sessions_player_id_idx').on(table.playerId)],
 );
 
+/** Convite de cadastro, de uso unico (ADR-051). So o hash; gasto, a linha some. */
+export const signupInvites = pgTable('signup_invites', {
+  codeHash: text('code_hash').primaryKey(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
 /**
  * Uma partida, seja contra outro humano (hot-seat) ou contra o Stockfish
  * (ADR-013) — um unico modelo evita duplicar listagem, import/export e o

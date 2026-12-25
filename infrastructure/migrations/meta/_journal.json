@@ -71,6 +71,13 @@
       "when": 1798205410124,
       "tag": "0009_wide_elektra",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798205846352,
+      "tag": "0010_wooden_diamondback",
+      "breakpoints": true
     }
   ]
 }
