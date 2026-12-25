@@ -972,6 +972,14 @@ export function GameView({
           </>
         ) : null}
 
+        {/* Resumo da lista de lances logo acima: nao muda com a posicao exibida, e
+            na coluna do review ficaria abaixo da dobra (ADR-022). */}
+        {hasReviewColumn ? (
+          <SidePanelSection title="Lances por categoria">
+            <ClassificationBreakdown summary={review.summary} />
+          </SidePanelSection>
+        ) : null}
+
         {activeTab === 'game' ? (
           <SidePanelSection title="PGN" defaultOpen={false}>
             <PgnPanel pgn={pgnText} importPgn={watching ? undefined : handleImportPgn} />
@@ -1054,10 +1062,6 @@ export function GameView({
                 onPlayMove={variation.playUci}
               />
             )}
-          </SidePanelSection>
-          {/* Resumo da lista de lances: nao muda com a posicao exibida. */}
-          <SidePanelSection title="Lances por categoria">
-            <ClassificationBreakdown summary={review.summary} />
           </SidePanelSection>
         </div>
       ) : null}

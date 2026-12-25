@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { GameDto } from '../../services/api.js';
 import { GameList } from '../history/GameList.js';
 import { playedAt } from '../history/gameOrigin.js';
-import { formatPlayedAt } from '../history/historyRows.js';
+import { formatPlayedAt, type ListOwner } from '../history/historyRows.js';
 import { PHASE_LABELS, type Phase } from '../review/analysisSummary.js';
 import { mistakeLabel } from '../review/mistakeKinds.js';
 import { FilterSelect } from '../stats/FilterSelect.js';
@@ -27,11 +27,13 @@ export const percent = (value: number | null) =>
 
 interface PlayerStatsProps {
   games: readonly GameDto[];
-  names: readonly string[];
+  viewerId: string;
+  owner: ListOwner;
   onOpenGame(id: string): void;
 }
 
-export function PlayerStats({ games, names, onOpenGame }: PlayerStatsProps) {
+export function PlayerStats({ games, viewerId, owner, onOpenGame }: PlayerStatsProps) {
+  const names = owner.importNames;
   const [filter, setFilter] = useState<StatsFilter>('all');
   const shown = filterGames(games, filter).sort(
     (a, b) => Date.parse(playedAt(b)) - Date.parse(playedAt(a)),
@@ -147,7 +149,13 @@ export function PlayerStats({ games, names, onOpenGame }: PlayerStatsProps) {
 
       <section className="profile-card">
         <h3>Histórico</h3>
-        <GameList key={filter} games={shown} onOpenGame={onOpenGame} />
+        <GameList
+          key={filter}
+          games={shown}
+          viewerId={viewerId}
+          owner={owner}
+          onOpenGame={onOpenGame}
+        />
       </section>
     </>
   );

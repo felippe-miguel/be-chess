@@ -1,7 +1,7 @@
 /**
  * Quantos lances de cada categoria, por lado.
  *
- * Mora na **primeira** coluna da aba de review, logo abaixo do bloco "Lances"
+ * Mora na coluna do **meio** da aba de review, logo abaixo do bloco "Lances"
  * (ADR-022): e a leitura resumida da mesma lista que esta ali em cima, e nao
  * depende da posicao exibida — ficar junto do grafico, na coluna do review, so
  * empurrava para baixo o que muda a cada lance.

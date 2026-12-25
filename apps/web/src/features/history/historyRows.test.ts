@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import type { GameDto } from '../../services/api.js';
 import {
+  bottomColor,
   canDeleteGame,
   describeOpponent,
   describeResult,
   formatPlayedAt,
+  gameBadge,
+  gameDetails,
+  gameSide,
+  moveCount,
   removeGameRow,
 } from './historyRows.js';
 
@@ -159,6 +164,123 @@ describe('describeResult', () => {
   it('falls back when finished without a result/reason', () => {
     const game = makeGame({ status: 'finished', result: null, resultReason: null });
     expect(describeResult(game)).toBe('Finalizada');
+  });
+});
+
+describe('gameBadge', () => {
+  const finished = (result: GameDto['result']) =>
+    makeGame({ status: 'finished', result });
+
+  it('só diz "Em andamento" para partida não terminada', () => {
+    expect(gameBadge(makeGame(), 'w')).toEqual({ label: 'Em andamento', tone: 'live' });
+    expect(gameBadge(makeGame({ status: 'waiting' }), 'w')).toBeNull();
+    expect(gameBadge(makeGame({ status: 'abandoned' }), 'w')).toBeNull();
+  });
+
+  it('dá o desfecho do lado pedido', () => {
+    expect(gameBadge(finished('1-0'), 'w')).toEqual({ label: 'Vitória', tone: 'win' });
+    expect(gameBadge(finished('1-0'), 'b')).toEqual({ label: 'Derrota', tone: 'loss' });
+    expect(gameBadge(finished('1/2-1/2'), 'b')?.tone).toBe('draw');
+  });
+
+  it('sem lado conhecido, só o empate tem etiqueta', () => {
+    expect(gameBadge(finished('1-0'), null)).toBeNull();
+    expect(gameBadge(finished('1/2-1/2'), null)?.label).toBe('Empate');
+  });
+});
+
+describe('bottomColor', () => {
+  const online = makeGame({
+    opponentType: 'online',
+    // Do ponto de vista do perfil visitado, que e a Ana.
+    playerColor: 'w',
+    whitePlayer: { id: 'ana', name: 'Ana', avatarUrl: null },
+    blackPlayer: { id: 'eu', name: 'Eu', avatarUrl: null },
+  });
+
+  it('põe quem está olhando embaixo, mesmo na lista de outro', () => {
+    expect(bottomColor(online, 'eu', [])).toBe('b');
+  });
+
+  it('sem quem olha na partida, vale o dono da lista', () => {
+    expect(bottomColor(online, 'terceiro', [])).toBe('w');
+    const imported = makeGame({ whiteName: 'ana', blackName: 'bia' });
+    expect(bottomColor(imported, 'eu', ['bia'])).toBe('b');
+    expect(bottomColor(imported, 'eu', [])).toBeNull();
+  });
+});
+
+describe('gameSide', () => {
+  const owner = { name: 'Eu', avatarUrl: '/eu.png' };
+
+  it('contra o computador, um lado é o dono e o outro é o motor', () => {
+    const game = makeGame({
+      opponentType: 'engine',
+      playerColor: 'b',
+      engine: { name: 'Stockfish', elo: 1600, level: 'club' },
+    });
+    expect(gameSide(game, 'b', owner)).toEqual({ ...owner, elo: null });
+    expect(gameSide(game, 'w', null).name).toBe('Computador — Clube (~1600 Elo)');
+  });
+
+  it('na importada, vale o nome e o rating do PGN, com a foto do dono', () => {
+    const game = makeGame({ whiteName: 'ana', blackName: 'eu99', blackElo: 1035 });
+    expect(gameSide(game, 'b', owner)).toEqual({
+      name: 'eu99',
+      elo: 1035,
+      avatarUrl: '/eu.png',
+    });
+    expect(gameSide(game, 'w', null)).toEqual({
+      name: 'ana',
+      elo: null,
+      avatarUrl: null,
+    });
+  });
+
+  it('nomeia pela cor no hot-seat e avisa quando falta o adversário', () => {
+    expect(gameSide(makeGame(), 'w', null).name).toBe('Brancas');
+    expect(gameSide(makeGame({ opponentType: 'online' }), 'b', null).name).toBe(
+      'Adversário',
+    );
+  });
+});
+
+describe('moveCount', () => {
+  const start = makeGame().initialFen;
+  const at = (turn: string, move: number) =>
+    `8/8/8/8/8/8/8/8 ${turn} - - 0 ${String(move)}`;
+
+  it('conta lances completos, incluindo o que as pretas não responderam', () => {
+    expect(moveCount({ initialFen: start, currentFen: start })).toBe(0);
+    expect(moveCount({ initialFen: start, currentFen: at('b', 1) })).toBe(1);
+    expect(moveCount({ initialFen: start, currentFen: at('w', 2) })).toBe(1);
+    expect(moveCount({ initialFen: start, currentFen: at('b', 32) })).toBe(32);
+  });
+
+  it('desconta o número de onde a partida começou', () => {
+    expect(moveCount({ initialFen: at('b', 10), currentFen: at('w', 11) })).toBe(1);
+  });
+});
+
+describe('gameDetails', () => {
+  const mate = makeGame({
+    status: 'finished',
+    result: '1-0',
+    resultReason: 'checkmate',
+    whiteName: 'ana',
+    currentFen: '8/8/8/8/8/8/8/8 b - - 0 18',
+  });
+
+  it('com etiqueta, só o motivo; sem ela, o desfecho por extenso', () => {
+    expect(gameDetails(mate, true)).toEqual(['18 lances', 'Xeque-mate']);
+    expect(gameDetails(mate, false)).toEqual([
+      '18 lances',
+      'Vitória das brancas (xeque-mate)',
+    ]);
+  });
+
+  it('marca o hot-seat e não conta zero lances', () => {
+    expect(gameDetails(makeGame(), true)).toEqual(['Hot-seat']);
   });
 });
 

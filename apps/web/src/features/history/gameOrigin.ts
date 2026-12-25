@@ -1,5 +1,6 @@
-/** De onde veio uma partida importada, lido do cabecalho do PGN. */
+/** O que so o cabecalho do PGN diz de uma partida importada: origem, data, ritmo. */
 import type { GameDto } from '../../services/api.js';
+import { describeTimeControl } from '../game/timeControl.js';
 
 type Imported = Pick<GameDto, 'sourcePgn' | 'whiteName' | 'blackName' | 'createdAt'>;
 
@@ -28,4 +29,32 @@ export function playedAt(game: Imported): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(iso)
     ? `${iso}T${header(pgn, 'UTCTime') ?? '12:00:00'}Z`
     : game.createdAt;
+}
+
+/**
+ * "Blitz 3+2", "Sem relógio" ou "Diária · 3 dias por lance". A importada so tem o
+ * tempo no PGN; `null` se ele nao diz, ou diz de um jeito que nao se conhece.
+ */
+export function describeGameSpeed(
+  game: Pick<
+    GameDto,
+    'sourcePgn' | 'whiteName' | 'blackName' | 'createdAt' | 'timeControl'
+  >,
+): string | null {
+  if (game.timeControl !== null || gameOrigin(game) === null) {
+    return describeTimeControl(game.timeControl);
+  }
+  const declared = header(game.sourcePgn ?? '', 'TimeControl') ?? '';
+  const perMove = /^1\/(\d+)$/.exec(declared);
+  if (perMove !== null) {
+    const days = Math.max(1, Math.round(Number(perMove[1]) / 86_400));
+    return `Diária · ${String(days)} ${days === 1 ? 'dia' : 'dias'} por lance`;
+  }
+  const clock = /^(\d+)(?:\+(\d+))?$/.exec(declared);
+  return clock === null
+    ? null
+    : describeTimeControl({
+        initialMs: Number(clock[1]) * 1000,
+        incrementMs: Number(clock[2] ?? 0) * 1000,
+      });
 }

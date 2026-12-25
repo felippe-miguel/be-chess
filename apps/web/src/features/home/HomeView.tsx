@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 
 import type { AccountDto, ApiClient, GameDto, PlayerDto } from '../../services/api.js';
-import { GameSummary } from '../history/GameSummary.js';
+import { GameRow } from '../history/GameRow.js';
+import { IconButton } from '../history/Icon.js';
 import { describeOpponent, formatPlayedAt } from '../history/historyRows.js';
 import { routeToHash } from '../navigation/route.js';
 import { Avatar } from '../profile/Avatar.js';
@@ -213,28 +214,27 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
           <a href={routeToHash({ name: 'study', item: null })}>Todos os estudos</a>
         </section>
 
-        <section className="profile-card">
+        <section className="profile-card home-grid-wide">
           <h3>Últimas partidas</h3>
           {finished.length === 0 ? (
             <p className="panel-section-note">Nenhuma partida terminada ainda.</p>
           ) : (
             <ul className="history-list">
               {finished.slice(0, RECENT).map((game) => (
-                <li key={game.id} className="history-row">
-                  <div className="history-row-info">
-                    <GameSummary game={game} />
-                  </div>
-                  <button type="button" onClick={() => onOpenGame(game.id)}>
-                    Abrir
-                  </button>
-                </li>
+                <GameRow key={game.id} game={game} viewerId={account.id} owner={account}>
+                  <IconButton
+                    icon="eye"
+                    label="Abrir"
+                    onClick={() => onOpenGame(game.id)}
+                  />
+                </GameRow>
               ))}
             </ul>
           )}
           <a href={routeToHash({ name: 'history' })}>Todas as partidas</a>
         </section>
 
-        <section className="profile-card">
+        <section className="profile-card home-grid-wide">
           <h3>Com quem jogar</h3>
           {opponents.length === 0 ? (
             <p className="panel-section-note">Nenhum outro jogador por aqui ainda.</p>

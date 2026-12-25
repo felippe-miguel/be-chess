@@ -72,8 +72,6 @@ export function ProfileView({
   const data = loaded !== null && 'details' in loaded ? loaded : null;
   // No meu perfil a conta esta mais atualizada que a resposta carregada.
   const shown = owner === undefined ? data?.details.player : account;
-  const names =
-    owner === undefined ? (data?.details.player.importNames ?? []) : account.importNames;
 
   return (
     <div className="history-view">
@@ -122,10 +120,15 @@ export function ProfileView({
         </>
       )}
 
-      {data === null ? null : (
+      {data === null || shown === undefined ? null : (
         <>
           <RatingSection details={data.details} onOpenGame={onOpenGame} />
-          <PlayerStats games={data.games} names={names} onOpenGame={onOpenGame} />
+          <PlayerStats
+            games={data.games}
+            viewerId={account.id}
+            owner={shown}
+            onOpenGame={onOpenGame}
+          />
         </>
       )}
     </div>
