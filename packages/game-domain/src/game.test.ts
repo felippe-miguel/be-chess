@@ -13,6 +13,13 @@ import {
   prepareGame,
   rebuildGame,
   truncateMoves,
+  ABANDONMENT_MS,
+  abortGame,
+  claimAbandonment,
+  drawAction,
+  participantColor,
+  prepareRematch,
+  publicName,
 } from './game.js';
 import type { GameRecord, MoveRecord } from './types.js';
 
@@ -55,6 +62,10 @@ function buildGameRecord(overrides: Partial<GameRecord> = {}): GameRecord {
     playerId: 'player-1',
     opponentType: 'human',
     playerColor: null,
+    opponentId: null,
+    inviteCode: null,
+    drawOfferedBy: null,
+    rematchGameId: null,
     engine: null,
     whiteName: null,
     blackName: null,
@@ -728,7 +739,7 @@ describe('resignGame', () => {
   it('gives the win to the opponent of the side to move in hot-seat', () => {
     expect(resignGame(buildGameRecord(), now)).toMatchObject({
       ok: true,
-      value: { status: 'finished', result: '0-1', resultReason: null },
+      value: { status: 'finished', result: '0-1', resultReason: 'resignation' },
     });
   });
 
@@ -740,5 +751,83 @@ describe('resignGame', () => {
   it('refuses a game that already ended', () => {
     const result = resignGame(buildGameRecord({ status: 'finished' }), now);
     expect(result).toMatchObject({ ok: false, error: { code: 'GAME_NOT_IN_PROGRESS' } });
+  });
+});
+
+describe('partida online', () => {
+  const now = new Date('2026-01-10T00:00:00Z');
+  const online = (overrides: Partial<GameRecord> = {}) =>
+    buildGameRecord({
+      opponentType: 'online',
+      playerColor: 'b',
+      opponentId: 'player-2',
+      ...overrides,
+    });
+
+  it('nasce esperando adversario, com a cor de quem cria', () => {
+    expect(prepareGame({ opponentType: 'online', playerColor: 'w' })).toMatchObject({
+      ok: true,
+      value: { status: 'waiting', playerColor: 'w' },
+    });
+    expect(prepareGame({ opponentType: 'online' }).ok).toBe(false);
+  });
+
+  it('o adversario tem a outra cor, e terceiro nao tem cor', () => {
+    expect(participantColor(online(), 'player-1')).toBe('b');
+    expect(participantColor(online(), 'player-2')).toBe('w');
+    expect(participantColor(online(), 'player-3')).toBeNull();
+  });
+
+  it('recusa lance fora da vez e desfazer', () => {
+    expect(appendMove(online(), [], 'e2e4', { by: 'b', now })).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_YOUR_TURN' },
+    });
+    expect(truncateMoves(online(), [], 1)).toMatchObject({
+      ok: false,
+      error: { code: 'UNDO_NOT_ALLOWED' },
+    });
+  });
+
+  it('empate fora do online nao existe', () => {
+    expect(drawAction(buildGameRecord(), 'w', 'offer', now)).toMatchObject({
+      ok: false,
+      error: { code: 'DRAW_NOT_ALLOWED' },
+    });
+  });
+
+  it('aborta so antes do segundo lance', () => {
+    expect(abortGame(online(), 1, now)).toMatchObject({
+      ok: true,
+      value: { status: 'abandoned', result: null },
+    });
+    expect(abortGame(online(), 2, now).ok).toBe(false);
+    expect(abortGame(buildGameRecord(), 0, now).ok).toBe(false);
+  });
+
+  it('abandono exige 3 dias na vez do outro e nenhum relogio', () => {
+    const idle = online({ updatedAt: new Date(now.getTime() - ABANDONMENT_MS) });
+    expect(claimAbandonment(idle, 'b', now)).toMatchObject({
+      ok: true,
+      value: { result: '0-1', resultReason: 'abandonment' },
+    });
+    expect(claimAbandonment(idle, 'w', now).ok).toBe(false);
+    expect(claimAbandonment(online({ updatedAt: now }), 'b', now).ok).toBe(false);
+    const timed = { ...idle, timeControl: { initialMs: 60_000, incrementMs: 0 } };
+    expect(claimAbandonment(timed, 'b', now).ok).toBe(false);
+  });
+
+  it('revanche troca as cores', () => {
+    const finished = online({ status: 'finished', result: '1-0' });
+    expect(prepareRematch(finished, 'player-2')).toMatchObject({
+      ok: true,
+      value: { status: 'waiting', playerColor: 'b' },
+    });
+    expect(prepareRematch(finished, 'player-3').ok).toBe(false);
+  });
+
+  it('nome publico nunca depende do e-mail', () => {
+    expect(publicName('Ana', 'abcdef')).toBe('Ana');
+    expect(publicName(null, 'abcdef')).toBe('Jogador abcd');
   });
 });

@@ -1,4 +1,6 @@
-FROM node:24-slim AS base
+# Instalar e construir rodam na plataforma de quem constroi: a saida e JavaScript
+# puro, e assim a imagem ARM nao precisa de emulacao (ADR-051).
+FROM --platform=$BUILDPLATFORM node:24-slim AS base
 WORKDIR /app
 
 # `corepack install` reads the "packageManager" field (with its sha512 hash)

@@ -1,9 +1,11 @@
 /**
- * Estatisticas do jogador a partir das partidas salvas (M9). Puro e testavel
- * em Node (ADR-008).
+ * Estatisticas de um jogador a partir das partidas dele (M9, M14). Puro e
+ * testavel em Node (ADR-008). `names` sao os nomes dele nos PGN importados.
  */
 import type { GameDto } from '../../services/api.js';
 import { playedAt } from '../history/gameOrigin.js';
+import { rhythmOf } from '../game/timeControl.js';
+import type { Phase } from '../review/analysisSummary.js';
 import {
   countClassifications,
   CLASSIFICATION_ORDER,
@@ -20,6 +22,7 @@ export interface Tally {
 export interface Stats {
   readonly total: Tally;
   readonly byColor: readonly Tally[];
+  readonly bySpeed: readonly Tally[];
   readonly byTimeControl: readonly Tally[];
 }
 
@@ -28,6 +31,7 @@ type Outcome = 'wins' | 'draws' | 'losses';
 interface Played {
   readonly color: 'w' | 'b';
   readonly outcome: Outcome;
+  readonly speed: string;
   readonly timeControl: string;
 }
 
@@ -45,20 +49,29 @@ export function playerNames(games: readonly GameDto[]): readonly string[] {
 }
 
 /**
- * De que lado o dono jogou: contra o computador a partida guarda; na
- * importada, so o nome diz. Hot-seat nao tem lado.
+ * De que lado o jogador jogou: online e contra o computador a partida diz; na
+ * importada, so o nome. Hot-seat nao tem lado.
  */
-function ownColor(game: GameDto, myName: string | null): 'w' | 'b' | null {
+export function ownColor(game: GameDto, names: readonly string[]): 'w' | 'b' | null {
   if (game.playerColor !== null) {
     return game.playerColor;
   }
-  if (myName === null || game.whiteName === game.blackName) {
+  const isWhite = game.whiteName !== null && names.includes(game.whiteName);
+  const isBlack = game.blackName !== null && names.includes(game.blackName);
+  if (isWhite === isBlack) {
     return null;
   }
-  if (game.whiteName === myName) {
-    return 'w';
+  return isWhite ? 'w' : 'b';
+}
+
+function outcomeOf(game: GameDto, color: 'w' | 'b'): Outcome | null {
+  if (game.status !== 'finished' || game.result === null) {
+    return null;
   }
-  return game.blackName === myName ? 'b' : null;
+  if (game.result === '1/2-1/2') {
+    return 'draws';
+  }
+  return (game.result === '1-0') === (color === 'w') ? 'wins' : 'losses';
 }
 
 function timeControlLabel(game: GameDto): string {
@@ -75,23 +88,30 @@ function tally(label: string, played: readonly Played[]): Tally {
   return { label, wins: count('wins'), draws: count('draws'), losses: count('losses') };
 }
 
-/** So entram partidas terminadas, com resultado e em que se sabe o seu lado. */
-export function computeStats(games: readonly GameDto[], myName: string | null): Stats {
+function groupBy(
+  played: readonly Played[],
+  key: (game: Played) => string,
+): readonly Tally[] {
+  return [...new Set(played.map(key))].sort().map((label) =>
+    tally(
+      label,
+      played.filter((game) => key(game) === label),
+    ),
+  );
+}
+
+/** So entram partidas terminadas, com resultado e em que se sabe o lado. */
+export function computeStats(games: readonly GameDto[], names: readonly string[]): Stats {
   const played: readonly Played[] = games.flatMap((game) => {
-    const color = ownColor(game, myName);
-    if (game.status !== 'finished' || game.result === null || color === null) {
+    const color = ownColor(game, names);
+    const outcome = color === null ? null : outcomeOf(game, color);
+    if (color === null || outcome === null) {
       return [];
     }
-    const outcome: Outcome =
-      game.result === '1/2-1/2'
-        ? 'draws'
-        : (game.result === '1-0') === (color === 'w')
-          ? 'wins'
-          : 'losses';
-    return [{ color, outcome, timeControl: timeControlLabel(game) }];
+    const speed = rhythmOf(game.timeControl) ?? 'Sem relógio';
+    return [{ color, outcome, speed, timeControl: timeControlLabel(game) }];
   });
 
-  const timeControls = [...new Set(played.map((game) => game.timeControl))].sort();
   return {
     total: tally('Total', played),
     byColor: [
@@ -104,13 +124,15 @@ export function computeStats(games: readonly GameDto[], myName: string | null): 
         played.filter((game) => game.color === 'b'),
       ),
     ],
-    byTimeControl: timeControls.map((label) =>
-      tally(
-        label,
-        played.filter((game) => game.timeControl === label),
-      ),
-    ),
+    bySpeed: groupBy(played, (game) => game.speed),
+    byTimeControl: groupBy(played, (game) => game.timeControl),
   };
+}
+
+/** Aproveitamento em %, com empate valendo meio; `null` sem partida decidida. */
+export function scorePercent({ wins, draws, losses }: Tally): number | null {
+  const total = wins + draws + losses;
+  return total === 0 ? null : (100 * (wins + draws / 2)) / total;
 }
 
 export interface AccuracyPoint {
@@ -125,13 +147,13 @@ export interface MoveTotals {
   readonly counts: ClassificationCounts;
 }
 
-/** Os seus lances por classificacao, somando as partidas analisadas. */
+/** Os lances do jogador por classificacao, somando as partidas analisadas. */
 export function classificationTotals(
   games: readonly GameDto[],
-  myName: string | null,
+  names: readonly string[],
 ): MoveTotals {
   const mine = games.flatMap((game) => {
-    const color = ownColor(game, myName);
+    const color = ownColor(game, names);
     const counts = game.accuracy?.counts;
     if (!counts || color === null) {
       return [];
@@ -149,14 +171,14 @@ export function classificationTotals(
   return { games: mine.length, counts: totals };
 }
 
-/** A sua precisao em cada partida analisada, da mais antiga para a mais nova. */
+/** A precisao em cada partida analisada, da mais antiga para a mais nova. */
 export function accuracyHistory(
   games: readonly GameDto[],
-  myName: string | null,
+  names: readonly string[],
 ): readonly AccuracyPoint[] {
   return games
     .flatMap((game) => {
-      const color = ownColor(game, myName);
+      const color = ownColor(game, names);
       if (!game.accuracy || color === null) {
         return [];
       }
@@ -164,4 +186,94 @@ export function accuracyHistory(
       return [{ id: game.id, playedAt: playedAt(game), accuracy }];
     })
     .sort((a, b) => Date.parse(a.playedAt) - Date.parse(b.playedAt));
+}
+
+export function averageOf(values: readonly number[]): number | null {
+  return values.length === 0
+    ? null
+    : values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+/** Media das precisoes de cada fase nas partidas que a tem. */
+export function phaseAverages(
+  games: readonly GameDto[],
+  names: readonly string[],
+): Readonly<Record<Phase, number | null>> {
+  const sides = games.flatMap((game) => {
+    const color = ownColor(game, names);
+    const phases = game.accuracy?.phases;
+    if (!phases || color === null) {
+      return [];
+    }
+    return [color === 'w' ? phases.white : phases.black];
+  });
+  const of = (phase: Phase) => averageOf(sides.flatMap((side) => side[phase] ?? []));
+  return { opening: of('opening'), middlegame: of('middlegame'), endgame: of('endgame') };
+}
+
+export interface MistakeTotals {
+  /** Partidas com os tipos de erro gravados. */
+  readonly games: number;
+  /** Do tipo mais frequente ao menos. */
+  readonly kinds: readonly { readonly kind: string; readonly count: number }[];
+}
+
+export function mistakeTotals(
+  games: readonly GameDto[],
+  names: readonly string[],
+): MistakeTotals {
+  const sides = games.flatMap((game) => {
+    const color = ownColor(game, names);
+    const mistakes = game.accuracy?.mistakes;
+    if (!mistakes || color === null) {
+      return [];
+    }
+    return [color === 'w' ? mistakes.white : mistakes.black];
+  });
+  const totals = new Map<string, number>();
+  for (const side of sides) {
+    for (const [kind, count] of Object.entries(side)) {
+      totals.set(kind, (totals.get(kind) ?? 0) + count);
+    }
+  }
+  return {
+    games: sides.length,
+    kinds: [...totals]
+      .map(([kind, count]) => ({ kind, count }))
+      .sort((a, b) => b.count - a.count),
+  };
+}
+
+export interface OpeningTally extends Tally {
+  readonly games: number;
+}
+
+/** As aberturas mais jogadas entre as partidas analisadas. */
+export function topOpenings(
+  games: readonly GameDto[],
+  names: readonly string[],
+  limit = 5,
+): readonly OpeningTally[] {
+  const byName = new Map<string, Record<Outcome, number>>();
+  for (const game of games) {
+    const color = ownColor(game, names);
+    const opening = game.accuracy?.opening;
+    const outcome = color === null ? null : outcomeOf(game, color);
+    if (!opening || outcome === null) {
+      continue;
+    }
+    // A familia basta: a variante exata quase nunca se repete.
+    const family = opening.name.split(':')[0] ?? opening.name;
+    const current = byName.get(family) ?? { wins: 0, draws: 0, losses: 0 };
+    current[outcome] += 1;
+    byName.set(family, current);
+  }
+  return [...byName]
+    .map(([label, result]) => ({
+      label,
+      ...result,
+      games: result.wins + result.draws + result.losses,
+    }))
+    .sort((a, b) => b.games - a.games || a.label.localeCompare(b.label))
+    .slice(0, limit);
 }

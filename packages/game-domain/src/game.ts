@@ -7,6 +7,7 @@
  */
 import {
   chessRules,
+  hasMatingMaterial,
   parseUci,
   STARTING_FEN,
   type ChessGame,
@@ -22,6 +23,7 @@ import {
   flaggedColor,
   initialClock,
   stopClock,
+  TIME_CONTROL_LIMITS,
   type ClockState,
   type TimeControl,
 } from './clock.js';
@@ -33,12 +35,39 @@ import type {
   GameSeed,
   GameStateFields,
   MoveRecord,
+  PlayerId,
 } from './types.js';
+
+/** Sem lance por esse prazo, a partida sem relogio pode ser reivindicada. */
+export const ABANDONMENT_MS = 3 * 24 * 60 * 60 * 1000;
+
+export function oppositeColor(color: Color): Color {
+  return color === 'w' ? 'b' : 'w';
+}
+
+function sideToMove(fen: Fen): Color {
+  return fen.split(' ')[1] === 'b' ? 'b' : 'w';
+}
+
+/** Cor de um participante de partida online; null para quem nao participa. */
+export function participantColor(game: GameRecord, playerId: PlayerId): Color | null {
+  if (game.opponentType !== 'online' || game.playerColor === null) {
+    return null;
+  }
+  if (playerId === game.playerId) {
+    return game.playerColor;
+  }
+  return playerId === game.opponentId ? oppositeColor(game.playerColor) : null;
+}
+
+/** Nome que outro jogador pode ver: nunca o e-mail. */
+export function publicName(displayName: string | null, id: PlayerId): string {
+  return displayName ?? `Jogador ${id.slice(0, 4)}`;
+}
 
 /**
  * Valida o controle de tempo informado. `undefined` normaliza para `null`
- * (sem relogio). `initialMs` precisa ser > 0, `incrementMs` >= 0, e ambos
- * inteiros finitos.
+ * (sem relogio). Os dois sao inteiros dentro de `TIME_CONTROL_LIMITS`.
  */
 function normalizeTimeControl(
   timeControl: TimeControl | null | undefined,
@@ -49,17 +78,17 @@ function normalizeTimeControl(
 
   const { initialMs, incrementMs } = timeControl;
   const valid =
-    Number.isFinite(initialMs) &&
     Number.isInteger(initialMs) &&
-    initialMs > 0 &&
-    Number.isFinite(incrementMs) &&
+    initialMs >= TIME_CONTROL_LIMITS.minInitialMs &&
+    initialMs <= TIME_CONTROL_LIMITS.maxInitialMs &&
     Number.isInteger(incrementMs) &&
-    incrementMs >= 0;
+    incrementMs >= 0 &&
+    incrementMs <= TIME_CONTROL_LIMITS.maxIncrementMs;
 
   if (!valid) {
     return fail(
       'INVALID_TIME_CONTROL',
-      'Controle de tempo invalido: initialMs deve ser inteiro positivo e incrementMs, inteiro nao negativo.',
+      'Controle de tempo invalido: o tempo inicial vai de 15 s a 180 min e o incremento, de 0 a 180 s.',
     );
   }
 
@@ -88,6 +117,16 @@ function normalizeOpponentMetadata(
       return fail(
         'INVALID_ENGINE_METADATA',
         'Partida contra a engine exige metadado de engine e a cor do jogador.',
+      );
+    }
+    return ok({ playerColor, engine });
+  }
+
+  if (input.opponentType === 'online') {
+    if (engine !== null || playerColor === null) {
+      return fail(
+        'INVALID_ENGINE_METADATA',
+        'Partida online exige a cor de quem cria e nao tem engine.',
       );
     }
     return ok({ playerColor, engine });
@@ -127,6 +166,12 @@ export function prepareGame(
 
   const clock = timeControl.value === null ? null : initialClock(timeControl.value);
   const state = deriveState(rules.createGame({ fen: initialFen }), clock);
+  if (input.opponentType === 'online') {
+    if (state.status !== 'in_progress') {
+      return fail('INVALID_FEN', 'Partida online nao pode comecar ja encerrada.');
+    }
+    state.status = 'waiting';
+  }
 
   return ok({
     opponentType: input.opponentType,
@@ -193,6 +238,8 @@ function toMoveInput(input: Uci | MoveInput): MoveInput | null {
 /** Opcoes de `appendMove`. `now` default e o instante real, so usado na borda. */
 export interface AppendMoveOptions {
   now?: Date;
+  /** Cor de quem pede; so restringe quando informada (partida online). */
+  by?: Color | null;
 }
 
 /**
@@ -215,8 +262,12 @@ export function appendMove(
   if (game.status !== 'in_progress') {
     return fail(
       'GAME_NOT_IN_PROGRESS',
-      'A partida ja terminou e nao aceita novos lances.',
+      'A partida nao esta em andamento e nao aceita lances.',
     );
+  }
+
+  if (options.by != null && options.by !== sideToMove(game.currentFen)) {
+    return fail('NOT_YOUR_TURN', 'Nao e a sua vez.');
   }
 
   if (game.clock !== null && flaggedColor(game.clock, now) !== null) {
@@ -278,6 +329,10 @@ export function truncateMoves(
   fromPly: number,
   rules: ChessRules = chessRules,
 ): DomainResult<{ keptMoves: MoveRecord[]; state: GameStateFields }> {
+  if (game.opponentType === 'online') {
+    return fail('UNDO_NOT_ALLOWED', 'Partida online nao permite desfazer lances.');
+  }
+
   if (fromPly < 1 || fromPly > moves.length) {
     return fail(
       'INVALID_PLY',
@@ -359,6 +414,8 @@ export function exportPgn(
   game: GameRecord,
   moves: readonly MoveRecord[],
   rules: ChessRules = chessRules,
+  /** Nomes dos participantes de partida online. */
+  names: { w: string | null; b: string | null } | null = null,
 ): DomainResult<string> {
   const rebuilt = rebuildGame(game.initialFen, moves, rules);
   if (!rebuilt.ok) {
@@ -372,8 +429,8 @@ export function exportPgn(
   return ok(
     rebuilt.value.toPgn({
       date: game.createdAt,
-      white: game.whiteName ?? engineName('w'),
-      black: game.blackName ?? engineName('b'),
+      white: game.whiteName ?? names?.w ?? engineName('w'),
+      black: game.blackName ?? names?.b ?? engineName('b'),
       whiteElo: game.whiteElo ?? engineElo('w'),
       blackElo: game.blackElo ?? engineElo('b'),
       result: game.result,
@@ -443,33 +500,56 @@ export function importPgn(
   return ok({ seed, moves });
 }
 
+/** Estado final sem lance novo: mesma posicao e relogio congelado em `now`. */
+function endedState(
+  game: GameRecord,
+  now: Date,
+  status: 'finished' | 'abandoned',
+  result: GameStateFields['result'],
+  resultReason: GameStateFields['resultReason'],
+): GameStateFields {
+  return {
+    currentFen: game.currentFen,
+    status,
+    result,
+    resultReason,
+    clock: game.clock === null ? null : stopClock(game.clock, now),
+  };
+}
+
+function lossOf(color: Color): '1-0' | '0-1' {
+  return color === 'w' ? '0-1' : '1-0';
+}
+
 /**
- * Encerra a partida por desistencia. Contra a engine desiste o humano; no
- * hot-seat, quem tem a vez. `resultReason` fica null, como num PGN com
- * resultado declarado.
+ * Encerra a partida por desistencia. Online perde quem pediu (`by`); contra a
+ * engine, o humano; no hot-seat, quem tem a vez. Com a bandeira ja caida, vale
+ * o tempo.
  */
-export function resignGame(game: GameRecord, now: Date): DomainResult<GameStateFields> {
+export function resignGame(
+  game: GameRecord,
+  now: Date,
+  by: Color | null = null,
+): DomainResult<GameStateFields> {
   if (game.status !== 'in_progress') {
     return fail(
       'GAME_NOT_IN_PROGRESS',
-      'A partida ja terminou e nao aceita desistencia.',
+      'A partida nao esta em andamento e nao aceita desistencia.',
     );
   }
 
-  const loser = game.playerColor ?? (game.currentFen.split(' ')[1] === 'b' ? 'b' : 'w');
+  if (game.clock !== null && flaggedColor(game.clock, now) !== null) {
+    return claimTimeout(game, now);
+  }
 
-  return ok({
-    currentFen: game.currentFen,
-    status: 'finished',
-    result: loser === 'w' ? '0-1' : '1-0',
-    resultReason: null,
-    clock: game.clock === null ? null : stopClock(game.clock, now),
-  });
+  const loser = by ?? game.playerColor ?? sideToMove(game.currentFen);
+  return ok(endedState(game, now, 'finished', lossOf(loser), 'resignation'));
 }
 
 /**
  * Encerra a partida por queda de bandeira, se de fato houve queda em `now`.
  * O cliente avisa que a bandeira caiu; quem decide que caiu e esta funcao.
+ * Sem material do outro lado para dar mate, e empate.
  */
 export function claimTimeout(game: GameRecord, now: Date): DomainResult<GameStateFields> {
   if (game.status !== 'in_progress') {
@@ -488,11 +568,102 @@ export function claimTimeout(game: GameRecord, now: Date): DomainResult<GameStat
     return fail('NO_FLAG_FALL', 'Nenhuma bandeira caiu ate o momento informado.');
   }
 
-  return ok({
-    currentFen: game.currentFen,
-    status: 'finished',
-    result: flagged === 'w' ? '0-1' : '1-0',
-    resultReason: 'timeout',
-    clock: stopClock(game.clock, now),
-  });
+  const result = hasMatingMaterial(game.currentFen, oppositeColor(flagged))
+    ? lossOf(flagged)
+    : '1/2-1/2';
+  return ok(endedState(game, now, 'finished', result, 'timeout'));
+}
+
+export type DrawAction = 'offer' | 'accept' | 'decline';
+
+/** Ou a oferta muda (sem tocar na partida), ou a partida termina. */
+export type DrawOutcome = { drawOfferedBy: Color | null } | { state: GameStateFields };
+
+export function drawAction(
+  game: GameRecord,
+  by: Color,
+  action: DrawAction,
+  now: Date,
+): DomainResult<DrawOutcome> {
+  if (game.opponentType !== 'online') {
+    return fail('DRAW_NOT_ALLOWED', 'Proposta de empate so existe em partida online.');
+  }
+  if (game.status !== 'in_progress') {
+    return fail('GAME_NOT_IN_PROGRESS', 'A partida nao esta em andamento.');
+  }
+  if (game.clock !== null && flaggedColor(game.clock, now) !== null) {
+    const timedOut = claimTimeout(game, now);
+    return timedOut.ok ? ok({ state: timedOut.value }) : timedOut;
+  }
+
+  const offeredByOther = game.drawOfferedBy === oppositeColor(by);
+  if (action === 'offer' && !offeredByOther) {
+    return game.drawOfferedBy === by
+      ? fail('DRAW_ALREADY_OFFERED', 'Sua proposta de empate ja esta pendente.')
+      : ok({ drawOfferedBy: by });
+  }
+  if (!offeredByOther) {
+    return fail('NO_DRAW_OFFER', 'Nao ha proposta de empate do adversario.');
+  }
+  if (action === 'decline') {
+    return ok({ drawOfferedBy: null });
+  }
+  return ok({ state: endedState(game, now, 'finished', '1/2-1/2', 'agreement') });
+}
+
+/** Cancela um convite ou anula uma partida em que um dos lados ainda nao jogou. */
+export function abortGame(
+  game: GameRecord,
+  moveCount: number,
+  now: Date,
+): DomainResult<GameStateFields> {
+  const abortable =
+    game.opponentType === 'online' &&
+    (game.status === 'waiting' || (game.status === 'in_progress' && moveCount < 2));
+  if (!abortable) {
+    return fail('ABORT_NOT_ALLOWED', 'Esta partida nao pode mais ser abortada.');
+  }
+  return ok(endedState(game, now, 'abandoned', null, null));
+}
+
+/** Vitoria de `by` contra quem sumiu numa partida sem relogio. */
+export function claimAbandonment(
+  game: GameRecord,
+  by: Color,
+  now: Date,
+): DomainResult<GameStateFields> {
+  const claimable =
+    game.opponentType === 'online' &&
+    game.status === 'in_progress' &&
+    game.timeControl === null &&
+    sideToMove(game.currentFen) !== by &&
+    now.getTime() - game.updatedAt.getTime() >= ABANDONMENT_MS;
+  if (!claimable) {
+    return fail(
+      'ABANDONMENT_NOT_ALLOWED',
+      'A vitoria por abandono exige partida sem relogio e 3 dias sem lance do adversario.',
+    );
+  }
+  return ok(endedState(game, now, 'finished', lossOf(oppositeColor(by)), 'abandonment'));
+}
+
+/** Seed da revanche pedida por `by`: mesmo tempo e posicao inicial, cores trocadas. */
+export function prepareRematch(
+  game: GameRecord,
+  by: PlayerId,
+  rules: ChessRules = chessRules,
+): DomainResult<GameSeed> {
+  const color = participantColor(game, by);
+  if (color === null || game.status !== 'finished') {
+    return fail('REMATCH_NOT_ALLOWED', 'Revanche so em partida online encerrada.');
+  }
+  return prepareGame(
+    {
+      opponentType: 'online',
+      playerColor: oppositeColor(color),
+      initialFen: game.initialFen,
+      timeControl: game.timeControl,
+    },
+    rules,
+  );
 }

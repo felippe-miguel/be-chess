@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { GameDto } from '../../services/api.js';
 import {
+  canDeleteGame,
   describeOpponent,
   describeResult,
   formatPlayedAt,
@@ -27,6 +28,12 @@ function makeGame(overrides: Partial<GameDto> = {}): GameDto {
     resultReason: null,
     timeControl: null,
     clock: null,
+    whitePlayer: null,
+    blackPlayer: null,
+    inviteCode: null,
+    drawOfferedBy: null,
+    rematchGameId: null,
+    viewerRole: 'participant',
     createdAt: '2026-01-15T10:30:00.000Z',
     updatedAt: '2026-01-15T10:30:00.000Z',
     ...overrides,
@@ -182,5 +189,44 @@ describe('formatPlayedAt', () => {
   it('returns an empty string for invalid input, never throwing', () => {
     expect(formatPlayedAt('nao-e-uma-data')).toBe('');
     expect(formatPlayedAt('')).toBe('');
+  });
+});
+
+describe('partida online', () => {
+  const online = (overrides: Partial<GameDto> = {}) =>
+    makeGame({
+      opponentType: 'online',
+      playerColor: 'b',
+      whitePlayer: { id: 'a', name: 'Ana', avatarUrl: null },
+      ...overrides,
+    });
+
+  it('nomeia o adversario', () => {
+    expect(describeOpponent(online())).toBe('Online — Ana');
+    expect(describeOpponent(online({ playerColor: 'w' }))).toBe('Online');
+  });
+
+  it('descreve espera, cancelamento e os motivos novos', () => {
+    expect(describeResult(online({ status: 'waiting' }))).toBe('Aguardando adversário');
+    expect(describeResult(online({ status: 'abandoned' }))).toBe('Cancelada');
+    const finished = { status: 'finished', result: '0-1' } as const;
+    expect(describeResult(online({ ...finished, resultReason: 'resignation' }))).toBe(
+      'Vitória das pretas (desistência)',
+    );
+    expect(describeResult(online({ ...finished, resultReason: 'abandonment' }))).toBe(
+      'Vitória das pretas (abandono)',
+    );
+    expect(
+      describeResult(
+        online({ status: 'finished', result: '1/2-1/2', resultReason: 'agreement' }),
+      ),
+    ).toBe('Empate (acordo)');
+  });
+
+  it('nao deixa excluir a que tambem e do adversario', () => {
+    expect(canDeleteGame(online())).toBe(false);
+    expect(canDeleteGame(online({ status: 'finished' }))).toBe(false);
+    expect(canDeleteGame(online({ status: 'waiting' }))).toBe(true);
+    expect(canDeleteGame(makeGame())).toBe(true);
   });
 });

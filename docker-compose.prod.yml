@@ -1,0 +1,96 @@
+# Producao numa VM publica (ADR-051). Arquivo completo: NAO se combina com o
+# docker-compose.yml nem com o override. Uso em infrastructure/deploy/README.md.
+#
+# Nome proprio para nunca dividir containers nem volume com o ambiente de
+# desenvolvimento do mesmo diretorio.
+name: bechess-prod
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: '10m'
+      max-file: '3'
+
+services:
+  caddy:
+    <<: *common
+    image: caddy:2-alpine
+    ports:
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+      - '${HTTPS_PORT:-443}:443/udp'
+    environment:
+      DOMAIN: ${DOMAIN:?defina DOMAIN}
+    volumes:
+      # O diretorio, e nao o arquivo: um `git pull` troca o inode.
+      - ./infrastructure/deploy/caddy:/etc/caddy:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:2019/config/']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 96m
+
+  web:
+    <<: *common
+    image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}/bechess-web:${IMAGE_TAG:?defina IMAGE_TAG}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1/']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 64m
+
+  api:
+    <<: *common
+    image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}/bechess-api:${IMAGE_TAG:?defina IMAGE_TAG}
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+      NODE_OPTIONS: --max-old-space-size=192
+      # Vai dentro de uma URL: use so letras e numeros.
+      DATABASE_URL: postgresql://chesslab:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/chesslab
+      CORS_ORIGIN: https://${DOMAIN:?defina DOMAIN}
+      PUBLIC_URL: ${PUBLIC_URL:-https://${DOMAIN}}
+      REGISTRATION: invite
+      # Caddy e nginx.
+      TRUST_PROXY_HOPS: 2
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 256m
+
+  postgres:
+    <<: *common
+    image: postgres:17-alpine
+    command: postgres -c shared_buffers=64MB -c max_connections=40
+    environment:
+      POSTGRES_USER: chesslab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+      POSTGRES_DB: chesslab
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Por TCP: durante a inicializacao o servidor temporario so ouve no socket.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U chesslab -d chesslab']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    mem_limit: 320m
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:

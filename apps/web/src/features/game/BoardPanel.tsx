@@ -1,6 +1,6 @@
 /**
  * Renderiza o tabuleiro interativo usando `react-chessboard` v5, cujo unico
- * prop e `options` (ver `REACT_CHESSBOARD_API.md`). Toda a logica de
+ * prop e `options`. Toda a logica de
  * movimento vive em `useChessGame`; este componente so traduz eventos do
  * tabuleiro em chamadas do hook e calcula estilos de destaque.
  */
@@ -14,6 +14,9 @@ import type { Color, Piece, Square } from '@chesslab/chess-core';
 import { CLASSIFICATION_DISPLAY } from '../review/classification.js';
 import { ClassificationIcon } from '../review/ClassificationIcon.js';
 import type { BoardOverlay } from '../review/boardOverlay.js';
+import { PIECES } from '../theme/pieces.js';
+import { useTheme } from '../theme/ThemeContext.js';
+import { boardThemeOf, pieceSetOf } from '../theme/themes.js';
 import type { UseChessGame } from './useChessGame.js';
 
 interface BoardPanelProps {
@@ -110,6 +113,9 @@ export function BoardPanel({
     attemptMove,
   } = game;
 
+  const theme = useTheme();
+  const colors = boardThemeOf(theme.boardTheme);
+
   const squareStyles = useMemo(() => {
     const styles: Record<string, CSSProperties> = {};
 
@@ -200,6 +206,11 @@ export function BoardPanel({
       <Chessboard
         options={{
           position: displayedFen,
+          pieces: PIECES[pieceSetOf(theme.pieceSet)],
+          lightSquareStyle: { backgroundColor: colors.light },
+          darkSquareStyle: { backgroundColor: colors.dark },
+          lightSquareNotationStyle: { color: colors.dark },
+          darkSquareNotationStyle: { color: colors.light },
           boardOrientation: orientation,
           allowDragging: isLive && !snapshot.isGameOver && canHumanMove(snapshot.turn),
           squareStyles,

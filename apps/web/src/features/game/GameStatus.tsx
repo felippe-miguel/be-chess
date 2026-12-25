@@ -50,7 +50,7 @@ export function GameStatus({
       )}
       {onExitVariation !== null ? (
         <div className="history-banner">
-          <span>Linha alternativa — a partida nao muda</span>
+          <span>Linha alternativa — a partida não muda</span>
           <button type="button" onClick={onExitVariation}>
             Voltar a partida
           </button>

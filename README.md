@@ -4,57 +4,14 @@ Plataforma de xadrez com foco em **análise de partidas, aprendizado e evoluçã
 
 > **Analyze. Understand. Improve.**
 
-## Status
+Alternativa independente ao Game Review do Chess.com: jogar, importar e analisar
+partidas com o Stockfish, entender os erros e acompanhar a evolução, sem limite de
+análises.
 
-✅ **Review com classificação de lances entregue.** O jogo é totalmente jogável
-no front-end ("hot-seat" e **contra o computador**, com Stockfish em WASM e
-nível de dificuldade selecionável), as partidas de quem tem **conta** são
-**persistidas no PostgreSQL** (a partida em andamento é retomada ao recarregar a
-página, e há uma tela de histórico) e existe **relógio de xadrez** com bullet 1+0, blitz 3+2 e
-rápida 10+0.
+TypeScript · pnpm Workspaces · React + Vite · Fastify · PostgreSQL + Drizzle ·
+Stockfish (WASM) · chess.js · Vitest · Docker Compose
 
-A **análise de partidas** roda no próprio navegador: gráfico de avaliação
-navegável, Centipawn Loss e precisão por lado. Cada lance recebe um rótulo —
-_Melhor lance_, _Excelente_, _Bom_, _Teoria_, _Forçado_, _Imprecisão_, _Erro_,
-_Chance perdida_ ou _Erro grave_ — com selo no tabuleiro e seta do melhor lance.
-Aberturas conhecidas aparecem pelo nome e pelo código ECO. Nos lances ruins, uma
-frase explica o motivo quando ele é concreto: mate, peça sem defesa, garfo ou
-material perdido.
-
-Ainda não existem: explicações de erro posicional e dashboard do jogador.
-
-O tabuleiro **continua jogável sem conta ou com a API desligada**; nesses casos
-nada é salvo (ADR-004, ADR-039). Relógio também não há: o servidor é a
-autoridade sobre o tempo (ADR-017).
-
-O estado detalhado de cada feature, o que está pendente e os próximos passos
-estão em [`PLAN.md`](./PLAN.md). A visão completa e o escopo funcional estão em
-[`review.md`](./review.md).
-
-## Objetivo
-
-Alternativa independente ao Game Review do Chess.com: análise automática de partidas
-via engine (Stockfish), classificação individual de cada jogada e explicações
-compreensíveis sobre erros e oportunidades perdidas — sem limite de análises.
-
-## Stack pretendida
-
-TypeScript · pnpm Workspaces · React + Vite · Fastify · PostgreSQL + Drizzle ORM ·
-Stockfish (UCI) · chess.js · Vitest · Docker Compose
-
-`pg-boss` entra com o worker de análise (Fase 3, M6). Não há Playwright: teste
-de interação com a tela é verificação manual, por decisão (ver `PLAN.md` §3).
-
-## Roadmap
-
-| Fase                      | Objetivo                                                     |
-| ------------------------- | ------------------------------------------------------------ |
-| 1 — Foundation            | Estrutura técnica: monorepo, web, api, banco, Docker Compose |
-| 2 — Chess Core e partidas | Jogar, persistir e navegar partidas; import/export PGN       |
-| 3 — Stockfish e análise   | Worker de análise, UCI, Centipawn Loss                       |
-| 4 — Classificação e Coach | Classificar jogadas e gerar explicações                      |
-| 5 — Player Analytics      | Dashboard e evolução do jogador                              |
-| 6 — Expansão              | Puzzles, aberturas, integrações, multiplayer                 |
+O que já existe e o que vem a seguir está no [`PLAN.md`](./PLAN.md).
 
 ## Como executar
 
@@ -167,6 +124,10 @@ Para `pnpm dev` local (fora do Docker), o default de `DATABASE_URL` em
 (5433), então não é preciso configurar nada para subir a API contra o
 Postgres do `docker compose up`.
 
+### Deploy numa VM
+
+Ver [`infrastructure/deploy/README.md`](./infrastructure/deploy/README.md).
+
 ### Persistência: subir o banco antes de jogar
 
 As partidas são salvas no PostgreSQL. Para ter persistência no ciclo de
@@ -198,6 +159,8 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
 
 ### Como jogar
 
+- **Início** (`#/`): partidas em andamento, últimas partidas, resumo das
+  estatísticas, próximo treino e sugestões de adversário. O perfil abre daqui.
 - **Mover peças**: arrastar e soltar, ou clicar na peça e depois na casa de
   destino (ambos usam a mesma validação de lances legais).
 - **Promoção de peão**: ao mover um peão para a última fileira, um diálogo
@@ -232,7 +195,7 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   não calibradas.
 
 - **Relógio**: na aba "Novo jogo", escolher o controle de tempo — "sem
-  relógio" (padrão), bullet 1+0, blitz 3+2 ou rápida 10+0. Os dois relógios
+  relógio" (padrão), bullet, blitz, rápida ou personalizado. Os dois relógios
   aparecem acima e abaixo do tabuleiro, com destaque em quem está correndo, e o
   incremento é somado a quem acabou de jogar.
 
@@ -243,14 +206,21 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   Por isso partida cronometrada **exige a API no ar** — sem ela, o tabuleiro
   não aceita lances novos até a sincronização voltar.
 
-- **Conta**: "Entrar para salvar", no rodapé, abre `#/conta` para entrar ou
+- **Jogar online**: em "Novo jogo", "Convidar jogador" cria um link; quem abrir
+  entra com a própria conta. Só os dois veem a partida até ela terminar. Sem
+  desfazer nem review durante o jogo. Para testar sozinho, use uma janela anônima
+  com outra conta.
+- **Estudos** (`#/estudos`): treino com os seus erros, lições e recomendação pelos
+  erros mais frequentes das partidas analisadas.
+- **Jogadores** (`#/jogadores`): busca, ranking e comparação entre dois jogadores.
+- **Conta**: sem sessão, "Início" mostra a tela para entrar ou
   criar uma conta com e-mail e senha (ADR-039). Criar a conta leva junto as
   partidas que este navegador salvou antes de as contas existirem.
 - **Partida salva automaticamente**: com a conta aberta, cada lance é
   sincronizado com a API. O rodapé mostra "Partida salva" / "Salvando..." / "Sem salvar (offline)".
   Recarregar a página retoma a partida no mesmo ponto, com modo, lado e
   nível restaurados.
-- **Partidas salvas**: o botão no rodapé abre `#/partidas`, com o histórico
+- **Partidas salvas**: "Partidas", no menu, abre `#/partidas`, com o histórico
   (data, oponente, resultado), e permite reabrir uma partida, copiar o PGN
   dela ou excluí-la — inclusive a partida em andamento, com confirmação na
   própria linha. Excluir a partida em andamento devolve o tabuleiro a uma
@@ -265,7 +235,7 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
 
   A análise roda **no próprio navegador** e, numa partida salva na sua conta, é
   gravada junto com ela (ADR-044): dar F5 ou reabrir pelo histórico não refaz
-  o que já foi avaliado. Analisar no servidor é a M6.
+  o que já foi avaliado. O servidor não roda engine (ADR-049).
 
 - **Perfil**: números, gráficos de resultado e de precisão e as últimas
   partidas. No histórico, cada partida mostra a origem (Chess.com, Lichess) e,
@@ -316,13 +286,11 @@ be-chess/
 │   ├── docker/                # Dockerfiles da api e do web, nginx.conf
 │   └── migrations/            # Migrations SQL geradas pelo drizzle-kit
 ├── docker-compose.yml
-├── pnpm-workspace.yaml
-└── review.md                  # Visão do produto e escopo funcional
+└── pnpm-workspace.yaml
 ```
 
 ## Documentação
 
-- [`PLAN.md`](./PLAN.md) — plano de execução: o que está feito, pendente e os próximos passos
-- [`review.md`](./review.md) — visão do projeto e escopo funcional
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — decisões técnicas (ADRs) e seus trade-offs
+- [`PLAN.md`](./PLAN.md) — estado e roadmap
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — o porquê das decisões técnicas
 - [`CLAUDE.md`](./CLAUDE.md) — como trabalhar neste repositório

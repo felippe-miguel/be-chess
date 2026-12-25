@@ -10,13 +10,11 @@ import { useEffect, useState } from 'react';
 import { readActiveGameId } from '../../services/activeGame.js';
 import type { ApiClient, GameDto } from '../../services/api.js';
 import { GameSummary } from './GameSummary.js';
-import { removeGameRow } from './historyRows.js';
+import { canDeleteGame, removeGameRow } from './historyRows.js';
 
 interface GamesHistoryViewProps {
   client: ApiClient;
   onOpenGame(id: string): void;
-  onBack(): void;
-  onOpenProfile(): void;
   /**
    * Chamado quando a partida excluida era a partida ativa. O `App` limpa o
    * id ativo do storage e remonta o `GameView`, para a tela de jogo nao
@@ -45,8 +43,6 @@ interface DeleteFeedback {
 export function GamesHistoryView({
   client,
   onOpenGame,
-  onBack,
-  onOpenProfile,
   onActiveGameDeleted,
 }: GamesHistoryViewProps) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
@@ -70,7 +66,7 @@ export function GamesHistoryView({
       .catch(() => {
         setState({
           status: 'error',
-          message: 'Nao foi possivel carregar o historico de partidas.',
+          message: 'Não foi possível carregar o histórico de partidas.',
         });
       });
   }
@@ -88,10 +84,10 @@ export function GamesHistoryView({
         await navigator.clipboard.writeText(pgn);
         setCopyFeedback({ gameId, text: 'Copiado!' });
       } else {
-        setCopyFeedback({ gameId, text: 'Copia nao suportada neste navegador.' });
+        setCopyFeedback({ gameId, text: 'Cópia não suportada neste navegador.' });
       }
     } catch {
-      setCopyFeedback({ gameId, text: 'Nao foi possivel copiar.' });
+      setCopyFeedback({ gameId, text: 'Não foi possível copiar.' });
     } finally {
       setTimeout(() => {
         setCopyFeedback(null);
@@ -124,7 +120,7 @@ export function GamesHistoryView({
         onActiveGameDeleted();
       }
     } catch {
-      setDeleteFeedback({ gameId: game.id, text: 'Nao foi possivel excluir a partida.' });
+      setDeleteFeedback({ gameId: game.id, text: 'Não foi possível excluir a partida.' });
     } finally {
       setDeletingId(null);
     }
@@ -134,12 +130,6 @@ export function GamesHistoryView({
     <div className="history-view">
       <header className="history-header">
         <h2>Partidas salvas</h2>
-        <button type="button" onClick={onOpenProfile}>
-          Perfil
-        </button>
-        <button type="button" onClick={onBack}>
-          Voltar ao jogo
-        </button>
       </header>
 
       {state.status === 'loading' ? <p className="history-empty">Carregando...</p> : null}
@@ -211,14 +201,16 @@ export function GamesHistoryView({
                       >
                         Copiar PGN
                       </button>
-                      <button
-                        type="button"
-                        className="history-row-danger"
-                        disabled={deletingId === game.id}
-                        onClick={() => handleRequestDelete(game.id)}
-                      >
-                        Excluir
-                      </button>
+                      {canDeleteGame(game) ? (
+                        <button
+                          type="button"
+                          className="history-row-danger"
+                          disabled={deletingId === game.id}
+                          onClick={() => handleRequestDelete(game.id)}
+                        >
+                          Excluir
+                        </button>
+                      ) : null}
                     </>
                   )}
                   {copyFeedback?.gameId === game.id ? (

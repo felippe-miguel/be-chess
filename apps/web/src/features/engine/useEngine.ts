@@ -30,7 +30,7 @@ export interface UseEngineResult {
 }
 
 const FAILURE_MESSAGE =
-  'Nao foi possivel carregar o motor de xadrez. Jogando no modo dois jogadores.';
+  'Não foi possível carregar o motor de xadrez. Jogando no modo dois jogadores.';
 
 /**
  * @param enabled Quando falso, nenhuma instancia e criada (ou a existente e

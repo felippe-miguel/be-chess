@@ -1,8 +1,8 @@
 /**
  * Adapta `route.ts` (puro) ao React: le `location.hash`, observa o evento
- * `hashchange` e expoe `navigate`. `navigate` so escreve o hash — e o
- * proprio `hashchange` que atualiza o estado, entao nao duplicamos a
- * atualizacao aqui (ver ADR-015).
+ * `hashchange` e expoe `navigate`. `navigate` tambem atualiza o estado na hora:
+ * `hashchange` chega depois, e nesse intervalo a rota contradiria o estado que
+ * mudou junto com ela, como a partida aberta (ver ADR-015).
  */
 import { useCallback, useEffect, useState } from 'react';
 
@@ -14,7 +14,8 @@ function readCurrentRoute(): Route {
 
 export interface UseHashRoute {
   route: Route;
-  navigate(route: Route): void;
+  /** `replace` e para redirecionamento: o "voltar" nao cai de novo nele. */
+  navigate(route: Route, options?: { replace?: boolean }): void;
 }
 
 export function useHashRoute(): UseHashRoute {
@@ -22,7 +23,10 @@ export function useHashRoute(): UseHashRoute {
 
   useEffect(() => {
     function handleHashChange(): void {
-      setRoute(readCurrentRoute());
+      const next = readCurrentRoute();
+      setRoute((current) =>
+        routeToHash(current) === routeToHash(next) ? current : next,
+      );
     }
     window.addEventListener('hashchange', handleHashChange);
     return () => {
@@ -30,8 +34,13 @@ export function useHashRoute(): UseHashRoute {
     };
   }, []);
 
-  const navigate = useCallback((next: Route) => {
-    window.location.hash = routeToHash(next);
+  const navigate = useCallback((next: Route, options?: { replace?: boolean }) => {
+    if (options?.replace === true) {
+      window.location.replace(routeToHash(next));
+    } else {
+      window.location.hash = routeToHash(next);
+    }
+    setRoute(next);
   }, []);
 
   return { route, navigate };

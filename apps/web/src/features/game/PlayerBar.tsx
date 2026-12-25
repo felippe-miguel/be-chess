@@ -17,13 +17,23 @@ interface PlayerBarProps {
   color: Color;
   name: string;
   elo: number | null;
+  /** Perfil do jogador, quando ele tem conta. */
+  href?: string | undefined;
   clockMs: number | null;
   /** Relogio deste lado correndo agora. */
   isRunning: boolean;
   fen: Fen;
 }
 
-export function PlayerBar({ color, name, elo, clockMs, isRunning, fen }: PlayerBarProps) {
+export function PlayerBar({
+  color,
+  name,
+  elo,
+  href,
+  clockMs,
+  isRunning,
+  fen,
+}: PlayerBarProps) {
   const { captured, advantage } = materialSummary(fen, color);
   const capturedClass = color === 'w' ? 'captured-b' : 'captured-w';
 
@@ -39,7 +49,7 @@ export function PlayerBar({ color, name, elo, clockMs, isRunning, fen }: PlayerB
     <div className="player-bar">
       <div className="player-bar-info">
         <p className="player-bar-name">
-          {name}
+          {href === undefined ? name : <a href={href}>{name}</a>}
           {elo === null ? null : <span className="player-bar-elo"> ({elo})</span>}
         </p>
         <p className="player-bar-captured">

@@ -6,7 +6,6 @@ import {
   describeMissingClock,
   describeTimeout,
   flaggedColorAt,
-  flaggedColorFromResult,
   formatClock,
   remainingAt,
   serverClockOffset,
@@ -184,18 +183,6 @@ describe('describeTimeout', () => {
 
   it('declares white the winner when black flags', () => {
     expect(describeTimeout('b')).toBe('Tempo esgotado! As brancas venceram.');
-  });
-});
-
-describe('flaggedColorFromResult', () => {
-  it('deriva o lado que caiu a partir do resultado em notacao PGN', () => {
-    expect(flaggedColorFromResult('0-1')).toBe('w');
-    expect(flaggedColorFromResult('1-0')).toBe('b');
-  });
-
-  it('devolve null quando o resultado nao atribui vitoria a ninguem', () => {
-    expect(flaggedColorFromResult('1/2-1/2')).toBeNull();
-    expect(flaggedColorFromResult(null)).toBeNull();
   });
 });
 

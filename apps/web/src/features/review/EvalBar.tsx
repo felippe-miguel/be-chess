@@ -35,7 +35,7 @@ export function EvalBar({ cpWhitePov, isStale = false, orientation }: EvalBarPro
       <div
         className="eval-bar eval-bar-empty"
         aria-hidden="true"
-        title="Rode o review para ver a avaliacao"
+        title="Rode o review para ver a avaliação"
       />
     );
   }
@@ -70,12 +70,12 @@ export function EvalBar({ cpWhitePov, isStale = false, orientation }: EvalBarPro
       role="img"
       aria-label={
         isStale
-          ? `Avaliacao da posicao anterior: ${text} para as brancas; analisando a atual`
-          : `Avaliacao da posicao: ${text} para as brancas`
+          ? `Avaliação da posição anterior: ${text} para as brancas; analisando a atual`
+          : `Avaliação da posição: ${text} para as brancas`
       }
       title={
         isStale
-          ? `${text} na posicao anterior — analisando a atual`
+          ? `${text} na posição anterior — analisando a atual`
           : `${text} (ponto de vista das brancas)`
       }
     >

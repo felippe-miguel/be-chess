@@ -9,9 +9,9 @@
 import type { PositionAnalysis } from '../features/review/reviewModel.js';
 import { readLegacyPlayerId } from './playerId.js';
 
-export type OpponentType = 'human' | 'engine';
+export type OpponentType = 'human' | 'engine' | 'online';
 export type PlayerColor = 'w' | 'b';
-export type GameStatus = 'in_progress' | 'finished' | 'abandoned';
+export type GameStatus = 'waiting' | 'in_progress' | 'finished' | 'abandoned';
 
 export interface EngineMetadataDto {
   name: string;
@@ -32,7 +32,10 @@ export type GameEndReasonDto =
   | 'insufficient_material'
   | 'threefold_repetition'
   | 'fifty_move_rule'
-  | 'timeout';
+  | 'timeout'
+  | 'resignation'
+  | 'agreement'
+  | 'abandonment';
 
 /** Controle de tempo de uma partida: tempo inicial e incremento por lance, em ms. */
 export interface TimeControlDto {
@@ -58,7 +61,97 @@ export interface AccuracyDto {
     white: Readonly<Record<string, number>>;
     black: Readonly<Record<string, number>>;
   };
+  /** Precisao por fase; falta em analise antiga. */
+  phases?: { white: PhaseAccuracy; black: PhaseAccuracy };
+  /** Erros por tipo de motivo (`mistakeKinds.ts`). */
+  mistakes?: {
+    white: Readonly<Record<string, number>>;
+    black: Readonly<Record<string, number>>;
+  };
+  opening?: { eco: string; name: string } | null;
 }
+
+export interface PhaseAccuracy {
+  opening: number | null;
+  middlegame: number | null;
+  endgame: number | null;
+}
+
+/** Jogador visto por outro: so o id e o nome publico, nunca o e-mail. */
+export interface PublicPlayerDto {
+  id: string;
+  name: string;
+}
+
+/** Jogador de uma partida online, com a foto. */
+export interface GamePlayerDto extends PublicPlayerDto {
+  avatarUrl: string | null;
+}
+
+export type Speed = 'bullet' | 'blitz' | 'rapid';
+
+export interface RatingDto {
+  rating: number;
+  games: number;
+}
+
+export interface PlayerDto {
+  id: string;
+  name: string;
+  bio: string | null;
+  avatarUrl: string | null;
+  importNames: string[];
+  createdAt: string;
+  ratings: Record<Speed, RatingDto | null>;
+}
+
+export interface RatingPointDto {
+  gameId: string;
+  speed: Speed;
+  rating: number;
+  delta: number;
+  at: string;
+}
+
+export interface PlayerDetailsDto {
+  player: PlayerDto;
+  ratingHistory: RatingPointDto[];
+}
+
+export interface RankingRowDto {
+  player: { id: string; name: string; avatarUrl: string | null };
+  rating: number;
+  games: number;
+}
+
+export interface TrainingGameDto {
+  game: GameDto;
+  moves: MoveDto[];
+  positions: PositionAnalysis[];
+}
+
+export interface StudyItemDto {
+  itemId: string;
+  attempts: number;
+  solvedAt: string | null;
+  lastAttemptAt: string;
+}
+
+export interface InviteDto {
+  gameId: string;
+  inviter: PublicPlayerDto;
+  inviteeColor: PlayerColor;
+  timeControl: TimeControlDto | null;
+}
+
+export interface PlayerAnalysisDto {
+  player: PublicPlayerDto;
+  positions: PositionAnalysis[];
+  accuracy: AccuracyDto | null;
+  updatedAt: string;
+}
+
+export type DrawAction = 'offer' | 'accept' | 'decline';
 
 export interface GameDto {
   /** So vem na listagem, e so para analise que cobre a partida toda. */
@@ -84,6 +177,15 @@ export interface GameDto {
   timeControl: TimeControlDto | null;
   /** null = partida sem relogio. */
   clock: ClockDto | null;
+  /** Preenchidos so em partida online. */
+  whitePlayer: GamePlayerDto | null;
+  blackPlayer: GamePlayerDto | null;
+  /** `spectator`: partida encerrada de outros, so leitura. */
+  viewerRole: 'participant' | 'spectator';
+  /** So para o criador, enquanto o convite nao foi aceito. */
+  inviteCode: string | null;
+  drawOfferedBy: PlayerColor | null;
+  rematchGameId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -135,17 +237,42 @@ export class ApiError extends Error {
 export interface AccountDto {
   id: string;
   email: string;
+  /** Nome publico: `displayName` ou "Jogador xxxx". */
+  name: string;
+  displayName: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
+  importNames: string[];
+  boardTheme: string | null;
+  pieceSet: string | null;
 }
+
+export interface ProfilePatch {
+  displayName?: string;
+  bio?: string;
+  importNames?: string[];
+  boardTheme?: string;
+  pieceSet?: string;
+}
+
+export type AvatarMime = 'image/webp' | 'image/jpeg' | 'image/png';
 
 export interface Credentials {
   email: string;
   password: string;
 }
 
+export type RegistrationMode = 'open' | 'invite';
+
 export interface ApiClient {
+  /** Qualquer falha vale como `open`: o servidor continua sendo quem barra. */
+  registrationMode(): Promise<RegistrationMode>;
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
   /** Conta da sessao corrente; `null` quando nao ha sessao (401). */
   me(): Promise<AccountDto | null>;
-  register(credentials: Credentials): Promise<AccountDto>;
+  register(
+    credentials: Credentials & { displayName?: string; inviteCode?: string },
+  ): Promise<AccountDto>;
   login(credentials: Credentials): Promise<AccountDto>;
   logout(): Promise<void>;
   createGame(input: CreateGameBody): Promise<GameWithMoves>;
@@ -159,8 +286,8 @@ export interface ApiClient {
   truncateMoves(id: string, fromPly: number): Promise<GameWithMoves>;
   importPgn(body: ImportPgnBody): Promise<GameWithMoves>;
   exportPgn(id: string): Promise<string>;
-  /** Analise gravada da partida; vazia se nunca foi analisada. */
-  findAnalysis(id: string): Promise<PositionAnalysis[]>;
+  /** Analises gravadas, a de quem pede primeiro; vazia se ninguem analisou. */
+  findAnalysis(id: string): Promise<PlayerAnalysisDto[]>;
   saveAnalysis(
     id: string,
     positions: readonly PositionAnalysis[],
@@ -181,6 +308,34 @@ export interface ApiClient {
    */
   claimTimeout(id: string): Promise<GameWithMoves | null>;
   resign(id: string): Promise<GameWithMoves>;
+  /** `null` quando o convite nao existe mais (404). */
+  findInvite(code: string): Promise<InviteDto | null>;
+  acceptInvite(code: string): Promise<GameWithMoves>;
+  draw(id: string, action: DrawAction): Promise<GameWithMoves>;
+  abort(id: string): Promise<GameWithMoves>;
+  claimAbandonment(id: string): Promise<GameWithMoves>;
+  /** Pede a revanche, ou aceita a que o outro pediu; devolve a partida nova. */
+  rematch(id: string): Promise<GameWithMoves>;
+  updateProfile(patch: ProfilePatch): Promise<AccountDto>;
+  setAvatar(mime: AvatarMime, dataBase64: string): Promise<AccountDto>;
+  removeAvatar(): Promise<AccountDto>;
+  searchPlayers(q: string, limit?: number): Promise<PlayerDto[]>;
+  /** `null` quando o jogador nao existe (404). */
+  findPlayer(id: string): Promise<PlayerDetailsDto | null>;
+  /** Partidas encerradas, do ponto de vista daquele jogador. */
+  listPlayerGames(
+    id: string,
+    options?: { limit?: number; offset?: number },
+  ): Promise<GameDto[]>;
+  /** Partidas online entre os dois, do ponto de vista de `id`. */
+  listVersus(id: string, otherId: string): Promise<GameDto[]>;
+  ranking(speed: Speed): Promise<RankingRowDto[]>;
+  listTrainingGames(options?: {
+    limit?: number;
+    offset?: number;
+  }): Promise<TrainingGameDto[]>;
+  listStudyItems(): Promise<StudyItemDto[]>;
+  recordStudyAttempt(itemId: string, solved: boolean): Promise<StudyItemDto>;
 }
 
 export interface CreateApiClientOptions {
@@ -198,6 +353,18 @@ export interface CreateApiClientOptions {
 /** Formato esperado do corpo de erro; qualquer outro formato cai no fallback. */
 interface ErrorEnvelope {
   error: { code: string; message: string };
+}
+
+function pageQuery(options: { limit?: number; offset?: number } = {}): string {
+  const params = new URLSearchParams();
+  if (options.limit !== undefined) {
+    params.set('limit', String(options.limit));
+  }
+  if (options.offset !== undefined) {
+    params.set('offset', String(options.offset));
+  }
+  const query = params.toString();
+  return query.length > 0 ? `?${query}` : '';
 }
 
 function isErrorEnvelope(value: unknown): value is ErrorEnvelope {
@@ -275,7 +442,23 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
       }
     },
 
-    async register(credentials: Credentials): Promise<AccountDto> {
+    async registrationMode() {
+      try {
+        const config = await request<{ registration: string }>('/auth/config');
+        return config.registration === 'invite' ? 'invite' : 'open';
+      } catch {
+        return 'open';
+      }
+    },
+
+    async changePassword(currentPassword, newPassword) {
+      await request<void>('/auth/password', {
+        method: 'POST',
+        body: { currentPassword, newPassword },
+      });
+    },
+
+    async register(credentials): Promise<AccountDto> {
       const { account } = await request<{ account: AccountDto }>('/auth/register', {
         method: 'POST',
         body: credentials,
@@ -302,20 +485,9 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
       return request<GameWithMoves>('/games', { method: 'POST', body: input });
     },
 
-    async listGames(listOptions?: {
-      limit?: number;
-      offset?: number;
-    }): Promise<GameDto[]> {
-      const params = new URLSearchParams();
-      if (listOptions?.limit !== undefined) {
-        params.set('limit', String(listOptions.limit));
-      }
-      if (listOptions?.offset !== undefined) {
-        params.set('offset', String(listOptions.offset));
-      }
-      const query = params.toString();
+    async listGames(listOptions): Promise<GameDto[]> {
       const { games } = await request<{ games: GameDto[] }>(
-        `/games${query.length > 0 ? `?${query}` : ''}`,
+        `/games${pageQuery(listOptions)}`,
       );
       return games;
     },
@@ -353,11 +525,11 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
       return pgn;
     },
 
-    async findAnalysis(id: string): Promise<PositionAnalysis[]> {
-      const { positions } = await request<{ positions: PositionAnalysis[] }>(
+    async findAnalysis(id: string): Promise<PlayerAnalysisDto[]> {
+      const { analyses } = await request<{ analyses: PlayerAnalysisDto[] }>(
         `/games/${id}/analysis`,
       );
-      return positions;
+      return analyses;
     },
 
     async saveAnalysis(
@@ -384,6 +556,123 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
 
     resign(id: string): Promise<GameWithMoves> {
       return request<GameWithMoves>(`/games/${id}/resign`, { method: 'POST' });
+    },
+
+    async findInvite(code: string): Promise<InviteDto | null> {
+      try {
+        return await request<InviteDto>(`/invites/${encodeURIComponent(code)}`);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          return null;
+        }
+        throw error;
+      }
+    },
+
+    acceptInvite(code: string): Promise<GameWithMoves> {
+      return request(`/invites/${encodeURIComponent(code)}/accept`, { method: 'POST' });
+    },
+
+    draw(id: string, action: DrawAction): Promise<GameWithMoves> {
+      return request(`/games/${id}/draw`, { method: 'POST', body: { action } });
+    },
+
+    abort(id: string): Promise<GameWithMoves> {
+      return request(`/games/${id}/abort`, { method: 'POST' });
+    },
+
+    claimAbandonment(id: string): Promise<GameWithMoves> {
+      return request(`/games/${id}/claim-abandonment`, { method: 'POST' });
+    },
+
+    rematch(id: string): Promise<GameWithMoves> {
+      return request(`/games/${id}/rematch`, { method: 'POST' });
+    },
+
+    async updateProfile(patch) {
+      const { account } = await request<{ account: AccountDto }>('/me', {
+        method: 'PATCH',
+        body: patch,
+      });
+      return account;
+    },
+
+    async setAvatar(mime, dataBase64) {
+      const { account } = await request<{ account: AccountDto }>('/me/avatar', {
+        method: 'PUT',
+        body: { mime, dataBase64 },
+      });
+      return account;
+    },
+
+    async removeAvatar() {
+      const { account } = await request<{ account: AccountDto }>('/me/avatar', {
+        method: 'DELETE',
+      });
+      return account;
+    },
+
+    async searchPlayers(q, limit) {
+      const params = new URLSearchParams({ q });
+      if (limit !== undefined) {
+        params.set('limit', String(limit));
+      }
+      const { players } = await request<{ players: PlayerDto[] }>(
+        `/players?${params.toString()}`,
+      );
+      return players;
+    },
+
+    async findPlayer(id) {
+      try {
+        return await request<PlayerDetailsDto>(`/players/${encodeURIComponent(id)}`);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          return null;
+        }
+        throw error;
+      }
+    },
+
+    async listPlayerGames(id, options) {
+      const { games } = await request<{ games: GameDto[] }>(
+        `/players/${encodeURIComponent(id)}/games${pageQuery(options)}`,
+      );
+      return games;
+    },
+
+    async listVersus(id, otherId) {
+      const { games } = await request<{ games: GameDto[] }>(
+        `/players/${encodeURIComponent(id)}/versus/${encodeURIComponent(otherId)}`,
+      );
+      return games;
+    },
+
+    async ranking(speed) {
+      const { ranking } = await request<{ ranking: RankingRowDto[] }>(
+        `/ranking?speed=${speed}`,
+      );
+      return ranking;
+    },
+
+    async listTrainingGames(options) {
+      const { games } = await request<{ games: TrainingGameDto[] }>(
+        `/me/training-games${pageQuery(options)}`,
+      );
+      return games;
+    },
+
+    async listStudyItems() {
+      const { items } = await request<{ items: StudyItemDto[] }>('/me/study');
+      return items;
+    },
+
+    async recordStudyAttempt(itemId, solved) {
+      const { item } = await request<{ item: StudyItemDto }>('/me/study', {
+        method: 'POST',
+        body: { itemId, solved },
+      });
+      return item;
     },
 
     async claimTimeout(id: string): Promise<GameWithMoves | null> {

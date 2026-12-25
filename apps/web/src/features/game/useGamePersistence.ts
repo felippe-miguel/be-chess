@@ -25,6 +25,7 @@ import {
   readActiveGameId,
   writeActiveGameId,
 } from '../../services/activeGame.js';
+import { opensInOnlineView } from '../online/onlineSync.js';
 import { resolveSync } from './movesToSync.js';
 import type { UseChessGame } from './useChessGame.js';
 
@@ -61,8 +62,15 @@ export interface UseGamePersistence {
   startGame(input: CreateGameBody): Promise<void>;
   /** Salva um PGN ja carregado no tabuleiro como partida nova. */
   importGame(pgn: string): Promise<void>;
-  /** Carrega a partida ativa gravada no storage para dentro do tabuleiro. */
+  /**
+   * Carrega a partida ativa gravada no storage para dentro do tabuleiro.
+   * Partida online nao terminada volta sem ser carregada: ela tem tela propria.
+   */
   resumeActiveGame(): Promise<ResumedGame | null>;
+  /** Id da partida aberta so para assistir; nada dela e escrito no servidor. */
+  watchedId: string | null;
+  /** Carrega uma partida de outros, sem torna-la a partida ativa. */
+  watchGame(id: string): Promise<GameDto | null>;
   /**
    * Reivindica o fim da partida por tempo (`POST /games/:id/timeout`).
    * Devolve `true` quando o servidor confirmou a queda de bandeira (e ja
@@ -75,7 +83,7 @@ export interface UseGamePersistence {
 }
 
 const OFFLINE_ERROR_MESSAGE =
-  'Nao foi possivel sincronizar a partida com o servidor. Continue jogando — a sincronizacao e retomada automaticamente.';
+  'Não foi possível sincronizar a partida com o servidor. Continue jogando — a sincronização é retomada automaticamente.';
 
 export function useGamePersistence({
   game,
@@ -88,6 +96,7 @@ export function useGamePersistence({
   const [remoteGame, setRemoteGame] = useState<GameDto | null>(null);
   const [serverNow, setServerNow] = useState<string | null>(null);
   const [moveClocks, setMoveClocks] = useState<readonly (number | null)[]>([]);
+  const [watchedId, setWatchedId] = useState<string | null>(null);
 
   function keepClocks(moves: readonly MoveDto[]): void {
     setMoveClocks(moves.map((move) => move.clockRemainingMs));
@@ -269,15 +278,47 @@ export function useGamePersistence({
   function startGame(input: CreateGameBody): Promise<void> {
     return openGame(
       () => clientRef.current.createGame(input),
-      'Nao foi possivel criar a partida no servidor.',
+      'Não foi possível criar a partida no servidor.',
     );
   }
 
   function importGame(pgn: string): Promise<void> {
     return openGame(
       () => clientRef.current.importPgn({ pgn }),
-      'Nao foi possivel salvar a partida importada no servidor.',
+      'Não foi possível salvar a partida importada no servidor.',
     );
+  }
+
+  function loadOnBoard(found: GameWithMoves): boolean {
+    return gameRef.current.loadHistory(
+      found.game.initialFen,
+      found.moves.map((move) => move.uci),
+      {
+        whiteName: found.game.whiteName ?? found.game.whitePlayer?.name ?? null,
+        blackName: found.game.blackName ?? found.game.blackPlayer?.name ?? null,
+        whiteElo: found.game.whiteElo,
+        blackElo: found.game.blackElo,
+        // Em partida com relogio quem mostra o tempo e o painel do relogio.
+        clocks:
+          found.game.timeControl === null
+            ? found.moves.map((move) => move.clockRemainingMs)
+            : [],
+      },
+      found.game.sourcePgn,
+    );
+  }
+
+  // `gameIdRef` fica nulo: sincronizacao, desistencia e tempo viram nada.
+  async function watchGame(id: string): Promise<GameDto | null> {
+    const found = await clientRef.current.findGame(id);
+    if (found === null || !loadOnBoard(found)) {
+      return null;
+    }
+    keepClocks(found.moves);
+    setRemoteGame(found.game);
+    setServerNow(found.serverNow);
+    setWatchedId(found.game.id);
+    return found.game;
   }
 
   async function resumeActiveGame(): Promise<ResumedGame | null> {
@@ -292,27 +333,16 @@ export function useGamePersistence({
         // O usuario abriu outra partida enquanto esta carregava: a dele vence.
         return null;
       }
-      if (found === null) {
+      // Partida de outra conta (troca de login neste navegador) nao e retomada.
+      if (found === null || found.game.viewerRole === 'spectator') {
         clearActiveGameId();
         return null;
       }
-      const loaded = gameRef.current.loadHistory(
-        found.game.initialFen,
-        found.moves.map((move) => move.uci),
-        {
-          whiteName: found.game.whiteName,
-          blackName: found.game.blackName,
-          whiteElo: found.game.whiteElo,
-          blackElo: found.game.blackElo,
-          // Em partida com relogio quem mostra o tempo e o painel do relogio.
-          clocks:
-            found.game.timeControl === null
-              ? found.moves.map((move) => move.clockRemainingMs)
-              : [],
-        },
-        found.game.sourcePgn,
-      );
-      if (!loaded) {
+      if (opensInOnlineView(found.game)) {
+        clearActiveGameId();
+        return { game: found.game, moves: found.moves };
+      }
+      if (!loadOnBoard(found)) {
         clearActiveGameId();
         return null;
       }
@@ -391,6 +421,8 @@ export function useGamePersistence({
     startGame,
     importGame,
     resumeActiveGame,
+    watchedId,
+    watchGame,
     claimTimeout,
     resign,
   };

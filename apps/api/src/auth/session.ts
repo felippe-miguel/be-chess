@@ -12,7 +12,8 @@ import { HttpError } from '../http-error.js';
 const COOKIE_NAME = 'chesslab_session';
 const TTL_SECONDS = 30 * 24 * 60 * 60;
 
-function hashToken(token: string): string {
+/** SHA-256 de um segredo aleatorio: token de sessao e codigo de convite. */
+export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('base64url');
 }
 

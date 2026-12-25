@@ -1,0 +1,17 @@
+# HTTPS automatico para o DOMAIN (com `localhost`, o Caddy usa a CA interna dele
+# e nao fala com ninguem). Ele tambem define os X-Forwarded-* e descarta os que
+# o cliente mandar.
+{$DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "frame-ancestors 'none'"
+	}
+
+	# Compressao seguraria os eventos do SSE.
+	@compressible not path /api/v1/games/*/events
+	encode @compressible zstd gzip
+
+	reverse_proxy web:80
+}

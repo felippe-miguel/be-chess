@@ -422,6 +422,13 @@ class ChessJsRules implements ChessRules {
   }
 }
 
+/** Falso quando `color` so tem o rei, ou o rei e um bispo ou cavalo. */
+export function hasMatingMaterial(fen: Fen, color: 'w' | 'b'): boolean {
+  const board = fen.split(' ')[0] ?? '';
+  const pieces = board.match(color === 'w' ? /[PNBRQ]/g : /[pnbrq]/g) ?? [];
+  return pieces.length > 1 || (pieces.length === 1 && !/[nb]/i.test(pieces[0]!));
+}
+
 export { ChessJsGame, ChessJsRules };
 
 export const chessRules: ChessRules = new ChessJsRules();

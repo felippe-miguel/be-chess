@@ -5,156 +5,36 @@
  * de erro e monta os DTOs de resposta a partir dos `GameRecord`/`MoveRecord`
  * que o repositorio devolve.
  */
-import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
+import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
   appendMove,
   claimTimeout,
   exportPgn,
   importPgn,
+  participantColor,
   prepareGame,
   resignGame,
   truncateMoves,
-  type DomainError,
-  type DomainErrorCode,
-  type EngineMetadata,
-  type GameEndReason,
-  type GameRecord,
-  type GameStatus,
-  type MoveRecord,
-  type OpponentType,
 } from '@chesslab/game-domain';
-import type { Color, GameOutcome } from '@chesslab/chess-core';
-import type { AccountRepository, GameRepository } from '@chesslab/database';
-import { requireAccount } from '../auth/session.js';
+import {
+  gameAccess,
+  throwDomainError,
+  type FoundGame,
+  type GameIdParams,
+  type GameRoutesOptions,
+} from '../game-access.js';
+import {
+  loadPlayers,
+  seats,
+  toListedGames,
+  toMoveDto,
+  toSnapshot,
+} from '../game-views.js';
 import { HttpError } from '../http-error.js';
+import { newInviteCode } from '../invite-code.js';
 import { parseOrThrow } from '../parse.js';
-
-export interface GameRoutesOptions {
-  repository: GameRepository & AccountRepository;
-}
-
-// --- DTOs de resposta (camelCase, datas como string ISO 8601) -------------
-
-interface TimeControlDto {
-  initialMs: number;
-  incrementMs: number;
-}
-
-interface ClockDto {
-  whiteMs: number;
-  blackMs: number;
-  running: Color | null;
-  /** ISO 8601, ou null quando o relogio esta parado. */
-  runningSince: string | null;
-}
-
-interface GameDto {
-  id: string;
-  playerId: string;
-  opponentType: OpponentType;
-  playerColor: Color | null;
-  engine: EngineMetadata | null;
-  whiteName: string | null;
-  blackName: string | null;
-  whiteElo: number | null;
-  blackElo: number | null;
-  sourcePgn: string | null;
-  initialFen: string;
-  currentFen: string;
-  status: GameStatus;
-  result: GameOutcome | null;
-  resultReason: GameEndReason | null;
-  timeControl: TimeControlDto | null;
-  clock: ClockDto | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-interface MoveDto {
-  ply: number;
-  uci: string;
-  san: string;
-  fenBefore: string;
-  fenAfter: string;
-  clockRemainingMs: number | null;
-}
-
-/** Unico lugar que converte `GameRecord` em `GameDto` (nenhuma rota monta isso na mao). */
-function toGameDto(game: GameRecord): GameDto {
-  return {
-    id: game.id,
-    playerId: game.playerId,
-    opponentType: game.opponentType,
-    playerColor: game.playerColor,
-    engine: game.engine,
-    whiteName: game.whiteName,
-    blackName: game.blackName,
-    whiteElo: game.whiteElo,
-    blackElo: game.blackElo,
-    sourcePgn: game.sourcePgn,
-    initialFen: game.initialFen,
-    currentFen: game.currentFen,
-    status: game.status,
-    result: game.result,
-    resultReason: game.resultReason,
-    timeControl: game.timeControl,
-    clock:
-      game.clock === null
-        ? null
-        : {
-            whiteMs: game.clock.whiteMs,
-            blackMs: game.clock.blackMs,
-            running: game.clock.running,
-            runningSince: game.clock.runningSince?.toISOString() ?? null,
-          },
-    createdAt: game.createdAt.toISOString(),
-    updatedAt: game.updatedAt.toISOString(),
-  };
-}
-
-function toMoveDto(move: MoveRecord): MoveDto {
-  return {
-    ply: move.ply,
-    uci: move.uci,
-    san: move.san,
-    fenBefore: move.fenBefore,
-    fenAfter: move.fenAfter,
-    clockRemainingMs: move.clockRemainingMs,
-  };
-}
-
-// --- Traducao de erro do dominio para o envelope HTTP ----------------------
-
-const DOMAIN_ERROR_STATUS: Record<DomainErrorCode, number> = {
-  INVALID_FEN: 422,
-  INVALID_ENGINE_METADATA: 422,
-  INVALID_PGN: 422,
-  ILLEGAL_MOVE: 422,
-  GAME_NOT_IN_PROGRESS: 409,
-  INVALID_PLY: 400,
-  MOVE_SEQUENCE_CORRUPTED: 500,
-  INVALID_TIME_CONTROL: 422,
-  GAME_TIMED_OUT: 409,
-  NO_FLAG_FALL: 409,
-};
-
-/**
- * Converte um `DomainError` no `HttpError` correspondente e lanca. Mantem o
- * `code` do dominio e a mensagem em portugues que o dominio ja produziu —
- * nenhum texto novo nasce aqui. `MOVE_SEQUENCE_CORRUPTED` nao e erro do
- * cliente, e dado invalido ja persistido (bug nosso), por isso vai para o
- * log antes de responder.
- */
-function throwDomainError(request: FastifyRequest, error: DomainError): never {
-  if (error.code === 'MOVE_SEQUENCE_CORRUPTED') {
-    request.log.error(
-      { domainErrorCode: error.code, domainErrorMessage: error.message },
-      'Sequencia de lances corrompida: dado invalido ja persistido.',
-    );
-  }
-  throw new HttpError(DOMAIN_ERROR_STATUS[error.code], error.code, error.message);
-}
+import { createRateLimiter } from '../rate-limit.js';
 
 // --- Schemas de entrada ------------------------------------------------
 
@@ -164,20 +44,21 @@ const engineMetadataSchema = z.object({
   level: z.string().min(1),
 });
 
+// So o formato: os limites sao regra do dominio (422).
 const timeControlSchema = z.object({
-  initialMs: z.number().int().positive(),
-  incrementMs: z.number().int().min(0),
+  initialMs: z.number(),
+  incrementMs: z.number(),
 });
 
 const createGameBodySchema = z.object({
-  opponentType: z.enum(['human', 'engine']),
+  opponentType: z.enum(['human', 'engine', 'online']),
   playerColor: z.enum(['w', 'b']).nullable().default(null),
   engine: engineMetadataSchema.nullable().default(null),
   initialFen: z.string().min(1).optional(),
   timeControl: timeControlSchema.nullable().default(null),
 });
 
-const listGamesQuerySchema = z.object({
+export const listGamesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -202,12 +83,26 @@ const accuracySchema = z.number().min(0).max(100);
 
 const countsSchema = z.record(z.string().max(20), z.number().int().min(0));
 
+const phaseSchema = z.object({
+  opening: accuracySchema.nullable(),
+  middlegame: accuracySchema.nullable(),
+  endgame: accuracySchema.nullable(),
+});
+
+const mistakesSchema = z.record(z.string().max(30), z.number().int().min(0));
+
 const saveAnalysisBodySchema = z.object({
   accuracy: z
     .object({
       white: accuracySchema,
       black: accuracySchema,
       counts: z.object({ white: countsSchema, black: countsSchema }).optional(),
+      phases: z.object({ white: phaseSchema, black: phaseSchema }).optional(),
+      mistakes: z.object({ white: mistakesSchema, black: mistakesSchema }).optional(),
+      opening: z
+        .object({ eco: z.string().max(3), name: z.string().max(120) })
+        .nullable()
+        .optional(),
     })
     .nullable()
     .default(null),
@@ -242,22 +137,24 @@ const importGameBodySchema = z.object({
   engine: engineMetadataSchema.nullable().default(null),
 });
 
-interface GameIdParams {
-  id: string;
-}
-
 export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
   fastify,
   opts,
 ) => {
-  const { repository } = opts;
-
-  // Toda rota daqui exige sessao, e a partida so existe para o dono (ADR-039).
-  async function getPlayerId(request: FastifyRequest): Promise<string> {
-    return (await requireAccount(repository, request)).id;
-  }
+  const {
+    repository,
+    hub,
+    getPlayerId,
+    requireGame,
+    requireViewable,
+    snapshotOf,
+    retrying,
+  } = gameAccess(opts);
+  // Partida nova ou importada, por IP.
+  const limitCreation = createRateLimiter(60, 10 * 60_000);
 
   fastify.post('/games', async (request, reply) => {
+    limitCreation(request.ip);
     const now = new Date();
     const playerId = await getPlayerId(request);
     const body = parseOrThrow(createGameBodySchema, request.body);
@@ -273,10 +170,13 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
       throwDomainError(request, prepared.error);
     }
 
-    const game = await repository.createGame(playerId, prepared.value);
+    const game = await repository.createGame(playerId, {
+      ...prepared.value,
+      inviteCode: body.opponentType === 'online' ? newInviteCode() : null,
+    });
 
     reply.status(201);
-    return { game: toGameDto(game), moves: [], serverNow: now.toISOString() };
+    return toSnapshot(repository, playerId, { game, moves: [] }, now);
   });
 
   fastify.get('/games', async (request) => {
@@ -288,130 +188,81 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
       offset: query.offset,
     });
 
-    const accuracies = await repository.findAccuracies(games.map((game) => game.id));
-
-    return {
-      games: games.map((game) => ({
-        ...toGameDto(game),
-        accuracy: accuracies.get(game.id) ?? null,
-      })),
-    };
+    return { games: await toListedGames(repository, playerId, games) };
   });
 
-  fastify.get<{ Params: GameIdParams }>('/games/:id', async (request, reply) => {
+  fastify.get<{ Params: GameIdParams }>('/games/:id', async (request) => {
     const now = new Date();
     const playerId = await getPlayerId(request);
-    const found = await repository.findGame(playerId, request.params.id);
-    if (found === null) {
-      throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
-    }
-
-    reply.status(200);
-    return {
-      game: toGameDto(found.game),
-      moves: found.moves.map(toMoveDto),
-      serverNow: now.toISOString(),
-    };
+    const found = await requireViewable(playerId, request.params.id);
+    return toSnapshot(repository, playerId, found, now);
   });
 
   fastify.post<{ Params: GameIdParams }>('/games/:id/moves', async (request, reply) => {
     const now = new Date();
     const playerId = await getPlayerId(request);
+    const { id } = request.params;
     const body = parseOrThrow(appendMoveBodySchema, request.body);
 
-    const found = await repository.findGame(playerId, request.params.id);
-    if (found === null) {
-      throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
-    }
-    const { game, moves } = found;
-
-    if (body.expectedPly !== undefined && body.expectedPly !== moves.length + 1) {
-      throw new HttpError(
-        409,
-        'PLY_CONFLICT',
-        `Ply esperado pelo cliente (${body.expectedPly}) nao corresponde ao proximo ply da partida (${moves.length + 1}).`,
-      );
-    }
-
-    const appended = appendMove(game, moves, body.uci, { now });
-    if (!appended.ok) {
-      // GAME_TIMED_OUT: o lance chegou depois da bandeira cair. O servidor
-      // acabou de descobrir que a partida terminou, entao nao basta devolver
-      // o erro — ele precisa encerra-la de fato (claimTimeout + persistir) e
-      // devolver o estado atualizado no mesmo corpo, para o cliente
-      // reconciliar sem uma segunda requisicao. Por isso respondemos direto
-      // aqui, sem passar por `throwDomainError`/pelo handler global de erro,
-      // que so sabe anexar `{ code, message }` ao envelope.
-      if (appended.error.code === 'GAME_TIMED_OUT') {
-        const claimed = claimTimeout(game, now);
-        if (!claimed.ok) {
-          // Dominio e rota discordando sobre a bandeira: bug nosso, nao erro
-          // do cliente. Loga e cai no fallback sem o estado atualizado.
-          request.log.error(
-            {
-              domainErrorCode: claimed.error.code,
-              domainErrorMessage: claimed.error.message,
-            },
-            'appendMove viu GAME_TIMED_OUT mas claimTimeout nao confirmou a queda de bandeira.',
-          );
-          reply.status(409);
-          return { error: { code: 'GAME_TIMED_OUT', message: appended.error.message } };
-        }
-
-        await repository.updateState(game.id, claimed.value);
-        const refreshedAfterTimeout = await repository.findGame(playerId, game.id);
-        if (refreshedAfterTimeout === null) {
-          throw new Error('games route: partida desapareceu depois de claimTimeout.');
-        }
-
-        reply.status(409);
-        return {
-          error: { code: 'GAME_TIMED_OUT', message: appended.error.message },
-          game: toGameDto(refreshedAfterTimeout.game),
-          moves: refreshedAfterTimeout.moves.map(toMoveDto),
-          serverNow: now.toISOString(),
-        };
+    const result = await retrying(playerId, id, async ({ game, moves }) => {
+      if (body.expectedPly !== undefined && body.expectedPly !== moves.length + 1) {
+        throw new HttpError(
+          409,
+          'PLY_CONFLICT',
+          `Ply esperado pelo cliente (${body.expectedPly}) nao corresponde ao proximo ply da partida (${moves.length + 1}).`,
+        );
       }
 
-      throwDomainError(request, appended.error);
-    }
+      const appended = appendMove(game, moves, body.uci, {
+        now,
+        by: participantColor(game, playerId),
+      });
+      if (appended.ok) {
+        const persisted = await repository.appendMove(
+          id,
+          appended.value.move,
+          appended.value.state,
+        );
+        return persisted.ok ? { move: persisted.move } : null;
+      }
+      if (appended.error.code !== 'GAME_TIMED_OUT') {
+        throwDomainError(request, appended.error);
+      }
 
-    const persisted = await repository.appendMove(
-      game.id,
-      appended.value.move,
-      appended.value.state,
-    );
-    if (!persisted.ok) {
-      throw new HttpError(
-        409,
-        'PLY_CONFLICT',
-        'Outro lance ja foi registrado para este ply.',
-      );
-    }
+      // A bandeira caiu: o servidor encerra e devolve o estado junto do erro,
+      // para o cliente reconciliar sem uma segunda requisicao.
+      const claimed = claimTimeout(game, now);
+      if (!claimed.ok) {
+        throwDomainError(request, claimed.error);
+      }
+      return (await repository.updateState(id, claimed.value, game))
+        ? { timedOut: appended.error.message }
+        : null;
+    });
 
-    const refreshed = await repository.findGame(playerId, game.id);
-    if (refreshed === null) {
-      throw new Error('games route: partida desapareceu depois de appendMove.');
+    hub.publish(id);
+    const snapshot = await snapshotOf(playerId, id, now);
+    if ('timedOut' in result) {
+      reply.status(409);
+      return {
+        error: { code: 'GAME_TIMED_OUT', message: result.timedOut },
+        ...snapshot,
+      };
     }
 
     reply.status(201);
     return {
-      move: toMoveDto(persisted.move),
-      game: toGameDto(refreshed.game),
-      serverNow: now.toISOString(),
+      move: toMoveDto(result.move),
+      game: snapshot.game,
+      serverNow: snapshot.serverNow,
     };
   });
 
-  fastify.delete<{ Params: GameIdParams }>('/games/:id/moves', async (request, reply) => {
+  fastify.delete<{ Params: GameIdParams }>('/games/:id/moves', async (request) => {
     const now = new Date();
     const playerId = await getPlayerId(request);
     const query = parseOrThrow(truncateMovesQuerySchema, request.query);
-
-    const found = await repository.findGame(playerId, request.params.id);
-    if (found === null) {
-      throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
-    }
-    const { game, moves } = found;
+    const { game, moves } = await requireGame(playerId, request.params.id);
 
     const truncated = truncateMoves(game, moves, query.fromPly);
     if (!truncated.ok) {
@@ -419,56 +270,74 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
     }
 
     await repository.truncateMoves(game.id, query.fromPly, truncated.value.state);
-
-    const refreshed = await repository.findGame(playerId, game.id);
-    if (refreshed === null) {
-      throw new Error('games route: partida desapareceu depois de truncateMoves.');
-    }
-
-    reply.status(200);
-    return {
-      game: toGameDto(refreshed.game),
-      moves: refreshed.moves.map(toMoveDto),
-      serverNow: now.toISOString(),
-    };
+    return snapshotOf(playerId, game.id, now);
   });
 
-  // Sem corpo de resposta: a exclusao nao devolve estado nenhum, 204 e o
-  // status correto para "deu certo, nao ha nada a mostrar". 404 tambem cobre
-  // partida de outro jogador — devolver 403 revelaria que o id existe, so
-  // que pertence a outra pessoa.
+  // 404 tambem cobre partida de outro jogador: 403 revelaria que o id existe.
   fastify.delete<{ Params: GameIdParams }>('/games/:id', async (request, reply) => {
     const playerId = await getPlayerId(request);
-    const deleted = await repository.deleteGame(playerId, request.params.id);
-    if (!deleted) {
-      throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
+    const { id } = request.params;
+    await requireGame(playerId, id);
+    if (!(await repository.deleteGame(playerId, id))) {
+      throw new HttpError(
+        409,
+        'GAME_SHARED',
+        'A partida e dos dois jogadores e nao pode ser apagada.',
+      );
     }
+    hub.publish(id);
 
     reply.status(204);
     return null;
   });
 
-  async function requireGame(request: FastifyRequest, id: string): Promise<void> {
-    const playerId = await getPlayerId(request);
-    if ((await repository.findGame(playerId, id)) === null) {
-      throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
+  /** Analise de partida online so depois do fim, para nao soprar lances. */
+  function requireAnalyzable({ game }: FoundGame): void {
+    if (game.opponentType === 'online' && game.status !== 'finished') {
+      throw new HttpError(
+        409,
+        'GAME_IN_PROGRESS',
+        'A analise so abre quando a partida terminar.',
+      );
     }
   }
 
   fastify.get<{ Params: GameIdParams }>('/games/:id/analysis', async (request) => {
-    await requireGame(request, request.params.id);
-    return { positions: (await repository.findAnalysis(request.params.id)) ?? [] };
+    const playerId = await getPlayerId(request);
+    requireAnalyzable(await requireViewable(playerId, request.params.id));
+    const stored = await repository.findAnalyses(request.params.id);
+    const player = await loadPlayers(
+      repository,
+      stored.map((analysis) => analysis.playerId),
+    );
+    return {
+      analyses: stored
+        .sort((a) => (a.playerId === playerId ? -1 : 1))
+        .map((analysis) => ({
+          player: player(analysis.playerId),
+          positions: analysis.positions,
+          accuracy: analysis.accuracy,
+          updatedAt: analysis.updatedAt.toISOString(),
+        })),
+    };
   });
 
   fastify.put<{ Params: GameIdParams }>('/games/:id/analysis', async (request, reply) => {
-    await requireGame(request, request.params.id);
+    const playerId = await getPlayerId(request);
+    requireAnalyzable(await requireGame(playerId, request.params.id));
     const body = parseOrThrow(saveAnalysisBodySchema, request.body);
-    await repository.saveAnalysis(request.params.id, body.positions, body.accuracy);
+    await repository.saveAnalysis(
+      request.params.id,
+      playerId,
+      body.positions,
+      body.accuracy,
+    );
     reply.status(204);
     return null;
   });
 
   fastify.post('/games/import', async (request, reply) => {
+    limitCreation(request.ip);
     const now = new Date();
     const playerId = await getPlayerId(request);
     const body = parseOrThrow(importGameBodySchema, request.body);
@@ -482,94 +351,66 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
       throwDomainError(request, imported.error);
     }
 
-    const { game, moves } = await repository.importGame(
+    const created = await repository.importGame(
       playerId,
       imported.value.seed,
       imported.value.moves,
     );
 
     reply.status(201);
-    return {
-      game: toGameDto(game),
-      moves: moves.map(toMoveDto),
-      serverNow: now.toISOString(),
-    };
+    return toSnapshot(repository, playerId, created, now);
   });
 
-  // Reivindicacao de queda de bandeira (ADR-017): sem corpo de requisicao, o
-  // cliente so avisa que o relogio dele zerou. Quem decide se a bandeira
-  // realmente caiu e o servidor, via `claimTimeout`. Idempotente: uma
-  // segunda reivindicacao cai em GAME_NOT_IN_PROGRESS porque a primeira ja
-  // deixou o status `finished`.
-  fastify.post<{ Params: GameIdParams }>('/games/:id/timeout', async (request, reply) => {
+  // Reivindicacao de queda de bandeira (ADR-017): o cliente so avisa que o
+  // relogio dele zerou; quem decide e o servidor, via `claimTimeout`.
+  fastify.post<{ Params: GameIdParams }>('/games/:id/timeout', async (request) => {
     const now = new Date();
     const playerId = await getPlayerId(request);
+    const { id } = request.params;
 
-    const found = await repository.findGame(playerId, request.params.id);
-    if (found === null) {
-      throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
-    }
-    const { game } = found;
+    await retrying(playerId, id, async ({ game }) => {
+      const claimed = claimTimeout(game, now);
+      if (!claimed.ok) {
+        throwDomainError(request, claimed.error);
+      }
+      return (await repository.updateState(id, claimed.value, game)) || null;
+    });
 
-    const claimed = claimTimeout(game, now);
-    if (!claimed.ok) {
-      throwDomainError(request, claimed.error);
-    }
-
-    await repository.updateState(game.id, claimed.value);
-    const refreshed = await repository.findGame(playerId, game.id);
-    if (refreshed === null) {
-      throw new Error('games route: partida desapareceu depois de claimTimeout.');
-    }
-
-    reply.status(200);
-    return {
-      game: toGameDto(refreshed.game),
-      moves: refreshed.moves.map(toMoveDto),
-      serverNow: now.toISOString(),
-    };
+    hub.publish(id);
+    return snapshotOf(playerId, id, now);
   });
 
   fastify.post<{ Params: GameIdParams }>('/games/:id/resign', async (request) => {
     const now = new Date();
     const playerId = await getPlayerId(request);
+    const { id } = request.params;
 
-    const found = await repository.findGame(playerId, request.params.id);
-    if (found === null) {
-      throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
-    }
+    await retrying(playerId, id, async ({ game }) => {
+      const resigned = resignGame(game, now, participantColor(game, playerId));
+      if (!resigned.ok) {
+        throwDomainError(request, resigned.error);
+      }
+      return (await repository.updateState(id, resigned.value, game)) || null;
+    });
 
-    const resigned = resignGame(found.game, now);
-    if (!resigned.ok) {
-      throwDomainError(request, resigned.error);
-    }
-
-    await repository.updateState(found.game.id, resigned.value);
-    const refreshed = await repository.findGame(playerId, found.game.id);
-    if (refreshed === null) {
-      throw new Error('games route: partida desapareceu depois de resignGame.');
-    }
-
-    return {
-      game: toGameDto(refreshed.game),
-      moves: refreshed.moves.map(toMoveDto),
-      serverNow: now.toISOString(),
-    };
+    hub.publish(id);
+    return snapshotOf(playerId, id, now);
   });
 
-  fastify.get<{ Params: GameIdParams }>('/games/:id/pgn', async (request, reply) => {
+  fastify.get<{ Params: GameIdParams }>('/games/:id/pgn', async (request) => {
     const playerId = await getPlayerId(request);
-    const found = await repository.findGame(playerId, request.params.id);
-    if (found === null) {
-      throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
-    }
+    const found = await requireViewable(playerId, request.params.id);
 
-    const exported = exportPgn(found.game, found.moves);
+    const { w, b } = seats(found.game);
+    const player = await loadPlayers(repository, [w, b]);
+    const exported = exportPgn(found.game, found.moves, undefined, {
+      w: w === null ? null : player(w).name,
+      b: b === null ? null : player(b).name,
+    });
     if (!exported.ok) {
       throwDomainError(request, exported.error);
     }
 
-    reply.status(200);
     return { pgn: exported.value };
   });
 };

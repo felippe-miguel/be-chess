@@ -284,7 +284,7 @@ export function useChessGame() {
       });
       return { ok: true };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'PGN invalido.';
+      const message = error instanceof Error ? error.message : 'PGN inválido.';
       return { ok: false, error: message };
     }
   }
@@ -332,6 +332,7 @@ export function useChessGame() {
     selectedSquare,
     legalDestinations,
     orientation,
+    setOrientation,
     flip,
     pendingPromotion,
     lastMove,

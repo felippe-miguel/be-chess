@@ -8,7 +8,7 @@
  * bandeira realmente caiu e o servidor (`POST /games/:id/timeout`); as
  * funcoes abaixo apenas espelham a mesma semantica para a UI reagir.
  */
-import type { ClockDto, GameOutcomeDto, PlayerColor } from '../../services/api.js';
+import type { ClockDto, PlayerColor } from '../../services/api.js';
 import type { PersistenceStatus } from './useGamePersistence.js';
 
 /**
@@ -102,34 +102,15 @@ export function describeTimeout(loserColor: PlayerColor): string {
   return `Tempo esgotado! ${winner} venceram.`;
 }
 
-/**
- * Deriva qual lado caiu de bandeira a partir do resultado persistido. Serve
- * ao caso de retomada (F5) de uma partida ja encerrada por tempo, em que a
- * queda nao foi vivida nesta sessao: `result` esta em notacao PGN, entao
- * "0-1" significa que quem caiu foram as brancas. Null quando o resultado
- * nao atribui vitoria a ninguem (empate, ou partida sem resultado).
- */
-export function flaggedColorFromResult(
-  result: GameOutcomeDto | null,
-): PlayerColor | null {
-  if (result === '1-0') {
-    return 'b';
-  }
-  if (result === '0-1') {
-    return 'w';
-  }
-  return null;
-}
-
 /** Por que uma partida com controle de tempo ainda nao mostra relogio. */
 export function describeMissingClock(apiOnline: boolean, signedIn: boolean): string {
   if (!apiOnline) {
-    return 'O relogio e mantido pelo servidor: sem a API no ar, nao ha contagem.';
+    return 'O relógio é mantido pelo servidor: sem a API no ar, não há contagem.';
   }
   if (!signedIn) {
-    return 'O relogio e mantido pelo servidor: entre na sua conta para ter contagem.';
+    return 'O relógio é mantido pelo servidor: entre na sua conta para ter contagem.';
   }
-  return 'Sincronizando o relogio com o servidor...';
+  return 'Sincronizando o relógio com o servidor...';
 }
 
 /** Abaixo deste valor o relogio entra no destaque visual de tempo baixo. */

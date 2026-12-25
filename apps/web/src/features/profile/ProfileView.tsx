@@ -1,201 +1,133 @@
-/** Perfil: dados da conta, numeros, graficos e as ultimas partidas. */
+/**
+ * Perfil de um jogador: o meu (com edicao) ou o de outro, em modo leitura.
+ */
 import { useEffect, useState } from 'react';
 
-import type { AccountDto, ApiClient, GameDto } from '../../services/api.js';
-import { defaultStorage } from '../../services/storage.js';
-import { GameSummary } from '../history/GameSummary.js';
-import {
-  accuracyHistory,
-  classificationTotals,
-  computeStats,
-  playerNames,
-} from '../stats/stats.js';
-import { AccuracyChart } from './AccuracyChart.js';
-import { MoveQuality } from './MoveQuality.js';
-import { OutcomeBars } from './OutcomeBars.js';
-
-const MY_NAME_KEY = 'chesslab.statsName';
-const RECENT = 5;
-
-/** O maximo que a API devolve por pagina. */
-const PAGE_SIZE = 100;
-
-async function listAllGames(client: ApiClient): Promise<GameDto[]> {
-  const games: GameDto[] = [];
-  for (;;) {
-    const page = await client.listGames({ limit: PAGE_SIZE, offset: games.length });
-    games.push(...page);
-    if (page.length < PAGE_SIZE) {
-      return games;
-    }
-  }
-}
+import type {
+  AccountDto,
+  ApiClient,
+  GameDto,
+  PlayerDetailsDto,
+} from '../../services/api.js';
+import { routeToHash } from '../navigation/route.js';
+import { playerNames } from '../stats/stats.js';
+import { AppearancePicker } from '../theme/AppearancePicker.js';
+import { AccountEditor } from './AccountEditor.js';
+import { Avatar } from './Avatar.js';
+import { loadPlayerGames } from './loadGames.js';
+import { PlayerStats } from './PlayerStats.js';
+import { RatingSection } from './RatingSection.js';
 
 interface ProfileViewProps {
   client: ApiClient;
+  playerId: string;
   account: AccountDto;
-  onSignedOut(): void;
+  /** Presente so no proprio perfil. */
+  owner?: { onAccountChange(account: AccountDto): void; onSignedOut(): void };
   onOpenGame(id: string): void;
-  onOpenHistory(): void;
-  onBack(): void;
 }
+
+type Loaded = { details: PlayerDetailsDto; games: GameDto[] } | { error: string } | null;
 
 export function ProfileView({
   client,
+  playerId,
   account,
-  onSignedOut,
+  owner,
   onOpenGame,
-  onOpenHistory,
-  onBack,
 }: ProfileViewProps) {
-  const [games, setGames] = useState<GameDto[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [chosenName, setChosenName] = useState(() =>
-    defaultStorage().getItem(MY_NAME_KEY),
-  );
+  const [loaded, setLoaded] = useState<Loaded>(null);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
 
   useEffect(() => {
-    listAllGames(client)
-      .then(setGames)
-      .catch(() => {
-        setError('Não foi possível carregar as partidas.');
-      });
-  }, [client]);
+    let active = true;
+    Promise.all([client.findPlayer(playerId), loadPlayerGames(client, playerId)]).then(
+      ([details, games]) => {
+        if (active) {
+          setLoaded(
+            details === null ? { error: 'Jogador não encontrado.' } : { details, games },
+          );
+        }
+      },
+      () => {
+        if (active) {
+          setLoaded({ error: 'Não foi possível carregar o perfil.' });
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [client, playerId]);
 
   function logout(): void {
-    client.logout().then(onSignedOut, () => {
-      setError('Não foi possível sair.');
-    });
+    client.logout().then(
+      () => owner?.onSignedOut(),
+      () => {
+        setLogoutError('Não foi possível sair.');
+      },
+    );
   }
 
-  const names = playerNames(games ?? []);
-  const myName =
-    chosenName !== null && names.includes(chosenName) ? chosenName : (names[0] ?? null);
-  const stats = computeStats(games ?? [], myName);
-  const history = accuracyHistory(games ?? [], myName);
-  const moveTotals = classificationTotals(games ?? [], myName);
-  const { wins, draws, losses } = stats.total;
-  const decided = wins + draws + losses;
-  const average =
-    history.reduce((sum, point) => sum + point.accuracy, 0) / history.length;
-  const analyzed = games?.filter((game) => game.accuracy).length ?? 0;
-
-  const tiles = [
-    { label: 'Partidas salvas', value: String(games?.length ?? 0), tone: 'blue' },
-    {
-      label: 'Aproveitamento',
-      value:
-        decided === 0
-          ? '—'
-          : `${String(Math.round((100 * (wins + draws / 2)) / decided))}%`,
-      tone: 'green',
-    },
-    {
-      label: 'Precisão média',
-      value: history.length === 0 ? '—' : `${String(Math.round(average))}%`,
-      tone: 'yellow',
-    },
-    { label: 'Analisadas', value: String(analyzed), tone: 'purple' },
-  ];
+  const data = loaded !== null && 'details' in loaded ? loaded : null;
+  // No meu perfil a conta esta mais atualizada que a resposta carregada.
+  const shown = owner === undefined ? data?.details.player : account;
+  const names =
+    owner === undefined ? (data?.details.player.importNames ?? []) : account.importNames;
 
   return (
     <div className="history-view">
       <header className="history-header">
-        <h2>Perfil</h2>
-        <button type="button" onClick={onBack}>
-          Voltar ao jogo
-        </button>
+        <h2>{owner === undefined ? 'Jogador' : 'Perfil'}</h2>
+        {owner === undefined ? null : (
+          <button type="button" onClick={logout}>
+            Sair
+          </button>
+        )}
       </header>
 
-      <section className="profile-card profile-user">
-        <span className="profile-avatar" aria-hidden="true">
-          {account.email.charAt(0).toUpperCase()}
-        </span>
-        <strong>{account.email}</strong>
-        {names.length > 0 ? (
-          <label>
-            Nas partidas importadas, você é{' '}
-            <select
-              value={myName ?? ''}
-              onChange={(event) => {
-                defaultStorage().setItem(MY_NAME_KEY, event.target.value);
-                setChosenName(event.target.value);
-              }}
+      {logoutError !== null ? <p className="history-row-error">{logoutError}</p> : null}
+      {loaded === null ? <p className="history-empty">Carregando...</p> : null}
+      {loaded !== null && 'error' in loaded ? (
+        <p className="history-row-error">{loaded.error}</p>
+      ) : null}
+
+      {shown === undefined ? null : (
+        <section className="profile-card profile-user">
+          <Avatar name={shown.name} avatarUrl={shown.avatarUrl} />
+          <div>
+            <strong>{shown.name}</strong>
+            {shown.bio === null ? null : <p className="profile-bio">{shown.bio}</p>}
+          </div>
+          {playerId === account.id ? null : (
+            <a
+              className="button-link"
+              href={routeToHash({ name: 'compare', a: account.id, b: playerId })}
             >
-              {names.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        <button type="button" onClick={logout}>
-          Sair
-        </button>
-      </section>
-
-      {error !== null ? <p className="history-row-error">{error}</p> : null}
-      {error === null && games === null ? (
-        <p className="history-empty">Carregando...</p>
-      ) : null}
-
-      {games !== null ? (
-        <>
-          <dl className="stat-tiles">
-            {tiles.map((tile) => (
-              <div key={tile.label} className={`stat-tile stat-tile-${tile.tone}`}>
-                <dt>{tile.label}</dt>
-                <dd>{tile.value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          {decided > 0 ? (
-            <section className="profile-card">
-              <h3>Resultados</h3>
-              <OutcomeBars groups={[[stats.total], stats.byColor, stats.byTimeControl]} />
-            </section>
-          ) : (
-            <p className="history-empty">
-              Nenhuma partida terminada contra o computador ou importada ainda.
-            </p>
+              Comparar comigo
+            </a>
           )}
+        </section>
+      )}
 
-          {history.length > 1 ? (
-            <section className="profile-card">
-              <h3>Evolução da precisão</h3>
-              <AccuracyChart points={history} onOpenGame={onOpenGame} />
-            </section>
-          ) : null}
-
-          {moveTotals.games > 0 ? (
-            <section className="profile-card">
-              <h3>Seus lances</h3>
-              <MoveQuality totals={moveTotals} />
-            </section>
-          ) : null}
-
-          <section className="profile-card">
-            <h3>Últimas partidas</h3>
-            <ul className="history-list">
-              {games.slice(0, RECENT).map((game) => (
-                <li key={game.id} className="history-row">
-                  <div className="history-row-info">
-                    <GameSummary game={game} />
-                  </div>
-                  <button type="button" onClick={() => onOpenGame(game.id)}>
-                    Abrir
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button type="button" onClick={onOpenHistory}>
-              Ver histórico completo
-            </button>
-          </section>
+      {owner === undefined ? null : (
+        <>
+          <AccountEditor
+            client={client}
+            account={account}
+            suggestions={playerNames(data?.games ?? [])}
+            onChange={owner.onAccountChange}
+          />
+          <AppearancePicker />
         </>
-      ) : null}
+      )}
+
+      {data === null ? null : (
+        <>
+          <RatingSection details={data.details} onOpenGame={onOpenGame} />
+          <PlayerStats games={data.games} names={names} onOpenGame={onOpenGame} />
+        </>
+      )}
     </div>
   );
 }

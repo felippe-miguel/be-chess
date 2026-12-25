@@ -7,7 +7,9 @@
 # `tsx` e Vite; o bundle existe so para a imagem, onde pagar o custo do
 # `tsx` no boot e carregar `devDependencies` em producao nao se justifica.
 
-FROM node:24-slim AS base
+# Instalar e construir rodam na plataforma de quem constroi: a saida e JavaScript
+# puro, e assim a imagem ARM nao precisa de emulacao (ADR-051).
+FROM --platform=$BUILDPLATFORM node:24-slim AS base
 WORKDIR /app
 
 # `corepack install` reads the "packageManager" field (with its sha512 hash)
@@ -40,11 +42,8 @@ COPY packages/game-domain packages/game-domain
 COPY packages/database packages/database
 RUN corepack pnpm --filter @chesslab/api build
 
-# Runtime continua em slim (Debian), e nao em Alpine, pela razao registrada em
-# "Decisoes pendentes > Engine nativa (M6)" do ARCHITECTURE.md: o binario
-# nativo do Stockfish ainda vai entrar, e musl daria dor de cabeca. O bundle em
-# si e JavaScript puro e rodaria em Alpine — trocar a base e uma economia
-# possivel DEPOIS que a M6 definir se a engine mora nesta imagem ou na propria.
+# Runtime em slim (Debian). O bundle e JavaScript puro e a API nao roda engine
+# (ADR-049), entao trocar por Alpine e uma economia possivel.
 FROM node:24-slim AS runtime
 WORKDIR /app
 

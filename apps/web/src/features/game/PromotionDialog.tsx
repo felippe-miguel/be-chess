@@ -50,12 +50,12 @@ export function PromotionDialog({ color, onSelect, onCancel }: PromotionDialogPr
         className="promotion-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label="Escolha a peca de promocao"
+        aria-label="Escolha a peça de promoção"
         onClick={(event) => {
           event.stopPropagation();
         }}
       >
-        <p className="promotion-title">Promover peao para:</p>
+        <p className="promotion-title">Promover peão para:</p>
         <div className="promotion-choices">
           {CHOICES.map((choice) => (
             <button

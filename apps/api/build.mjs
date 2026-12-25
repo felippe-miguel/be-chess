@@ -1,7 +1,7 @@
 /**
  * Bundle de producao da API (ADR-023).
  *
- * Gera `dist/server.js` e `dist/migrate.js` como arquivos unicos e
+ * Gera `dist/server.mjs`, `dist/migrate.mjs` e `dist/admin.mjs` como arquivos unicos e
  * autocontidos, para que a imagem nao precise de `node_modules`, pnpm nem do
  * toolchain do TypeScript em runtime.
  *
@@ -23,7 +23,7 @@ const banner =
   'const require = __nodeCreateRequire(import.meta.url);';
 
 await build({
-  entryPoints: ['src/server.ts', 'src/migrate.ts'],
+  entryPoints: ['src/server.ts', 'src/migrate.ts', 'src/admin.ts'],
   outdir: 'dist',
   // `.mjs`, e nao `.js`: a imagem de producao copia so o `dist/`, sem
   // `package.json` ao lado, e sem o `"type": "module"` de la o Node trataria

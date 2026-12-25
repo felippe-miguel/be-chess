@@ -81,7 +81,7 @@ export const PREVIEW_MIN_DEPTH = 8;
  */
 export const ANALYSIS_LEVEL: StrengthLevel = {
   id: 'analysis',
-  label: 'Analise (forca total)',
+  label: 'Análise (força total)',
   elo: 3200,
   movetimeMs: 1_000,
   unlimited: true,
@@ -196,6 +196,8 @@ export interface UseGameReviewResult {
   start: () => void;
   /** Aproveita posicoes ja avaliadas antes; as desta aba tem preferencia. */
   restore: (saved: readonly PositionAnalysis[]) => void;
+  /** Troca tudo o que ha na tela por outra analise (a de outro jogador). */
+  replace: (saved: readonly PositionAnalysis[]) => void;
   /** Interrompe a analise mantendo o que ja foi avaliado. */
   cancel: () => void;
   /** `true` quando cada lance novo dispara a analise sozinho. */
@@ -205,7 +207,7 @@ export interface UseGameReviewResult {
 }
 
 const FAILURE_MESSAGE =
-  'Nao foi possivel analisar a partida: o motor de xadrez nao respondeu.';
+  'Não foi possível analisar a partida: o motor de xadrez não respondeu.';
 
 export interface UseGameReviewOptions {
   initialFen: Fen;
@@ -430,6 +432,18 @@ export function useGameReview({
     );
   }
 
+  function replace(saved: readonly PositionAnalysis[]): void {
+    interrupt();
+    const positions = positionsToAnalyze(initialFenRef.current, historyRef.current);
+    const kept = keepValidAnalyses(positions, saved);
+    settledRef.current = kept;
+    setSettled(kept);
+    setDeep([]);
+    setErrorMessage(null);
+    setProgress({ done: kept.length, total: positions.length });
+    setStatus(kept.length === positions.length ? 'done' : 'idle');
+  }
+
   function start(): void {
     interrupt();
     const runId = runIdRef.current;
@@ -542,6 +556,7 @@ export function useGameReview({
     errorMessage,
     start,
     restore,
+    replace,
     cancel,
     isLive,
     setLive,

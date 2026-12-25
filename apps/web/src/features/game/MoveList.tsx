@@ -82,7 +82,7 @@ export function MoveList({ history, viewPly, goToPly, classifications }: MoveLis
           goToPly(0);
         }}
       >
-        Posicao inicial
+        Posição inicial
       </button>
       <table className="move-table">
         <tbody>

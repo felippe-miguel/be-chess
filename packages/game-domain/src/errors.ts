@@ -14,7 +14,15 @@ export type DomainErrorCode =
   | 'INVALID_PLY'
   | 'INVALID_TIME_CONTROL'
   | 'GAME_TIMED_OUT'
-  | 'NO_FLAG_FALL';
+  | 'NO_FLAG_FALL'
+  | 'NOT_YOUR_TURN'
+  | 'UNDO_NOT_ALLOWED'
+  | 'DRAW_NOT_ALLOWED'
+  | 'DRAW_ALREADY_OFFERED'
+  | 'NO_DRAW_OFFER'
+  | 'ABORT_NOT_ALLOWED'
+  | 'ABANDONMENT_NOT_ALLOWED'
+  | 'REMATCH_NOT_ALLOWED';
 
 /** Erro do dominio, com mensagem em portugues voltada para quem le na API. */
 export interface DomainError {
