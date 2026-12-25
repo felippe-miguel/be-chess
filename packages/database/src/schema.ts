@@ -8,6 +8,7 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  customType,
   index,
   integer,
   jsonb,
@@ -37,9 +38,42 @@ export const players = pgTable(
     displayName: text('display_name'),
     email: text('email'),
     passwordHash: text('password_hash'),
+    bio: text('bio'),
+    /** Nomes do jogador nos PGN importados: dizem de que lado ele jogou. */
+    importNames: jsonb('import_names').$type<string[]>().notNull().default([]),
+    boardTheme: text('board_theme'),
+    pieceSet: text('piece_set'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex('players_email_idx').on(table.email)],
+);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+/** Em tabela propria para a imagem nunca vir junto nas consultas de jogador. */
+export const playerAvatars = pgTable('player_avatars', {
+  playerId: uuid('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  mime: text('mime').notNull(),
+  data: bytea('data').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Progresso do jogador em cada item de estudo. */
+export const studyProgress = pgTable(
+  'study_progress',
+  {
+    playerId: uuid('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull(),
+    attempts: integer('attempts').notNull(),
+    /** Primeiro acerto; nunca volta a null. */
+    solvedAt: timestamp('solved_at', { withTimezone: true }),
+    lastAttemptAt: timestamp('last_attempt_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.playerId, table.itemId] })],
 );
 
 /** Sessao de login (ADR-039). Guarda o hash do token: o banco nao serve de cookie. */

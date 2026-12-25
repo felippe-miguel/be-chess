@@ -15,6 +15,7 @@ import type {
   GameStatus,
   MoveRecord,
   PlayerId,
+  RatedGame,
 } from '@chesslab/game-domain';
 
 /**
@@ -44,6 +45,70 @@ export interface AnalysisAccuracy {
         black: Readonly<Record<string, number>>;
       }
     | undefined;
+  /** Precisao por fase de cada lado. */
+  phases?: { white: PhaseAccuracy; black: PhaseAccuracy } | undefined;
+  /** Erros de cada lado, por tipo. */
+  mistakes?:
+    | {
+        white: Readonly<Record<string, number>>;
+        black: Readonly<Record<string, number>>;
+      }
+    | undefined;
+  opening?: { eco: string; name: string } | null | undefined;
+}
+
+export interface PhaseAccuracy {
+  opening: number | null;
+  middlegame: number | null;
+  endgame: number | null;
+}
+
+/** O que outros jogadores podem ver: nunca o e-mail. */
+export interface PlayerProfile {
+  id: PlayerId;
+  displayName: string | null;
+  bio: string | null;
+  importNames: string[];
+  createdAt: Date;
+  /** Muda a cada troca de avatar; null sem avatar. */
+  avatarVersion: number | null;
+  /** Falso no jogador anonimo (ADR-011). */
+  hasAccount: boolean;
+}
+
+/** O perfil visto pelo proprio dono. */
+export interface AccountProfile extends PlayerProfile {
+  email: string;
+  boardTheme: string | null;
+  pieceSet: string | null;
+}
+
+export type ProfilePatch = {
+  [K in 'displayName' | 'bio' | 'importNames' | 'boardTheme' | 'pieceSet']?:
+    AccountProfile[K] | undefined;
+};
+
+export interface Avatar {
+  mime: string;
+  data: Buffer;
+}
+
+export interface StudyItem {
+  itemId: string;
+  attempts: number;
+  solvedAt: Date | null;
+  lastAttemptAt: Date;
+}
+
+export interface ListGamesOptions {
+  limit?: number;
+  offset?: number;
+  /** So encerradas. */
+  finished?: boolean;
+  /** So partidas online entre o jogador e este. */
+  against?: PlayerId;
+  /** So com alguma analise salva. */
+  analyzed?: boolean;
 }
 
 /** Jogador com conta, como a API o expoe. */
@@ -62,7 +127,17 @@ export interface AccountRepository {
     email: string,
     passwordHash: string,
     anonymousId: PlayerId | null,
+    displayName?: string | null,
   ): Promise<Account | null>;
+
+  /** Perfil da propria conta, com os dados privados. */
+  findProfile(id: PlayerId): Promise<AccountProfile | null>;
+
+  updateProfile(id: PlayerId, patch: ProfilePatch): Promise<void>;
+
+  saveAvatar(id: PlayerId, avatar: Avatar): Promise<void>;
+
+  deleteAvatar(id: PlayerId): Promise<void>;
 
   findAccountByEmail(email: string): Promise<(Account & { passwordHash: string }) | null>;
 
@@ -92,10 +167,7 @@ export interface GameRepository {
    * Lista as partidas que o jogador criou ou aceitou, da mais recente para a
    * mais antiga. Online abortada fica de fora.
    */
-  listGames(
-    playerId: PlayerId,
-    options?: { limit?: number; offset?: number },
-  ): Promise<GameRecord[]>;
+  listGames(playerId: PlayerId, options?: ListGamesOptions): Promise<GameRecord[]>;
 
   /**
    * Busca uma partida do criador ou do adversario: para terceiros ela se
@@ -105,6 +177,15 @@ export interface GameRepository {
     playerId: PlayerId,
     id: GameId,
   ): Promise<{ game: GameRecord; moves: MoveRecord[] } | null>;
+
+  /**
+   * Leitura publica (ADR-052): qualquer partida, mas so se encerrada. Nunca
+   * serve de base para escrita; para isso e `findGame`.
+   */
+  findFinishedGame(id: GameId): Promise<{ game: GameRecord; moves: MoveRecord[] } | null>;
+
+  /** Lances de varias partidas, numa consulta. O acesso se confere antes. */
+  findMoves(ids: readonly GameId[]): Promise<Map<GameId, MoveRecord[]>>;
 
   /**
    * Insere o lance e atualiza o estado da partida numa unica transacao, so se
@@ -159,8 +240,25 @@ export interface GameRepository {
     seed: GameSeed,
   ): Promise<GameRecord | null>;
 
-  /** `displayName` de cada jogador conhecido. */
-  findPlayerNames(ids: readonly PlayerId[]): Promise<Map<PlayerId, string | null>>;
+  /** Perfil publico de cada jogador conhecido. */
+  findPlayers(ids: readonly PlayerId[]): Promise<Map<PlayerId, PlayerProfile>>;
+
+  /** Contas cujo nome publico contem `query`, sem diferenciar maiusculas. */
+  searchPlayers(query: string, limit: number): Promise<PlayerProfile[]>;
+
+  findAvatar(id: PlayerId): Promise<Avatar | null>;
+
+  /** Partidas online encerradas, com so o que o rating precisa. */
+  listRatedGames(): Promise<RatedGame[]>;
+
+  listStudyProgress(playerId: PlayerId): Promise<StudyItem[]>;
+
+  /** Soma uma tentativa, atomicamente, e marca o primeiro acerto. */
+  recordStudyAttempt(
+    playerId: PlayerId,
+    itemId: string,
+    solved: boolean,
+  ): Promise<StudyItem>;
 
   /** Grava a analise do jogador, substituindo a anterior dele (ADR-052). */
   saveAnalysis(
@@ -179,7 +277,13 @@ export interface GameRepository {
     ids: readonly GameId[],
   ): Promise<Map<GameId, AnalysisAccuracy>>;
 
-  /** Analises da partida. O acesso se confere antes, com `findGame`. */
+  /** Posicoes analisadas por partida: as de `playerId` ou, sem elas, as do outro. */
+  findPositions(
+    playerId: PlayerId,
+    ids: readonly GameId[],
+  ): Promise<Map<GameId, unknown>>;
+
+  /** Analises da partida. O acesso se confere antes. */
   findAnalyses(id: GameId): Promise<StoredAnalysis[]>;
 
   /**

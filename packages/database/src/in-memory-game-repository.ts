@@ -19,15 +19,23 @@ import type {
   GameStatus,
   MoveRecord,
   PlayerId,
+  RatedGame,
 } from '@chesslab/game-domain';
+import { oppositeColor, publicName } from '@chesslab/game-domain';
 
 import type {
   Account,
+  AccountProfile,
   AccountRepository,
   AnalysisAccuracy,
   AppendMoveResult,
+  Avatar,
   GameRepository,
+  ListGamesOptions,
+  PlayerProfile,
+  ProfilePatch,
   StoredAnalysis,
+  StudyItem,
 } from './repository.js';
 
 interface StoredGame {
@@ -40,6 +48,38 @@ interface StoredPlayer {
   displayName: string | null;
   email: string | null;
   passwordHash: string | null;
+  bio: string | null;
+  importNames: string[];
+  boardTheme: string | null;
+  pieceSet: string | null;
+  createdAt: Date;
+  avatar: (Avatar & { version: number }) | null;
+}
+
+function newPlayer(displayName: string | null): StoredPlayer {
+  return {
+    displayName,
+    email: null,
+    passwordHash: null,
+    bio: null,
+    importNames: [],
+    boardTheme: null,
+    pieceSet: null,
+    createdAt: new Date(),
+    avatar: null,
+  };
+}
+
+function toProfile(id: PlayerId, player: StoredPlayer): PlayerProfile {
+  return {
+    id,
+    displayName: player.displayName,
+    bio: player.bio,
+    importNames: [...player.importNames],
+    createdAt: player.createdAt,
+    avatarVersion: player.avatar?.version ?? null,
+    hasAccount: player.email !== null,
+  };
 }
 
 /** Copia defensiva de um `ClockState`: e um objeto, guardar referencia vazaria mutacao do chamador para o "banco". */
@@ -65,6 +105,7 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
   private readonly players = new Map<PlayerId, StoredPlayer>();
   private readonly sessions = new Map<string, { playerId: PlayerId; expiresAt: Date }>();
   private readonly games = new Map<GameId, StoredGame>();
+  private readonly study = new Map<PlayerId, Map<string, StudyItem>>();
   private nextGameId = 1;
 
   private generateGameId(): GameId {
@@ -75,7 +116,7 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
 
   async upsertPlayer(id: PlayerId, displayName: string | null = null): Promise<void> {
     if (!this.players.has(id)) {
-      this.players.set(id, { displayName, email: null, passwordHash: null });
+      this.players.set(id, newPlayer(displayName));
     }
   }
 
@@ -83,6 +124,7 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
     email: string,
     passwordHash: string,
     anonymousId: PlayerId | null,
+    displayName: string | null = null,
   ): Promise<Account | null> {
     if ((await this.findAccountByEmail(email)) !== null) {
       return null;
@@ -90,8 +132,13 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
     const claimable =
       anonymousId !== null && this.players.get(anonymousId)?.email === null;
     const id = claimable ? anonymousId : randomUUID();
-    const displayName = this.players.get(id)?.displayName ?? null;
-    this.players.set(id, { displayName, email, passwordHash });
+    const existing = this.players.get(id) ?? newPlayer(null);
+    this.players.set(id, {
+      ...existing,
+      displayName: displayName ?? existing.displayName,
+      email,
+      passwordHash,
+    });
     return { id, email };
   }
 
@@ -125,6 +172,44 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
 
   async deleteSession(tokenHash: string): Promise<void> {
     this.sessions.delete(tokenHash);
+  }
+
+  async findProfile(id: PlayerId): Promise<AccountProfile | null> {
+    const player = this.players.get(id);
+    if (player === undefined || player.email === null) {
+      return null;
+    }
+    const { email, boardTheme, pieceSet } = player;
+    return { ...toProfile(id, player), email, boardTheme, pieceSet };
+  }
+
+  async updateProfile(id: PlayerId, patch: ProfilePatch): Promise<void> {
+    const player = this.players.get(id);
+    if (player !== undefined) {
+      const defined = Object.entries(patch).filter(([, value]) => value !== undefined);
+      Object.assign(player, structuredClone(Object.fromEntries(defined)));
+    }
+  }
+
+  async saveAvatar(id: PlayerId, avatar: Avatar): Promise<void> {
+    const player = this.players.get(id);
+    if (player !== undefined) {
+      // Sempre cresce, mesmo em duas trocas no mesmo milissegundo.
+      const version = Math.max(Date.now(), (player.avatar?.version ?? 0) + 1);
+      player.avatar = { mime: avatar.mime, data: Buffer.from(avatar.data), version };
+    }
+  }
+
+  async deleteAvatar(id: PlayerId): Promise<void> {
+    const player = this.players.get(id);
+    if (player !== undefined) {
+      player.avatar = null;
+    }
+  }
+
+  async findAvatar(id: PlayerId): Promise<Avatar | null> {
+    const avatar = this.players.get(id)?.avatar;
+    return avatar ? { mime: avatar.mime, data: Buffer.from(avatar.data) } : null;
   }
 
   async createGame(playerId: PlayerId, seed: GameSeed): Promise<GameRecord> {
@@ -176,24 +261,29 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
 
   async listGames(
     playerId: PlayerId,
-    options?: { limit?: number; offset?: number },
+    options: ListGamesOptions = {},
   ): Promise<GameRecord[]> {
-    const offset = options?.offset ?? 0;
+    const offset = options.offset ?? 0;
+    const { against } = options;
     // Mais recente primeiro, igual ao `order by created_at desc` da
     // implementacao Drizzle. A insercao mais nova entra antes no desempate
     // porque varias partidas criadas no mesmo milissegundo tem `createdAt`
     // identico — sem isso o duble divergiria do banco em teste rapido.
     const matching = [...this.games.values()]
       .filter(
-        ({ game }) =>
+        ({ game, analyses }) =>
           isParticipant(game, playerId) &&
-          !(game.opponentType === 'online' && game.status === 'abandoned'),
+          !(game.opponentType === 'online' && game.status === 'abandoned') &&
+          (!options.finished || game.status === 'finished') &&
+          (against === undefined ||
+            (game.opponentType === 'online' && isParticipant(game, against))) &&
+          (!options.analyzed || analyses.size > 0),
       )
       .map((stored) => cloneGame(stored.game))
       .reverse()
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     const sliced = matching.slice(offset);
-    return options?.limit === undefined ? sliced : sliced.slice(0, options.limit);
+    return options.limit === undefined ? sliced : sliced.slice(0, options.limit);
   }
 
   async findGame(
@@ -208,6 +298,56 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
       game: cloneGame(stored.game),
       moves: stored.moves.map((move) => ({ ...move })),
     };
+  }
+
+  async findFinishedGame(
+    id: GameId,
+  ): Promise<{ game: GameRecord; moves: MoveRecord[] } | null> {
+    const stored = this.games.get(id);
+    if (stored === undefined || stored.game.status !== 'finished') {
+      return null;
+    }
+    return {
+      game: cloneGame(stored.game),
+      moves: stored.moves.map((move) => ({ ...move })),
+    };
+  }
+
+  async findMoves(ids: readonly GameId[]): Promise<Map<GameId, MoveRecord[]>> {
+    return new Map(
+      ids.flatMap((id) => {
+        const moves = this.games.get(id)?.moves ?? [];
+        return moves.length > 0 ? [[id, moves.map((move) => ({ ...move }))]] : [];
+      }),
+    );
+  }
+
+  async listRatedGames(): Promise<RatedGame[]> {
+    return [...this.games.values()].flatMap(({ game, moves }) => {
+      const { opponentId, playerColor } = game;
+      if (
+        game.opponentType !== 'online' ||
+        game.status !== 'finished' ||
+        opponentId === null ||
+        playerColor === null
+      ) {
+        return [];
+      }
+      const bySide = { [playerColor]: game.playerId } as Record<Color, PlayerId>;
+      bySide[oppositeColor(playerColor)] = opponentId;
+      return [
+        {
+          id: game.id,
+          whiteId: bySide.w,
+          blackId: bySide.b,
+          result: game.result,
+          timeControl: game.timeControl,
+          initialFen: game.initialFen,
+          bothMoved: moves.length >= 2,
+          endedAt: game.updatedAt,
+        },
+      ];
+    });
   }
 
   async appendMove(
@@ -349,13 +489,51 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
     return created;
   }
 
-  async findPlayerNames(ids: readonly PlayerId[]): Promise<Map<PlayerId, string | null>> {
+  async findPlayers(ids: readonly PlayerId[]): Promise<Map<PlayerId, PlayerProfile>> {
     return new Map(
       ids.flatMap((id) => {
         const player = this.players.get(id);
-        return player ? [[id, player.displayName] as const] : [];
+        return player ? [[id, toProfile(id, player)] as const] : [];
       }),
     );
+  }
+
+  async searchPlayers(query: string, limit: number): Promise<PlayerProfile[]> {
+    const wanted = query.toLowerCase();
+    const nameOf = (profile: PlayerProfile) =>
+      publicName(profile.displayName, profile.id).toLowerCase();
+    return [...this.players]
+      .map(([id, player]) => toProfile(id, player))
+      .filter((profile) => profile.hasAccount && nameOf(profile).includes(wanted))
+      .sort((a, b) => nameOf(a).localeCompare(nameOf(b)) || a.id.localeCompare(b.id))
+      .slice(0, limit);
+  }
+
+  async listStudyProgress(playerId: PlayerId): Promise<StudyItem[]> {
+    return structuredClone(
+      [...(this.study.get(playerId)?.values() ?? [])].sort((a, b) =>
+        a.itemId.localeCompare(b.itemId),
+      ),
+    );
+  }
+
+  async recordStudyAttempt(
+    playerId: PlayerId,
+    itemId: string,
+    solved: boolean,
+  ): Promise<StudyItem> {
+    const now = new Date();
+    const items = this.study.get(playerId) ?? new Map<string, StudyItem>();
+    this.study.set(playerId, items);
+    const previous = items.get(itemId);
+    const item = {
+      itemId,
+      attempts: (previous?.attempts ?? 0) + 1,
+      solvedAt: previous?.solvedAt ?? (solved ? now : null),
+      lastAttemptAt: now,
+    };
+    items.set(itemId, item);
+    return { ...item };
   }
 
   async saveAnalysis(
@@ -389,6 +567,19 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
           analyses?.get(playerId)?.accuracy ??
           [...(analyses?.values() ?? [])].find((entry) => entry.accuracy)?.accuracy;
         return accuracy ? [[id, { ...accuracy }] as const] : [];
+      }),
+    );
+  }
+
+  async findPositions(
+    playerId: PlayerId,
+    ids: readonly GameId[],
+  ): Promise<Map<GameId, unknown>> {
+    return new Map(
+      ids.flatMap((id) => {
+        const analyses = this.games.get(id)?.analyses;
+        const entry = analyses?.get(playerId) ?? [...(analyses?.values() ?? [])][0];
+        return entry ? [[id, structuredClone(entry.positions)] as const] : [];
       }),
     );
   }

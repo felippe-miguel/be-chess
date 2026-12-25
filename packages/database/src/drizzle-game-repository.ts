@@ -6,7 +6,21 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { and, asc, desc, eq, gt, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { Color, Fen } from '@chesslab/chess-core';
 import type {
   ClockState,
@@ -18,19 +32,34 @@ import type {
   GameStatus,
   MoveRecord,
   PlayerId,
+  RatedGame,
   TimeControl,
 } from '@chesslab/game-domain';
 
 import type { Database } from './client.js';
-import { gameAnalyses, gameMoves, games, players, sessions } from './schema.js';
+import {
+  gameAnalyses,
+  gameMoves,
+  games,
+  playerAvatars,
+  players,
+  sessions,
+  studyProgress,
+} from './schema.js';
 import type { Game, GameMove } from './schema.js';
 import type {
   Account,
+  AccountProfile,
   AccountRepository,
   AnalysisAccuracy,
   AppendMoveResult,
+  Avatar,
   GameRepository,
+  ListGamesOptions,
+  PlayerProfile,
+  ProfilePatch,
   StoredAnalysis,
+  StudyItem,
 } from './repository.js';
 
 /** Desfaz a transacao do lance quando a partida mudou desde a leitura. */
@@ -267,6 +296,37 @@ function participant(playerId: PlayerId) {
   return or(eq(games.playerId, playerId), eq(games.opponentId, playerId));
 }
 
+const profileColumns = {
+  id: players.id,
+  displayName: players.displayName,
+  bio: players.bio,
+  importNames: players.importNames,
+  createdAt: players.createdAt,
+  email: players.email,
+  avatarUpdatedAt: playerAvatars.updatedAt,
+};
+
+/** Monta o perfil publico campo a campo: o e-mail fica para tras. */
+function rowToProfile(row: {
+  id: string;
+  displayName: string | null;
+  bio: string | null;
+  importNames: string[];
+  createdAt: Date;
+  email: string | null;
+  avatarUpdatedAt: Date | null;
+}): PlayerProfile {
+  return {
+    id: row.id,
+    displayName: row.displayName,
+    bio: row.bio,
+    importNames: row.importNames,
+    createdAt: row.createdAt,
+    avatarVersion: row.avatarUpdatedAt?.getTime() ?? null,
+    hasAccount: row.email !== null,
+  };
+}
+
 export class DrizzleGameRepository implements GameRepository, AccountRepository {
   constructor(private readonly db: Database) {}
 
@@ -274,13 +334,14 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
     email: string,
     passwordHash: string,
     anonymousId: PlayerId | null,
+    displayName: string | null = null,
   ): Promise<Account | null> {
     try {
       if (anonymousId !== null) {
         // O `is null` no proprio update impede tomar a conta de outra pessoa.
         const [claimed] = await this.db
           .update(players)
-          .set({ email, passwordHash })
+          .set({ email, passwordHash, ...(displayName === null ? {} : { displayName }) })
           .where(and(eq(players.id, anonymousId), isNull(players.email)))
           .returning({ id: players.id });
         if (claimed !== undefined) {
@@ -288,7 +349,7 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
         }
       }
       const id = randomUUID();
-      await this.db.insert(players).values({ id, email, passwordHash });
+      await this.db.insert(players).values({ id, email, passwordHash, displayName });
       return { id, email };
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -330,6 +391,55 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
 
   async deleteSession(tokenHash: string): Promise<void> {
     await this.db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
+  }
+
+  async findProfile(id: PlayerId): Promise<AccountProfile | null> {
+    const [row] = await this.db
+      .select({
+        ...profileColumns,
+        boardTheme: players.boardTheme,
+        pieceSet: players.pieceSet,
+      })
+      .from(players)
+      .leftJoin(playerAvatars, eq(playerAvatars.playerId, players.id))
+      .where(eq(players.id, id));
+    if (row === undefined || row.email === null) {
+      return null;
+    }
+    return {
+      ...rowToProfile(row),
+      email: row.email,
+      boardTheme: row.boardTheme,
+      pieceSet: row.pieceSet,
+    };
+  }
+
+  async updateProfile(id: PlayerId, patch: ProfilePatch): Promise<void> {
+    // O drizzle recusa um `set` vazio.
+    if (Object.values(patch).every((value) => value === undefined)) {
+      return;
+    }
+    await this.db.update(players).set(patch).where(eq(players.id, id));
+  }
+
+  async saveAvatar(id: PlayerId, avatar: Avatar): Promise<void> {
+    const values = { mime: avatar.mime, data: avatar.data, updatedAt: new Date() };
+    await this.db
+      .insert(playerAvatars)
+      .values({ playerId: id, ...values })
+      .onConflictDoUpdate({ target: playerAvatars.playerId, set: values });
+  }
+
+  async deleteAvatar(id: PlayerId): Promise<void> {
+    await this.db.delete(playerAvatars).where(eq(playerAvatars.playerId, id));
+  }
+
+  async findAvatar(id: PlayerId): Promise<Avatar | null> {
+    const [row] = await this.db
+      .select({ mime: playerAvatars.mime, data: playerAvatars.data })
+      .from(playerAvatars)
+      .where(eq(playerAvatars.playerId, id));
+    return row ?? null;
   }
 
   async upsertPlayer(id: PlayerId, displayName: string | null = null): Promise<void> {
@@ -392,8 +502,9 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
 
   async listGames(
     playerId: PlayerId,
-    options?: { limit?: number; offset?: number },
+    options: ListGamesOptions = {},
   ): Promise<GameRecord[]> {
+    const { against } = options;
     const query = this.db
       .select()
       .from(games)
@@ -401,15 +512,93 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
         and(
           participant(playerId),
           or(ne(games.opponentType, 'online'), ne(games.status, 'abandoned')),
+          options.finished ? eq(games.status, 'finished') : undefined,
+          against === undefined
+            ? undefined
+            : and(eq(games.opponentType, 'online'), participant(against)),
+          options.analyzed
+            ? exists(
+                this.db
+                  .select({ one: sql`1` })
+                  .from(gameAnalyses)
+                  .where(eq(gameAnalyses.gameId, games.id)),
+              )
+            : undefined,
         ),
       )
       .orderBy(desc(games.createdAt))
-      .offset(options?.offset ?? 0)
+      .offset(options.offset ?? 0)
       .$dynamic();
-    const rows = await (options?.limit === undefined
-      ? query
-      : query.limit(options.limit));
+    const rows = await (options.limit === undefined ? query : query.limit(options.limit));
     return rows.map(rowToGameRecord);
+  }
+
+  async findFinishedGame(
+    id: GameId,
+  ): Promise<{ game: GameRecord; moves: MoveRecord[] } | null> {
+    const [row] = await this.db
+      .select()
+      .from(games)
+      .where(and(eq(games.id, id), eq(games.status, 'finished')));
+    if (row === undefined) {
+      return null;
+    }
+    const moves = await this.findMoves([id]);
+    return { game: rowToGameRecord(row), moves: moves.get(id) ?? [] };
+  }
+
+  async findMoves(ids: readonly GameId[]): Promise<Map<GameId, MoveRecord[]>> {
+    const rows = await this.db
+      .select()
+      .from(gameMoves)
+      .where(inArray(gameMoves.gameId, [...ids]))
+      .orderBy(asc(gameMoves.ply));
+    const found = new Map<GameId, MoveRecord[]>();
+    for (const row of rows) {
+      const moves = found.get(row.gameId) ?? [];
+      moves.push(rowToMoveRecord(row));
+      found.set(row.gameId, moves);
+    }
+    return found;
+  }
+
+  async listRatedGames(): Promise<RatedGame[]> {
+    const rows = await this.db
+      .select({
+        id: games.id,
+        creatorId: games.playerId,
+        opponentId: games.opponentId,
+        creatorColor: games.playerColor,
+        result: games.result,
+        initialMs: games.timeControlInitialMs,
+        incrementMs: games.timeControlIncrementMs,
+        initialFen: games.initialFen,
+        // O `updated_at` de partida encerrada nao muda mais: e o termino.
+        endedAt: games.updatedAt,
+        secondPly: gameMoves.ply,
+      })
+      .from(games)
+      .leftJoin(gameMoves, and(eq(gameMoves.gameId, games.id), eq(gameMoves.ply, 2)))
+      .where(
+        and(
+          eq(games.opponentType, 'online'),
+          eq(games.status, 'finished'),
+          isNotNull(games.opponentId),
+        ),
+      );
+    return rows.map((row) => ({
+      id: row.id,
+      whiteId: row.creatorColor === 'w' ? row.creatorId : row.opponentId!,
+      blackId: row.creatorColor === 'w' ? row.opponentId! : row.creatorId,
+      result: row.result,
+      timeControl:
+        row.initialMs === null
+          ? null
+          : { initialMs: row.initialMs, incrementMs: row.incrementMs ?? 0 },
+      initialFen: row.initialFen,
+      bothMoved: row.secondPly !== null,
+      endedAt: row.endedAt,
+    }));
   }
 
   async findGame(
@@ -607,12 +796,75 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
     });
   }
 
-  async findPlayerNames(ids: readonly PlayerId[]): Promise<Map<PlayerId, string | null>> {
+  async findPlayers(ids: readonly PlayerId[]): Promise<Map<PlayerId, PlayerProfile>> {
     const rows = await this.db
-      .select({ id: players.id, displayName: players.displayName })
+      .select(profileColumns)
       .from(players)
+      .leftJoin(playerAvatars, eq(playerAvatars.playerId, players.id))
       .where(inArray(players.id, [...ids]));
-    return new Map(rows.map((row) => [row.id, row.displayName]));
+    return new Map(rows.map((row) => [row.id, rowToProfile(row)]));
+  }
+
+  async searchPlayers(query: string, limit: number): Promise<PlayerProfile[]> {
+    // Mesma regra de `publicName`.
+    const name = sql`coalesce(${players.displayName}, 'Jogador ' || left(${players.id}::text, 4))`;
+    const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
+    const rows = await this.db
+      .select(profileColumns)
+      .from(players)
+      .leftJoin(playerAvatars, eq(playerAvatars.playerId, players.id))
+      .where(and(isNotNull(players.email), sql`${name} ilike ${pattern}`))
+      .orderBy(sql`lower(${name})`, asc(players.id))
+      .limit(limit);
+    return rows.map(rowToProfile);
+  }
+
+  async listStudyProgress(playerId: PlayerId): Promise<StudyItem[]> {
+    return this.db
+      .select({
+        itemId: studyProgress.itemId,
+        attempts: studyProgress.attempts,
+        solvedAt: studyProgress.solvedAt,
+        lastAttemptAt: studyProgress.lastAttemptAt,
+      })
+      .from(studyProgress)
+      .where(eq(studyProgress.playerId, playerId))
+      .orderBy(asc(studyProgress.itemId));
+  }
+
+  async recordStudyAttempt(
+    playerId: PlayerId,
+    itemId: string,
+    solved: boolean,
+  ): Promise<StudyItem> {
+    const now = new Date();
+    const [row] = await this.db
+      .insert(studyProgress)
+      .values({
+        playerId,
+        itemId,
+        attempts: 1,
+        solvedAt: solved ? now : null,
+        lastAttemptAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [studyProgress.playerId, studyProgress.itemId],
+        set: {
+          attempts: sql`${studyProgress.attempts} + 1`,
+          solvedAt: sql`coalesce(${studyProgress.solvedAt}, excluded.solved_at)`,
+          lastAttemptAt: now,
+        },
+      })
+      .returning();
+    if (row === undefined) {
+      throw new Error('DrizzleGameRepository.recordStudyAttempt: upsert sem linha.');
+    }
+    return {
+      itemId,
+      attempts: row.attempts,
+      solvedAt: row.solvedAt,
+      lastAttemptAt: row.lastAttemptAt,
+    };
   }
 
   async saveAnalysis(
@@ -651,6 +903,27 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
         (row.playerId === playerId || !found.has(row.gameId))
       ) {
         found.set(row.gameId, row.accuracy);
+      }
+    }
+    return found;
+  }
+
+  async findPositions(
+    playerId: PlayerId,
+    ids: readonly GameId[],
+  ): Promise<Map<GameId, unknown>> {
+    const rows = await this.db
+      .select({
+        gameId: gameAnalyses.gameId,
+        playerId: gameAnalyses.playerId,
+        positions: gameAnalyses.positions,
+      })
+      .from(gameAnalyses)
+      .where(inArray(gameAnalyses.gameId, [...ids]));
+    const found = new Map<GameId, unknown>();
+    for (const row of rows) {
+      if (row.playerId === playerId || !found.has(row.gameId)) {
+        found.set(row.gameId, row.positions);
       }
     }
     return found;

@@ -21,7 +21,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeDb, createDb } from './client.js';
 import { DrizzleGameRepository } from './drizzle-game-repository.js';
 import { InMemoryGameRepository } from './in-memory-game-repository.js';
-import type { AccountRepository, GameRepository } from './repository.js';
+import type {
+  AccountRepository,
+  GameRepository,
+  ListGamesOptions,
+} from './repository.js';
 
 type Repository = GameRepository & AccountRepository;
 
@@ -640,12 +644,13 @@ export function defineGameRepositoryContract(
       const found = await repository.findGame(winner, game.id);
       expect(found?.game).toMatchObject({ opponentId: winner, status: 'in_progress' });
       expect((await repository.listGames(winner)).map((g) => g.id)).toEqual([game.id]);
-      expect(await repository.findPlayerNames([playerId, winner])).toEqual(
-        new Map([
-          [playerId, 'Ana'],
-          [winner, null],
-        ]),
-      );
+      const profiles = await repository.findPlayers([playerId, winner]);
+      expect(profiles.get(playerId)).toMatchObject({
+        displayName: 'Ana',
+        avatarVersion: null,
+        hasAccount: false,
+      });
+      expect(profiles.get(winner)?.displayName).toBeNull();
     });
 
     it('nao grava lance nem estado sobre uma partida que ja mudou', async () => {
@@ -747,6 +752,147 @@ export function defineGameRepositoryContract(
       expect(await repository.listGames(playerId)).toEqual([]);
       expect(await repository.findGame(otherId, game.id)).not.toBeNull();
       expect(await repository.deleteGame(otherId, game.id)).toBe(true);
+    });
+
+    /** Partida online encerrada entre dois jogadores novos, com dois lances. */
+    async function finishedGame(): Promise<[string, string, string]> {
+      const [playerId, otherId, game] = await onlineGame();
+      await repository.acceptInvite(game.id, otherId);
+      const running = buildState({ currentFen: STARTING_FEN });
+      await repository.appendMove(game.id, buildMove(), running);
+      await repository.appendMove(game.id, buildMove({ ply: 2 }), running);
+      await repository.updateState(
+        game.id,
+        buildState({ currentFen: STARTING_FEN, status: 'finished', result: '1-0' }),
+        RUNNING,
+      );
+      return [playerId, otherId, game.id];
+    }
+
+    it('perfil: atualiza so o que veio e nunca expoe o e-mail a terceiros', async () => {
+      const email = newEmail();
+      const { id } = (await repository.registerAccount(email, 'h', null, 'Ana'))!;
+      await repository.updateProfile(id, {});
+      await repository.updateProfile(id, { bio: 'oi', importNames: ['ana99'] });
+      await repository.updateProfile(id, { boardTheme: 'wood' });
+
+      expect(await repository.findProfile(id)).toMatchObject({
+        email,
+        displayName: 'Ana',
+        bio: 'oi',
+        importNames: ['ana99'],
+        boardTheme: 'wood',
+        pieceSet: null,
+      });
+      const profile = (await repository.findPlayers([id])).get(id)!;
+      expect(profile.hasAccount).toBe(true);
+      expect(JSON.stringify(profile)).not.toContain(email);
+    });
+
+    it('avatar: grava, troca de versao e apaga', async () => {
+      const { id } = (await repository.registerAccount(newEmail(), 'h', null))!;
+      const version = async () =>
+        (await repository.findPlayers([id])).get(id)!.avatarVersion;
+      await repository.saveAvatar(id, { mime: 'image/png', data: Buffer.from([1, 2]) });
+      const first = await version();
+      expect(await repository.findAvatar(id)).toEqual({
+        mime: 'image/png',
+        data: Buffer.from([1, 2]),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      await repository.saveAvatar(id, { mime: 'image/jpeg', data: Buffer.from([3]) });
+      expect(await version()).toBeGreaterThan(first!);
+
+      await repository.deleteAvatar(id);
+      expect(await repository.findAvatar(id)).toBeNull();
+      expect(await version()).toBeNull();
+    });
+
+    it('busca so contas, por parte do nome, com % e _ literais', async () => {
+      const mark = randomUUID().slice(0, 8);
+      const percent = await repository.registerAccount(
+        newEmail(),
+        'h',
+        null,
+        `${mark}%A`,
+      );
+      await repository.registerAccount(newEmail(), 'h', null, `${mark}xA`);
+      await repository.upsertPlayer(randomUUID(), `${mark}%anonimo`);
+      const search = async (query: string) =>
+        (await repository.searchPlayers(query, 10)).map((player) => player.id);
+
+      expect(await search(`${mark.toUpperCase()}%a`)).toEqual([percent!.id]);
+      expect(await search(`${mark}_`)).toEqual([]);
+      expect(await search(mark)).toHaveLength(2);
+      expect(await repository.searchPlayers(mark, 1)).toHaveLength(1);
+
+      const unnamed = (await repository.registerAccount(newEmail(), 'h', null))!;
+      expect(await search(`jogador ${unnamed.id.slice(0, 4)}`)).toContain(unnamed.id);
+    });
+
+    it('leitura publica e rating so de partida encerrada', async () => {
+      const [, , waiting] = await onlineGame();
+      expect(await repository.findFinishedGame(waiting.id)).toBeNull();
+
+      const [playerId, otherId, gameId] = await finishedGame();
+      const found = await repository.findFinishedGame(gameId);
+      expect(found?.moves.map((move) => move.ply)).toEqual([1, 2]);
+      expect((await repository.findMoves([gameId])).get(gameId)).toEqual(found?.moves);
+
+      const rated = async () =>
+        (await repository.listRatedGames()).filter((game) => game.id === gameId);
+      const before = await rated();
+      expect(before).toMatchObject([
+        { whiteId: playerId, blackId: otherId, result: '1-0', bothMoved: true },
+      ]);
+      // Revanche e analise nao mudam a ordem do rating.
+      await repository.createRematch(
+        gameId,
+        playerId,
+        buildSeed({ opponentType: 'online', playerColor: 'b', status: 'waiting' }),
+      );
+      await repository.saveAnalysis(gameId, playerId, [], null);
+      expect(await rated()).toEqual(before);
+    });
+
+    it('listGames filtra por encerrada, adversario e analise', async () => {
+      const [playerId, otherId, gameId] = await finishedGame();
+      const solo = await repository.createGame(playerId, buildSeed());
+      const ids = async (options: ListGamesOptions) =>
+        (await repository.listGames(playerId, options)).map((game) => game.id);
+
+      expect(await ids({ finished: true })).toEqual([gameId]);
+      expect(await ids({ against: otherId })).toEqual([gameId]);
+      expect(await ids({ against: randomUUID() })).toEqual([]);
+      expect(await ids({ analyzed: true })).toEqual([]);
+
+      await repository.saveAnalysis(gameId, otherId, [{ ply: 9 }], null);
+      await repository.saveAnalysis(solo.id, playerId, [{ ply: 1 }], null);
+      expect(await ids({ analyzed: true, finished: true })).toEqual([gameId]);
+      expect(await repository.findPositions(playerId, [gameId, solo.id])).toEqual(
+        new Map([
+          [gameId, [{ ply: 9 }]],
+          [solo.id, [{ ply: 1 }]],
+        ]),
+      );
+    });
+
+    it('estudo: soma tentativas e o primeiro acerto nao se perde', async () => {
+      const playerId = randomUUID();
+      await repository.upsertPlayer(playerId);
+      const attempt = (solved: boolean) =>
+        repository.recordStudyAttempt(playerId, 'mate:1', solved);
+
+      expect(await attempt(false)).toMatchObject({ attempts: 1, solvedAt: null });
+      const solved = await attempt(true);
+      expect(solved.solvedAt).toBeInstanceOf(Date);
+      expect((await attempt(false)).solvedAt).toEqual(solved.solvedAt);
+      expect((await attempt(true)).solvedAt).toEqual(solved.solvedAt);
+
+      await Promise.all([attempt(true), attempt(false)]);
+      expect(await repository.listStudyProgress(playerId)).toMatchObject([
+        { itemId: 'mate:1', attempts: 6, solvedAt: solved.solvedAt },
+      ]);
     });
   });
 }

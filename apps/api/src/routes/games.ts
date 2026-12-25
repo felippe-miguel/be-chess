@@ -20,10 +20,17 @@ import {
 import {
   gameAccess,
   throwDomainError,
+  type FoundGame,
   type GameIdParams,
   type GameRoutesOptions,
 } from '../game-access.js';
-import { loadPlayers, seats, toGameDtos, toMoveDto, toSnapshot } from '../game-views.js';
+import {
+  loadPlayers,
+  seats,
+  toListedGames,
+  toMoveDto,
+  toSnapshot,
+} from '../game-views.js';
 import { HttpError } from '../http-error.js';
 import { newInviteCode } from '../invite-code.js';
 import { parseOrThrow } from '../parse.js';
@@ -50,7 +57,7 @@ const createGameBodySchema = z.object({
   timeControl: timeControlSchema.nullable().default(null),
 });
 
-const listGamesQuerySchema = z.object({
+export const listGamesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -75,12 +82,26 @@ const accuracySchema = z.number().min(0).max(100);
 
 const countsSchema = z.record(z.string().max(20), z.number().int().min(0));
 
+const phaseSchema = z.object({
+  opening: accuracySchema.nullable(),
+  middlegame: accuracySchema.nullable(),
+  endgame: accuracySchema.nullable(),
+});
+
+const mistakesSchema = z.record(z.string().max(30), z.number().int().min(0));
+
 const saveAnalysisBodySchema = z.object({
   accuracy: z
     .object({
       white: accuracySchema,
       black: accuracySchema,
       counts: z.object({ white: countsSchema, black: countsSchema }).optional(),
+      phases: z.object({ white: phaseSchema, black: phaseSchema }).optional(),
+      mistakes: z.object({ white: mistakesSchema, black: mistakesSchema }).optional(),
+      opening: z
+        .object({ eco: z.string().max(3), name: z.string().max(120) })
+        .nullable()
+        .optional(),
     })
     .nullable()
     .default(null),
@@ -119,8 +140,15 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
   fastify,
   opts,
 ) => {
-  const { repository, hub, getPlayerId, requireGame, snapshotOf, retrying } =
-    gameAccess(opts);
+  const {
+    repository,
+    hub,
+    getPlayerId,
+    requireGame,
+    requireViewable,
+    snapshotOf,
+    retrying,
+  } = gameAccess(opts);
 
   fastify.post('/games', async (request, reply) => {
     const now = new Date();
@@ -156,24 +184,14 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
       offset: query.offset,
     });
 
-    const accuracies = await repository.findAccuracies(
-      playerId,
-      games.map((game) => game.id),
-    );
-    const dtos = await toGameDtos(repository, playerId, games);
-
-    return {
-      games: dtos.map((game) => ({
-        ...game,
-        accuracy: accuracies.get(game.id) ?? null,
-      })),
-    };
+    return { games: await toListedGames(repository, playerId, games) };
   });
 
   fastify.get<{ Params: GameIdParams }>('/games/:id', async (request) => {
     const now = new Date();
     const playerId = await getPlayerId(request);
-    return snapshotOf(playerId, request.params.id, now);
+    const found = await requireViewable(playerId, request.params.id);
+    return toSnapshot(repository, playerId, found, now);
   });
 
   fastify.post<{ Params: GameIdParams }>('/games/:id/moves', async (request, reply) => {
@@ -270,8 +288,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
   });
 
   /** Analise de partida online so depois do fim, para nao soprar lances. */
-  async function requireAnalyzable(playerId: string, id: string) {
-    const { game } = await requireGame(playerId, id);
+  function requireAnalyzable({ game }: FoundGame): void {
     if (game.opponentType === 'online' && game.status !== 'finished') {
       throw new HttpError(
         409,
@@ -279,12 +296,11 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
         'A analise so abre quando a partida terminar.',
       );
     }
-    return game;
   }
 
   fastify.get<{ Params: GameIdParams }>('/games/:id/analysis', async (request) => {
     const playerId = await getPlayerId(request);
-    await requireAnalyzable(playerId, request.params.id);
+    requireAnalyzable(await requireViewable(playerId, request.params.id));
     const stored = await repository.findAnalyses(request.params.id);
     const player = await loadPlayers(
       repository,
@@ -304,7 +320,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
 
   fastify.put<{ Params: GameIdParams }>('/games/:id/analysis', async (request, reply) => {
     const playerId = await getPlayerId(request);
-    await requireAnalyzable(playerId, request.params.id);
+    requireAnalyzable(await requireGame(playerId, request.params.id));
     const body = parseOrThrow(saveAnalysisBodySchema, request.body);
     await repository.saveAnalysis(
       request.params.id,
@@ -378,7 +394,7 @@ export const gameRoutes: FastifyPluginAsync<GameRoutesOptions> = async (
 
   fastify.get<{ Params: GameIdParams }>('/games/:id/pgn', async (request) => {
     const playerId = await getPlayerId(request);
-    const found = await requireGame(playerId, request.params.id);
+    const found = await requireViewable(playerId, request.params.id);
 
     const { w, b } = seats(found.game);
     const player = await loadPlayers(repository, [w, b]);

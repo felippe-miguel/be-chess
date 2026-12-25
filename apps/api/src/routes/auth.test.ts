@@ -46,7 +46,17 @@ describe('auth routes', () => {
 
     expect(response.statusCode).toBe(201);
     expect(response.json()).toEqual({
-      account: { id: expect.any(String), email: CREDENTIALS.email },
+      account: {
+        id: expect.any(String),
+        email: CREDENTIALS.email,
+        name: expect.stringMatching(/^Jogador /),
+        displayName: null,
+        bio: null,
+        avatarUrl: null,
+        importNames: [],
+        boardTheme: null,
+        pieceSet: null,
+      },
     });
     const header = String(response.headers['set-cookie']);
     expect(header).toContain('HttpOnly');

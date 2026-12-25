@@ -11,6 +11,8 @@ import { healthRoutes } from './routes/health.js';
 import { gameRoutes } from './routes/games.js';
 import { onlineRoutes } from './routes/online.js';
 import { authRoutes } from './routes/auth.js';
+import { meRoutes } from './routes/me.js';
+import { playerRoutes } from './routes/players.js';
 import { GameHub } from './game-hub.js';
 import { loadConfig } from './config.js';
 
@@ -106,6 +108,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   await app.register(healthRoutes, { prefix: '/api/v1', version: config.API_VERSION });
   await app.register(authRoutes, { prefix: '/api/v1', repository });
+  await app.register(meRoutes, { prefix: '/api/v1', repository });
+  await app.register(playerRoutes, { prefix: '/api/v1', repository });
   const hub = new GameHub();
   // As conexoes de eventos nao terminam sozinhas e travariam o `close`.
   app.addHook('preClose', async () => hub.closeAll());

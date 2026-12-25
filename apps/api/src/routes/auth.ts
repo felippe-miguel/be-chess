@@ -5,8 +5,10 @@ import { z } from 'zod';
 
 import { hashPassword, verifyPassword } from '../auth/password.js';
 import { endSession, requireAccount, startSession } from '../auth/session.js';
+import { toAccountDto } from '../game-views.js';
 import { HttpError } from '../http-error.js';
 import { parseOrThrow } from '../parse.js';
+import { displayNameSchema } from '../profile-schemas.js';
 
 export interface AuthRoutesOptions {
   repository: AccountRepository;
@@ -20,6 +22,7 @@ const registerBodySchema = z.object({
     .string()
     .min(8, 'A senha precisa de pelo menos 8 caracteres.')
     .max(200, 'A senha pode ter no maximo 200 caracteres.'),
+  displayName: displayNameSchema.optional(),
 });
 
 // Sem as regras de tamanho: senha errada e 401, nao erro de formato.
@@ -63,6 +66,10 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (
     attempts.set(email, { ...entry, count: entry.count + 1 });
   }
 
+  async function accountDto(id: string) {
+    return toAccountDto((await repository.findProfile(id))!);
+  }
+
   fastify.post('/auth/register', async (request, reply) => {
     const body = parseOrThrow(registerBodySchema, request.body);
     // O `x-player-id` nao identifica ninguem: so aponta as partidas anonimas
@@ -73,6 +80,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (
       body.email,
       await hashPassword(body.password),
       anonymousId.success ? anonymousId.data : null,
+      body.displayName ?? null,
     );
     if (account === null) {
       throw new HttpError(409, 'EMAIL_TAKEN', 'Ja existe uma conta com este e-mail.');
@@ -80,7 +88,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (
 
     await startSession(repository, request, reply, account.id);
     reply.status(201);
-    return { account };
+    return { account: await accountDto(account.id) };
   });
 
   fastify.post('/auth/login', async (request, reply) => {
@@ -94,7 +102,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (
 
     attempts.delete(body.email);
     await startSession(repository, request, reply, found.id);
-    return { account: { id: found.id, email: found.email } };
+    return { account: await accountDto(found.id) };
   });
 
   fastify.post('/auth/logout', async (request, reply) => {
@@ -104,6 +112,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (
   });
 
   fastify.get('/auth/me', async (request) => {
-    return { account: await requireAccount(repository, request) };
+    const { id } = await requireAccount(repository, request);
+    return { account: await accountDto(id) };
   });
 };

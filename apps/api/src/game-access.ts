@@ -86,6 +86,20 @@ export function gameAccess({ repository, hub }: GameRoutesOptions) {
     return found;
   }
 
+  /**
+   * So para leitura (ADR-052): participante sempre; terceiro, so se encerrada.
+   * Escrita usa `requireGame`.
+   */
+  async function requireViewable(playerId: string, id: string): Promise<FoundGame> {
+    const found =
+      (await repository.findGame(playerId, id)) ??
+      (await repository.findFinishedGame(id));
+    if (found === null) {
+      throw new HttpError(404, 'GAME_NOT_FOUND', 'Partida nao encontrada.');
+    }
+    return found;
+  }
+
   async function snapshotOf(playerId: string, id: string, now: Date) {
     return toSnapshot(repository, playerId, await requireGame(playerId, id), now);
   }
@@ -108,5 +122,13 @@ export function gameAccess({ repository, hub }: GameRoutesOptions) {
     throw concurrentChange();
   }
 
-  return { repository, hub, getPlayerId, requireGame, snapshotOf, retrying };
+  return {
+    repository,
+    hub,
+    getPlayerId,
+    requireGame,
+    requireViewable,
+    snapshotOf,
+    retrying,
+  };
 }
