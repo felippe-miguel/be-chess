@@ -14,6 +14,7 @@ export function NavMenu({ current, signedIn }: NavMenuProps) {
   }[] = [
     { route: { name: 'game' }, label: 'Jogar', active: ['game', 'online', 'invite'] },
     { route: { name: 'history' }, label: 'Partidas', active: ['history', 'watch'] },
+    { route: { name: 'study' }, label: 'Estudos', active: ['study'] },
     {
       route: { name: 'players' },
       label: 'Jogadores',

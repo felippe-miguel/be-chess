@@ -7,3 +7,6 @@ apps/web/public/engine
 # proposito (ver ADR-024). Formatar expandiria 730 KB numa linha so em alguns
 # megabytes de indentacao, e ninguem le esse arquivo a mao.
 apps/web/public/openings.json
+
+# Gerado por `apps/web/scripts/generate-puzzles.mjs`; mesma razao.
+apps/web/public/puzzles.json

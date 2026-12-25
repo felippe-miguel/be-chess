@@ -262,10 +262,17 @@ export interface Credentials {
   password: string;
 }
 
+export type RegistrationMode = 'open' | 'invite';
+
 export interface ApiClient {
+  /** Qualquer falha vale como `open`: o servidor continua sendo quem barra. */
+  registrationMode(): Promise<RegistrationMode>;
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
   /** Conta da sessao corrente; `null` quando nao ha sessao (401). */
   me(): Promise<AccountDto | null>;
-  register(credentials: Credentials & { displayName?: string }): Promise<AccountDto>;
+  register(
+    credentials: Credentials & { displayName?: string; inviteCode?: string },
+  ): Promise<AccountDto>;
   login(credentials: Credentials): Promise<AccountDto>;
   logout(): Promise<void>;
   createGame(input: CreateGameBody): Promise<GameWithMoves>;
@@ -433,6 +440,22 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
         }
         throw error;
       }
+    },
+
+    async registrationMode() {
+      try {
+        const config = await request<{ registration: string }>('/auth/config');
+        return config.registration === 'invite' ? 'invite' : 'open';
+      } catch {
+        return 'open';
+      }
+    },
+
+    async changePassword(currentPassword, newPassword) {
+      await request<void>('/auth/password', {
+        method: 'POST',
+        body: { currentPassword, newPassword },
+      });
     },
 
     async register(credentials): Promise<AccountDto> {

@@ -14,6 +14,9 @@ export type Route =
   /** Partida encerrada de outros; `from` e o perfil de onde se veio. */
   | { name: 'watch'; id: string; from: string | null }
   | { name: 'players' }
+  | { name: 'study' }
+  /** Link de convite de cadastro. */
+  | { name: 'signup'; code: string }
   | { name: 'player'; id: string }
   | { name: 'compare'; a: string; b: string };
 
@@ -51,6 +54,12 @@ export function parseRoute(hash: string): Route {
   }
   if (segments.length === 2 && segments[0] === 'convite') {
     return { name: 'invite', code: decodeURIComponent(segments[1] ?? '') };
+  }
+  if (segments.length === 1 && segments[0] === 'estudos') {
+    return { name: 'study' };
+  }
+  if (segments.length === 2 && segments[0] === 'cadastro') {
+    return { name: 'signup', code: decodeURIComponent(segments[1] ?? '') };
   }
   if (segments.length === 1 && segments[0] === 'jogadores') {
     return { name: 'players' };
@@ -95,6 +104,10 @@ export function routeToHash(route: Route): string {
       const from = route.from === null ? '' : `/${encodeURIComponent(route.from)}`;
       return `#/ver/${encodeURIComponent(route.id)}${from}`;
     }
+    case 'study':
+      return '#/estudos';
+    case 'signup':
+      return `#/cadastro/${encodeURIComponent(route.code)}`;
     case 'players':
       return '#/jogadores';
     case 'player':

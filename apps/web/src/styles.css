@@ -1943,3 +1943,59 @@ h3 {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
 }
+
+/* Estudos */
+
+.study-view p {
+  margin: 0;
+}
+
+/* O exercicio ja traz o proprio respiro. */
+.study-view .game-view {
+  width: 100%;
+  padding: 0;
+}
+
+.study-panel {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+}
+
+.study-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: left;
+}
+
+.study-item small {
+  display: block;
+  color: var(--color-text-muted);
+}
+
+.study-lesson {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.study-example {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 22rem;
+  margin: 0 auto;
+}
+
+.study-example .board-container {
+  flex: none;
+}
+
+@media (max-width: 900px) {
+  .study-panel {
+    flex: none;
+    width: 100%;
+  }
+}

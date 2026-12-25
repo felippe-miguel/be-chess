@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 
 import { ApiError, type AccountDto, type ApiClient } from '../../services/api.js';
 import { prepareAvatar } from './avatarImage.js';
+import { PasswordForm } from './PasswordForm.js';
 
 const MAX_NAMES = 5;
 
@@ -212,6 +213,8 @@ export function AccountEditor({
                 </button>
               ))}
       </div>
+
+      <PasswordForm client={client} />
 
       {feedback !== null ? (
         <p className={feedback.error ? 'history-row-error' : 'pgn-feedback'}>

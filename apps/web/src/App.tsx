@@ -16,6 +16,7 @@ import { GameView } from './features/game/GameView.js';
 import { InviteView } from './features/online/InviteView.js';
 import { OnlineGameView } from './features/online/OnlineGameView.js';
 import { opensInOnlineView } from './features/online/onlineSync.js';
+import { StudyView } from './features/study/StudyView.js';
 import { ThemeContext } from './features/theme/ThemeContext.js';
 import {
   readAppearance,
@@ -130,6 +131,13 @@ export function App() {
     }
   }, [route]);
 
+  // Quem ja tem conta nao precisa do link de cadastro.
+  useEffect(() => {
+    if (route.name === 'signup' && account) {
+      navigate({ name: 'game' }, { replace: true });
+    }
+  }, [route, account]);
+
   function openProfile(): void {
     navigate({ name: 'profile' });
   }
@@ -154,6 +162,8 @@ export function App() {
       return (
         <AccountView
           client={client}
+          {...(route.name === 'signup' ? { signupCode: route.code } : {})}
+          {...(route.name === 'invite' ? { gameInviteCode: route.code } : {})}
           onSignedIn={(signedIn) => {
             // Navegar antes da conta deixaria o jogo montar sem sessao.
             void signIn(signedIn).then(() => {
@@ -216,6 +226,8 @@ export function App() {
               onOpenGame={(id) => openSavedGame(id, route.id)}
             />
           );
+        case 'study':
+          return <StudyView client={client} account={current} />;
         case 'players':
           return <PlayersView client={client} />;
         case 'compare':
