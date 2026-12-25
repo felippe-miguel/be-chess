@@ -1,6 +1,6 @@
 /**
  * Renderiza o tabuleiro interativo usando `react-chessboard` v5, cujo unico
- * prop e `options` (ver `REACT_CHESSBOARD_API.md`). Toda a logica de
+ * prop e `options`. Toda a logica de
  * movimento vive em `useChessGame`; este componente so traduz eventos do
  * tabuleiro em chamadas do hook e calcula estilos de destaque.
  */

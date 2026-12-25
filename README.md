@@ -4,57 +4,14 @@ Plataforma de xadrez com foco em **análise de partidas, aprendizado e evoluçã
 
 > **Analyze. Understand. Improve.**
 
-## Status
+Alternativa independente ao Game Review do Chess.com: jogar, importar e analisar
+partidas com o Stockfish, entender os erros e acompanhar a evolução, sem limite de
+análises.
 
-✅ **Review com classificação de lances entregue.** O jogo é totalmente jogável
-no front-end ("hot-seat" e **contra o computador**, com Stockfish em WASM e
-nível de dificuldade selecionável), as partidas de quem tem **conta** são
-**persistidas no PostgreSQL** (a partida em andamento é retomada ao recarregar a
-página, e há uma tela de histórico) e existe **relógio de xadrez** com bullet 1+0, blitz 3+2 e
-rápida 10+0.
+TypeScript · pnpm Workspaces · React + Vite · Fastify · PostgreSQL + Drizzle ·
+Stockfish (WASM) · chess.js · Vitest · Docker Compose
 
-A **análise de partidas** roda no próprio navegador: gráfico de avaliação
-navegável, Centipawn Loss e precisão por lado. Cada lance recebe um rótulo —
-_Melhor lance_, _Excelente_, _Bom_, _Teoria_, _Forçado_, _Imprecisão_, _Erro_,
-_Chance perdida_ ou _Erro grave_ — com selo no tabuleiro e seta do melhor lance.
-Aberturas conhecidas aparecem pelo nome e pelo código ECO. Nos lances ruins, uma
-frase explica o motivo quando ele é concreto: mate, peça sem defesa, garfo ou
-material perdido.
-
-Ainda não existem: explicações de erro posicional e dashboard do jogador.
-
-O tabuleiro **continua jogável sem conta ou com a API desligada**; nesses casos
-nada é salvo (ADR-004, ADR-039). Relógio também não há: o servidor é a
-autoridade sobre o tempo (ADR-017).
-
-O estado detalhado de cada feature, o que está pendente e os próximos passos
-estão em [`PLAN.md`](./PLAN.md). A visão completa e o escopo funcional estão em
-[`review.md`](./review.md).
-
-## Objetivo
-
-Alternativa independente ao Game Review do Chess.com: análise automática de partidas
-via engine (Stockfish), classificação individual de cada jogada e explicações
-compreensíveis sobre erros e oportunidades perdidas — sem limite de análises.
-
-## Stack pretendida
-
-TypeScript · pnpm Workspaces · React + Vite · Fastify · PostgreSQL + Drizzle ORM ·
-Stockfish (UCI) · chess.js · Vitest · Docker Compose
-
-`pg-boss` entra com o worker de análise (Fase 3, M6). Não há Playwright: teste
-de interação com a tela é verificação manual, por decisão (ver `PLAN.md` §3).
-
-## Roadmap
-
-| Fase                      | Objetivo                                                     |
-| ------------------------- | ------------------------------------------------------------ |
-| 1 — Foundation            | Estrutura técnica: monorepo, web, api, banco, Docker Compose |
-| 2 — Chess Core e partidas | Jogar, persistir e navegar partidas; import/export PGN       |
-| 3 — Stockfish e análise   | Worker de análise, UCI, Centipawn Loss                       |
-| 4 — Classificação e Coach | Classificar jogadas e gerar explicações                      |
-| 5 — Player Analytics      | Dashboard e evolução do jogador                              |
-| 6 — Expansão              | Puzzles, aberturas, integrações, multiplayer                 |
+O que já existe e o que vem a seguir está no [`PLAN.md`](./PLAN.md).
 
 ## Como executar
 
@@ -265,7 +222,7 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
 
   A análise roda **no próprio navegador** e, numa partida salva na sua conta, é
   gravada junto com ela (ADR-044): dar F5 ou reabrir pelo histórico não refaz
-  o que já foi avaliado. Analisar no servidor é a M6.
+  o que já foi avaliado. O servidor não roda engine (ADR-049).
 
 - **Perfil**: números, gráficos de resultado e de precisão e as últimas
   partidas. No histórico, cada partida mostra a origem (Chess.com, Lichess) e,
@@ -316,13 +273,11 @@ be-chess/
 │   ├── docker/                # Dockerfiles da api e do web, nginx.conf
 │   └── migrations/            # Migrations SQL geradas pelo drizzle-kit
 ├── docker-compose.yml
-├── pnpm-workspace.yaml
-└── review.md                  # Visão do produto e escopo funcional
+└── pnpm-workspace.yaml
 ```
 
 ## Documentação
 
-- [`PLAN.md`](./PLAN.md) — plano de execução: o que está feito, pendente e os próximos passos
-- [`review.md`](./review.md) — visão do projeto e escopo funcional
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — decisões técnicas (ADRs) e seus trade-offs
+- [`PLAN.md`](./PLAN.md) — estado e roadmap
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — o porquê das decisões técnicas
 - [`CLAUDE.md`](./CLAUDE.md) — como trabalhar neste repositório

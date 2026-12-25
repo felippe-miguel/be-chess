@@ -40,11 +40,8 @@ COPY packages/game-domain packages/game-domain
 COPY packages/database packages/database
 RUN corepack pnpm --filter @chesslab/api build
 
-# Runtime continua em slim (Debian), e nao em Alpine, pela razao registrada em
-# "Decisoes pendentes > Engine nativa (M6)" do ARCHITECTURE.md: o binario
-# nativo do Stockfish ainda vai entrar, e musl daria dor de cabeca. O bundle em
-# si e JavaScript puro e rodaria em Alpine — trocar a base e uma economia
-# possivel DEPOIS que a M6 definir se a engine mora nesta imagem ou na propria.
+# Runtime em slim (Debian). O bundle e JavaScript puro e a API nao roda engine
+# (ADR-049), entao trocar por Alpine e uma economia possivel.
 FROM node:24-slim AS runtime
 WORKDIR /app
 

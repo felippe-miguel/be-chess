@@ -8,12 +8,8 @@ milestone, sem precisar ser pedido de novo.
 ### Sem delegação
 
 Nada de `Agent`, nada de `delegate_task`: a implementação é minha, do contrato
-ao arquivo final. Até a M4 este projeto usava "Opus planeja, Sonnet
-implementa"; a M4 (relógio) custou ~496k tokens em quatro subagentes para uma
-feature que cabia num punhado de arquivos, e a regra foi revertida. O motivo é
-estrutural, não de execução: subagente começa sem contexto, então o briefing
-tem de reescrever todo o contrato que eu já tenho na cabeça — isso multiplica o
-custo em vez de dividir.
+ao arquivo final. Subagente começa sem contexto, e reescrever o contrato no
+briefing multiplica o custo em vez de dividir.
 
 Se uma fatia parece grande demais para fazer sozinho, o sinal **não** é
 "delegue". É cortar escopo.
@@ -41,7 +37,7 @@ precisa conferir à mão.
 ### O que continua valendo
 
 Escopo da milestone, contratos (tipos, interfaces, schema, formato dos
-endpoints), fronteiras entre pacotes (ADR-007 e `PLAN.md` §5) e o registro das
+endpoints), fronteiras entre pacotes (ADR-007) e o registro das
 decisões como ADR no `ARCHITECTURE.md` — isso tudo segue sendo trabalho de
 pensar antes de escrever, não de pular. Cada fatia termina com `pnpm
 typecheck`, `pnpm test`, `pnpm lint` e `pnpm format:check` verdes.
@@ -59,28 +55,13 @@ typecheck`, `pnpm test`, `pnpm lint` e `pnpm format:check` verdes.
 
 | Arquivo           | Papel                                          |
 | ----------------- | ---------------------------------------------- |
-| `review.md`       | Visão do produto e escopo funcional            |
+| `PLAN.md`         | **Estado** e roadmap                           |
 | `ARCHITECTURE.md` | **Porquê** das decisões técnicas (ADRs)        |
-| `PLAN.md`         | **Estado** e passo a passo de cada feature     |
 | `README.md`       | Como executar e como jogar                     |
 | `CLAUDE.md`       | Este arquivo: como trabalhar neste repositório |
 
-### Como ler esses documentos
+Leia por seção, não por arquivo: estado e escopo no `PLAN.md`, porquê no ADR
+específico (`grep` pelo número), contrato no código.
 
-Os cinco somam ~24k tokens, metade só no `ARCHITECTURE.md`. Ler tudo "para
-pegar contexto" é o maior desperdício de orçamento deste projeto. A regra é ler
-**por seção**, não por arquivo:
-
-- **Pergunta de estado** ("o que falta na M7?") → só `PLAN.md` §1 e a seção §4.x
-  da milestone em questão. §2 é histórico; não leia. Milestone concluída não tem
-  mais passo a passo no plano — o contrato dela é o código.
-- **Pergunta de contrato** ("como `chess-core` fala com `game-domain`?") → o
-  código. Os pacotes são pequenos; a assinatura real vale mais que a prosa.
-- **Pergunta de porquê** ("por que não há build step?") → `grep` o ADR por
-  número ou título em `ARCHITECTURE.md` e leia só aquele ADR.
-- **Pergunta de escopo de feature futura** → só a seção correspondente de
-  `review.md` §2. §3 e §7 são ponteiros curtos para o `README.md` e o `PLAN.md`.
-- **Pergunta de execução** ("como subo o banco?") → `README.md`.
-
-Use `grep -n "^#" <arquivo>` para achar a seção e `sed -n 'A,Bp'` para ler só
-ela. Reler um documento inteiro já lido na mesma conversa não acrescenta nada.
+Mantenha-os curtos: item concluído sai do `PLAN.md`, e decisão revertida é
+reescrita ou removida do `ARCHITECTURE.md`, sem renumerar as demais.

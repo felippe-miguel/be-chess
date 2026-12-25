@@ -1,7 +1,6 @@
 pnpm-lock.yaml
 dist
 node_modules
-review.md
 apps/web/public/engine
 
 # Gerado por `apps/web/scripts/generate-openings.mjs` e versionado de

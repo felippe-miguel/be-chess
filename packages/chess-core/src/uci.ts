@@ -3,7 +3,7 @@
  *
  * A engine devolve lances como strings UCI ('e2e4', 'e7e8q'), mas
  * `ChessGame.move()` espera um `MoveInput` ou SAN. Essa conversao e
- * responsabilidade deste pacote (ver review.md secao 2.2) porque e aqui que
+ * responsabilidade deste pacote porque e aqui que
  * vivem os tipos do dominio (`Square`, `PromotionPiece`).
  */
 

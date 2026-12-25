@@ -6,7 +6,7 @@
  * engine nem HTTP.
  *
  * Os limiares sao parametro, nunca constante hardcoded no meio da logica
- * (`review.md` §2.5): calibrar "o que e um erro grave" e trabalho de olhar
+ *: calibrar "o que e um erro grave" e trabalho de olhar
  * partida real, e isso vai mudar.
  *
  * `Great` depende da segunda linha da engine (MultiPV), que chega pronta em
