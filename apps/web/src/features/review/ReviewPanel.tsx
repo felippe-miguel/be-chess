@@ -2,7 +2,7 @@
  * Painel de review: dispara a analise (pelo botao ou a cada lance, com o
  * review ao vivo ligado), mostra o progresso, o grafico de avaliacao, as
  * medias por lado e os momentos-chave da partida. A contagem por categoria saiu
- * daqui para a primeira coluna (ver `ClassificationBreakdown`).
+ * daqui para a coluna do meio (ver `ClassificationBreakdown`).
  *
  * Nenhum calculo aqui — tudo vem pronto de `useGameReview` e `reviewModel`.
  */

@@ -222,7 +222,8 @@ apontado. O `squareRenderer` substitui a casa inteira, então precisa reaplicar 
 ## ADR-022 — O review tem coluna própria, à direita
 
 Sobra largura e falta altura. O lugar da coluna fica sempre reservado, para o
-tabuleiro e a lateral não se moverem quando ela abre ou fecha.
+tabuleiro e a lateral não se moverem quando ela abre ou fecha. "Lances por
+categoria" fica na lateral, sob a lista de lances: no review cairia abaixo da dobra.
 
 ## ADR-036, ADR-040 e ADR-041 — O coach não inventa motivo
 
