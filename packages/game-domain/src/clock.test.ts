@@ -9,6 +9,7 @@ import {
   TIME_CONTROL_PRESETS,
   type ClockState,
   type TimeControl,
+  speedOf,
 } from './clock.js';
 
 const BULLET: TimeControl = TIME_CONTROL_PRESETS.bullet; // 60_000ms, sem incremento
@@ -145,5 +146,21 @@ describe('stopClock', () => {
       running: null,
       runningSince: null,
     });
+  });
+});
+
+describe('speedOf', () => {
+  it('classifica pelo tempo inicial mais 40 incrementos', () => {
+    const speed = (minutes: number, increment: number) =>
+      speedOf({ initialMs: minutes * 60_000, incrementMs: increment * 1000 });
+    expect([speed(1, 0), speed(2, 1), speed(3, 0), speed(5, 3), speed(10, 0)]).toEqual([
+      'bullet',
+      'bullet',
+      'blitz',
+      'blitz',
+      'rapid',
+    ]);
+    expect(speed(5, 0)).toBe('blitz');
+    expect(speedOf(null)).toBeNull();
   });
 });

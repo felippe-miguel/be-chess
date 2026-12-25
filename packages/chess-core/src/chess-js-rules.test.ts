@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chessRules } from './chess-js-rules.js';
+import { chessRules, hasMatingMaterial } from './chess-js-rules.js';
 import { STARTING_FEN } from './rules.js';
 import type { ChessGame } from './rules.js';
 
@@ -365,5 +365,15 @@ describe('toPgn com informacoes da partida', () => {
     expect(pgn).toContain('[Event "Live Chess"]');
     expect(pgn).toContain('[Date "2020.01.02"]');
     expect(chessRules.loadPgn(pgn).moveClocks()).toEqual([59_000]);
+  });
+});
+
+describe('hasMatingMaterial', () => {
+  it('rei sozinho ou com uma peca menor nao da mate', () => {
+    const fen = '4k1n1/8/8/8/8/8/4P3/4K3 w - - 0 1';
+    expect(hasMatingMaterial(fen, 'b')).toBe(false);
+    expect(hasMatingMaterial(fen, 'w')).toBe(true);
+    expect(hasMatingMaterial('4k3/8/8/8/8/8/8/4K3 w - - 0 1', 'w')).toBe(false);
+    expect(hasMatingMaterial('4k3/8/8/8/8/8/8/2B1KB2 w - - 0 1', 'w')).toBe(true);
   });
 });

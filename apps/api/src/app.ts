@@ -9,7 +9,9 @@ import {
 } from '@chesslab/database';
 import { healthRoutes } from './routes/health.js';
 import { gameRoutes } from './routes/games.js';
+import { onlineRoutes } from './routes/online.js';
 import { authRoutes } from './routes/auth.js';
+import { GameHub } from './game-hub.js';
 import { loadConfig } from './config.js';
 
 interface ErrorEnvelope {
@@ -104,7 +106,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   await app.register(healthRoutes, { prefix: '/api/v1', version: config.API_VERSION });
   await app.register(authRoutes, { prefix: '/api/v1', repository });
-  await app.register(gameRoutes, { prefix: '/api/v1', repository });
+  const hub = new GameHub();
+  // As conexoes de eventos nao terminam sozinhas e travariam o `close`.
+  app.addHook('preClose', async () => hub.closeAll());
+  await app.register(gameRoutes, { prefix: '/api/v1', repository, hub });
+  await app.register(onlineRoutes, { prefix: '/api/v1', repository, hub });
 
   return app;
 }

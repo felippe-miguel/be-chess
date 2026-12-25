@@ -21,7 +21,8 @@ import type { ClockState, TimeControl } from './clock.js';
  * (nao no `chess-core`) porque fim por tempo nao e uma regra de xadrez: e
  * decisao da camada de aplicacao, que e a autoridade sobre o relogio.
  */
-export type GameEndReason = GameOverReason | 'timeout';
+export type GameEndReason =
+  GameOverReason | 'timeout' | 'resignation' | 'agreement' | 'abandonment';
 
 /** Identificador de jogador, um UUID gerado no cliente (ADR-011). */
 export type PlayerId = string;
@@ -30,10 +31,10 @@ export type PlayerId = string;
 export type GameId = string;
 
 /** Contra quem a partida e jogada. */
-export type OpponentType = 'human' | 'engine';
+export type OpponentType = 'human' | 'engine' | 'online';
 
 /** Estado do ciclo de vida da partida. */
-export type GameStatus = 'in_progress' | 'finished' | 'abandoned';
+export type GameStatus = 'waiting' | 'in_progress' | 'finished' | 'abandoned';
 
 /** Metadado da engine adversaria (ADR-013). `elo` e null no nivel sem limite de forca. */
 export interface EngineMetadata {
@@ -45,9 +46,16 @@ export interface EngineMetadata {
 /** Partida como a aplicacao a conhece. Dados, nao comportamento. */
 export interface GameRecord {
   id: GameId;
+  /** Quem criou a partida. */
   playerId: PlayerId;
   opponentType: OpponentType;
+  /** Cor do criador; o adversario online tem a outra. */
   playerColor: Color | null;
+  /** Quem aceitou o convite; null fora do online ou antes do aceite. */
+  opponentId: PlayerId | null;
+  inviteCode: string | null;
+  drawOfferedBy: Color | null;
+  rematchGameId: GameId | null;
   engine: EngineMetadata | null;
   /** Nomes do cabecalho do PGN; null em partida jogada aqui. */
   whiteName: string | null;
@@ -113,6 +121,8 @@ export interface GameSeed extends GameStateFields {
   sourcePgn: string | null;
   initialFen: Fen;
   timeControl: TimeControl | null;
+  /** So em partida online, gerado por quem persiste. */
+  inviteCode?: string | null;
 }
 
 /** Entrada do usuario para iniciar uma partida nova. */

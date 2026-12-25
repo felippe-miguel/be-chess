@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { STARTING_FEN } from '@chesslab/chess-core';
 import type {
   ClockState,
+  GameRecord,
   GameSeed,
   GameStateFields,
   MoveRecord,
@@ -185,7 +186,8 @@ export function defineGameRepositoryContract(
       const playerId = randomUUID();
       await repository.upsertPlayer(playerId);
       const game = await repository.createGame(playerId, buildSeed());
-      const runningState = buildState({ currentFen: 'fen-generico' });
+      // Mantem a posicao para os lances seguintes encaixarem em `fenBefore`.
+      const runningState = buildState({ currentFen: STARTING_FEN });
 
       const first = await repository.appendMove(
         game.id,
@@ -250,7 +252,7 @@ export function defineGameRepositoryContract(
       const playerId = randomUUID();
       await repository.upsertPlayer(playerId);
       const game = await repository.createGame(playerId, buildSeed());
-      const runningState = buildState({ currentFen: 'fen-intermediario' });
+      const runningState = buildState({ currentFen: STARTING_FEN });
 
       await repository.appendMove(game.id, buildMove({ ply: 1 }), runningState);
       await repository.appendMove(
@@ -506,6 +508,7 @@ export function defineGameRepositoryContract(
           resultReason: 'timeout',
           clock: stoppedClock,
         }),
+        { status: 'in_progress', currentFen: FEN_AFTER_E4 },
       );
 
       const found = await repository.findGame(playerId, game.id);
@@ -544,7 +547,13 @@ export function defineGameRepositoryContract(
       );
       await repository.appendMove(
         game.id,
-        buildMove({ ply: 2, uci: 'e7e5', san: 'e5', clockRemainingMs: 175_000 }),
+        buildMove({
+          ply: 2,
+          uci: 'e7e5',
+          san: 'e5',
+          fenBefore: FEN_AFTER_E4,
+          clockRemainingMs: 175_000,
+        }),
         buildState({
           clock: {
             whiteMs: 178_500,
@@ -562,21 +571,182 @@ export function defineGameRepositoryContract(
       expect(found?.game.clock).toEqual(clockAfterPly1);
     });
 
-    it('grava, substitui e devolve a analise da partida', async () => {
+    it('grava, substitui e devolve a analise de cada jogador', async () => {
+      const [playerId, otherId, game] = await onlineGame();
+      expect(await repository.findAnalyses(game.id)).toEqual([]);
+
+      await repository.saveAnalysis(game.id, playerId, [{ ply: 0 }], null);
+      expect(await repository.findAccuracies(playerId, [game.id])).toEqual(new Map());
+
+      const theirs = { white: 50, black: 60 };
+      await repository.saveAnalysis(game.id, otherId, [{ ply: 0 }], theirs);
+      // Sem precisao propria, vale a do outro.
+      expect(await repository.findAccuracies(playerId, [game.id])).toEqual(
+        new Map([[game.id, theirs]]),
+      );
+
+      const mine = { white: 91.5, black: 70 };
+      await repository.saveAnalysis(game.id, playerId, [{ ply: 1 }], mine);
+      expect(await repository.findAccuracies(playerId, [game.id])).toEqual(
+        new Map([[game.id, mine]]),
+      );
+      expect(await repository.findAccuracies(otherId, [game.id])).toEqual(
+        new Map([[game.id, theirs]]),
+      );
+
+      const stored = await repository.findAnalyses(game.id);
+      expect(stored).toHaveLength(2);
+      expect(stored.find((entry) => entry.playerId === playerId)?.positions).toEqual([
+        { ply: 1 },
+      ]);
+    });
+
+    /** Partida online criada por um jogador, ainda esperando o outro. */
+    async function onlineGame(): Promise<[string, string, GameRecord]> {
+      const playerId = randomUUID();
+      const otherId = randomUUID();
+      await repository.upsertPlayer(playerId, 'Ana');
+      await repository.upsertPlayer(otherId);
+      const game = await repository.createGame(
+        playerId,
+        buildSeed({
+          opponentType: 'online',
+          playerColor: 'w',
+          status: 'waiting',
+          inviteCode: randomUUID(),
+        }),
+      );
+      return [playerId, otherId, game];
+    }
+
+    const RUNNING = { status: 'in_progress', currentFen: STARTING_FEN } as const;
+
+    it('so um aceita o convite, e passa a enxergar a partida', async () => {
+      const [playerId, otherId, game] = await onlineGame();
+      const thirdId = randomUUID();
+      await repository.upsertPlayer(thirdId);
+      expect((await repository.findInvite(game.inviteCode!))?.id).toBe(game.id);
+      expect(await repository.findInvite(randomUUID())).toBeNull();
+      expect(await repository.findGame(otherId, game.id)).toBeNull();
+      expect(await repository.acceptInvite(game.id, playerId)).toBe(false);
+
+      const results = await Promise.all([
+        repository.acceptInvite(game.id, otherId),
+        repository.acceptInvite(game.id, thirdId),
+      ]);
+      expect(results.filter(Boolean)).toHaveLength(1);
+
+      const winner = results[0] ? otherId : thirdId;
+      const found = await repository.findGame(winner, game.id);
+      expect(found?.game).toMatchObject({ opponentId: winner, status: 'in_progress' });
+      expect((await repository.listGames(winner)).map((g) => g.id)).toEqual([game.id]);
+      expect(await repository.findPlayerNames([playerId, winner])).toEqual(
+        new Map([
+          [playerId, 'Ana'],
+          [winner, null],
+        ]),
+      );
+    });
+
+    it('nao grava lance nem estado sobre uma partida que ja mudou', async () => {
+      const [, otherId, game] = await onlineGame();
+      await repository.acceptInvite(game.id, otherId);
+      const finished = buildState({
+        currentFen: STARTING_FEN,
+        status: 'finished',
+        result: '0-1',
+        resultReason: 'resignation',
+      });
+      expect(await repository.updateState(game.id, finished, RUNNING)).toBe(true);
+
+      expect(await repository.updateState(game.id, buildState(), RUNNING)).toBe(false);
+      expect(await repository.appendMove(game.id, buildMove(), buildState())).toEqual({
+        ok: false,
+        reason: 'stale',
+      });
+      const found = await repository.findGame(otherId, game.id);
+      expect(found?.moves).toEqual([]);
+      expect(found?.game.status).toBe('finished');
+    });
+
+    it('lance velho sobre posicao nova e recusado', async () => {
       const playerId = randomUUID();
       await repository.upsertPlayer(playerId);
       const game = await repository.createGame(playerId, buildSeed());
-      expect(await repository.findAnalysis(game.id)).toBeNull();
+      await repository.appendMove(game.id, buildMove(), buildState());
 
-      await repository.saveAnalysis(game.id, [{ ply: 0 }], null);
-      expect(await repository.findAccuracies([game.id])).toEqual(new Map());
-      const accuracy = { white: 91.5, black: 70 };
-      await repository.saveAnalysis(game.id, [{ ply: 0 }, { ply: 1 }], accuracy);
-      expect(await repository.findAccuracies([game.id])).toEqual(
-        new Map([[game.id, accuracy]]),
+      expect(
+        await repository.appendMove(game.id, buildMove({ ply: 2 }), buildState()),
+      ).toEqual({ ok: false, reason: 'stale' });
+    });
+
+    it('oferta de empate: condicional, sem mexer em updatedAt, limpa pelo lance do outro', async () => {
+      const [playerId, otherId, game] = await onlineGame();
+      await repository.acceptInvite(game.id, otherId);
+      const before = (await repository.findGame(playerId, game.id))!.game.updatedAt;
+      const none = { currentFen: STARTING_FEN, drawOfferedBy: null };
+
+      expect(await repository.setDrawOffer(game.id, none, 'w')).toBe(true);
+      expect(await repository.setDrawOffer(game.id, none, 'b')).toBe(false);
+      const offered = (await repository.findGame(playerId, game.id))!.game;
+      expect(offered.drawOfferedBy).toBe('w');
+      expect(offered.updatedAt).toEqual(before);
+
+      // Lance de quem ofereceu mantem; o do adversario limpa.
+      await repository.appendMove(game.id, buildMove(), buildState());
+      expect((await repository.findGame(playerId, game.id))!.game.drawOfferedBy).toBe(
+        'w',
       );
+      await repository.appendMove(
+        game.id,
+        buildMove({ ply: 2, uci: 'e7e5', san: 'e5', fenBefore: FEN_AFTER_E4 }),
+        buildState(),
+      );
+      expect((await repository.findGame(playerId, game.id))!.game.drawOfferedBy).toBe(
+        null,
+      );
+    });
 
-      expect(await repository.findAnalysis(game.id)).toEqual([{ ply: 0 }, { ply: 1 }]);
+    it('so cria uma revanche, e apagar a espera libera outra', async () => {
+      const [playerId, otherId, game] = await onlineGame();
+      await repository.acceptInvite(game.id, otherId);
+      const seed = () =>
+        buildSeed({
+          opponentType: 'online',
+          playerColor: 'b',
+          status: 'waiting',
+          inviteCode: randomUUID(),
+        });
+
+      const created = await Promise.all([
+        repository.createRematch(game.id, playerId, seed()),
+        repository.createRematch(game.id, otherId, seed()),
+      ]);
+      const [rematch, ...others] = created.filter((entry) => entry !== null);
+      expect(others).toEqual([]);
+      const linked = (await repository.findGame(playerId, game.id))!.game;
+      expect(linked.rematchGameId).toBe(rematch!.id);
+
+      expect(await repository.deleteGame(rematch!.playerId, rematch!.id)).toBe(true);
+      expect(
+        (await repository.findGame(playerId, game.id))!.game.rematchGameId,
+      ).toBeNull();
+    });
+
+    it('partida online em andamento nao se apaga; abortada sai da lista', async () => {
+      const [playerId, otherId, game] = await onlineGame();
+      await repository.acceptInvite(game.id, otherId);
+      expect(await repository.deleteGame(playerId, game.id)).toBe(false);
+      expect(await repository.deleteGame(otherId, game.id)).toBe(false);
+
+      await repository.updateState(
+        game.id,
+        buildState({ currentFen: STARTING_FEN, status: 'abandoned' }),
+        RUNNING,
+      );
+      expect(await repository.listGames(playerId)).toEqual([]);
+      expect(await repository.findGame(otherId, game.id)).not.toBeNull();
+      expect(await repository.deleteGame(otherId, game.id)).toBe(true);
     });
   });
 }

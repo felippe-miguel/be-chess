@@ -24,6 +24,25 @@ export const TIME_CONTROL_PRESETS = {
   rapid: { initialMs: 600_000, incrementMs: 0 },
 } as const satisfies Record<TimeControlPreset, TimeControl>;
 
+/** Limites do tempo personalizado: 15 s a 180 min, incremento de ate 180 s. */
+export const TIME_CONTROL_LIMITS = {
+  minInitialMs: 15_000,
+  maxInitialMs: 10_800_000,
+  maxIncrementMs: 180_000,
+} as const;
+
+/** Ritmo pelo tempo estimado (inicial + 40 incrementos); null sem relogio. */
+export function speedOf(timeControl: TimeControl | null): TimeControlPreset | null {
+  if (timeControl === null) {
+    return null;
+  }
+  const estimatedMs = timeControl.initialMs + 40 * timeControl.incrementMs;
+  if (estimatedMs < 180_000) {
+    return 'bullet';
+  }
+  return estimatedMs < 480_000 ? 'blitz' : 'rapid';
+}
+
 /**
  * Estado do relogio. `running` e a cor cujo relogio esta correndo; null
  * significa parado (partida ainda sem lances, ou ja terminada).

@@ -12,13 +12,15 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import type { Color, Fen, GameOutcome, San, Uci } from '@chesslab/chess-core';
-import type { GameEndReason } from '@chesslab/game-domain';
+import type { GameEndReason, GameStatus, OpponentType } from '@chesslab/game-domain';
 import type { AnalysisAccuracy } from './repository.js';
 
 /**
@@ -67,12 +69,21 @@ export const games = pgTable(
     playerId: uuid('player_id')
       .notNull()
       .references(() => players.id, { onDelete: 'cascade' }),
-    opponentType: text('opponent_type').notNull().$type<'human' | 'engine'>(),
+    opponentType: text('opponent_type').notNull().$type<OpponentType>(),
     /**
-     * Cor que o DONO da partida joga. Null no hot-seat, onde o dono joga os
-     * dois lados e a nocao de "cor do jogador" nao se aplica.
+     * Cor que o CRIADOR da partida joga; online, o adversario tem a outra.
+     * Null no hot-seat, onde o dono joga os dois lados.
      */
     playerColor: text('player_color').$type<Color>(),
+    /** Quem aceitou o convite; so em partida online. */
+    opponentId: uuid('opponent_id').references(() => players.id, {
+      onDelete: 'set null',
+    }),
+    inviteCode: text('invite_code'),
+    drawOfferedBy: text('draw_offered_by').$type<Color>(),
+    rematchGameId: uuid('rematch_game_id').references((): AnyPgColumn => games.id, {
+      onDelete: 'set null',
+    }),
     /**
      * Preenchidas apenas quando `opponentType = 'engine'` (ADR-013). A
      * coerencia entre essas colunas e `opponentType` e invariante do futuro
@@ -94,10 +105,7 @@ export const games = pgTable(
      * este cache e o replay e bug, nao estado valido.
      */
     currentFen: text('current_fen').notNull().$type<Fen>(),
-    status: text('status')
-      .notNull()
-      .$type<'in_progress' | 'finished' | 'abandoned'>()
-      .default('in_progress'),
+    status: text('status').notNull().$type<GameStatus>().default('in_progress'),
     result: text('result').$type<GameOutcome>(),
     resultReason: text('result_reason').$type<GameEndReason>(),
     /**
@@ -120,16 +128,22 @@ export const games = pgTable(
   },
   (table) => [
     index('games_player_id_idx').on(table.playerId),
-    check('games_opponent_type_check', sql`${table.opponentType} in ('human', 'engine')`),
+    index('games_opponent_id_idx').on(table.opponentId),
+    uniqueIndex('games_invite_code_idx').on(table.inviteCode),
+    check(
+      'games_opponent_type_check',
+      sql`${table.opponentType} in ('human', 'engine', 'online')`,
+    ),
+    check('games_draw_offered_by_check', sql`${table.drawOfferedBy} in ('w', 'b')`),
     check('games_player_color_check', sql`${table.playerColor} in ('w', 'b')`),
     check(
       'games_status_check',
-      sql`${table.status} in ('in_progress', 'finished', 'abandoned')`,
+      sql`${table.status} in ('waiting', 'in_progress', 'finished', 'abandoned')`,
     ),
     check('games_result_check', sql`${table.result} in ('1-0', '0-1', '1/2-1/2')`),
     check(
       'games_result_reason_check',
-      sql`${table.resultReason} in ('checkmate', 'stalemate', 'insufficient_material', 'threefold_repetition', 'fifty_move_rule', 'timeout')`,
+      sql`${table.resultReason} in ('checkmate', 'stalemate', 'insufficient_material', 'threefold_repetition', 'fifty_move_rule', 'timeout', 'resignation', 'agreement', 'abandonment')`,
     ),
     check('games_time_control_initial_ms_check', sql`${table.timeControlInitialMs} > 0`),
     check(
@@ -173,18 +187,25 @@ export const gameMoves = pgTable(
 );
 
 /**
- * Analise do review feita no navegador (ADR-044). JSON opaco para o banco: quem
- * define e valida o formato e a API.
+ * Analise do review feita no navegador (ADR-044), uma por jogador (ADR-052).
+ * JSON opaco para o banco: quem define e valida o formato e a API.
  */
-export const gameAnalyses = pgTable('game_analyses', {
-  gameId: uuid('game_id')
-    .primaryKey()
-    .references(() => games.id, { onDelete: 'cascade' }),
-  positions: jsonb('positions').notNull(),
-  /** Resumo por lado; null enquanto a analise nao cobre a partida toda. */
-  accuracy: jsonb('accuracy').$type<AnalysisAccuracy>(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const gameAnalyses = pgTable(
+  'game_analyses',
+  {
+    gameId: uuid('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    playerId: uuid('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    positions: jsonb('positions').notNull(),
+    /** Resumo por lado; null enquanto a analise nao cobre a partida toda. */
+    accuracy: jsonb('accuracy').$type<AnalysisAccuracy>(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.gameId, table.playerId] })],
+);
 
 export type Player = typeof players.$inferSelect;
 export type NewPlayer = typeof players.$inferInsert;

@@ -6,23 +6,32 @@
  * observavel, verificada pela suite de contrato em
  * `repository-contract.test.ts`.
  */
+import type { Color, Fen } from '@chesslab/chess-core';
 import type {
   GameId,
   GameRecord,
   GameSeed,
   GameStateFields,
+  GameStatus,
   MoveRecord,
   PlayerId,
 } from '@chesslab/game-domain';
 
 /**
- * Resultado de `appendMove`. A violacao da unique `(game_id, ply)` e um
- * resultado esperado, nao uma excecao: `ply_conflict` cobre tanto uma
- * requisicao concorrente quanto um client desatualizado tentando reaplicar um
- * ply ja existente.
+ * Resultado de `appendMove`. Conflito e resultado esperado, nao excecao:
+ * `ply_conflict` e o ply ja gravado; `stale` e a partida ter terminado ou
+ * mudado de posicao desde que foi lida.
  */
 export type AppendMoveResult =
-  { ok: true; move: MoveRecord } | { ok: false; reason: 'ply_conflict' };
+  { ok: true; move: MoveRecord } | { ok: false; reason: 'ply_conflict' | 'stale' };
+
+/** Analise gravada por um dos jogadores. */
+export interface StoredAnalysis {
+  playerId: PlayerId;
+  positions: unknown;
+  accuracy: AnalysisAccuracy | null;
+  updatedAt: Date;
+}
 
 /** Resumo de cada lado numa analise completa, calculado no front. */
 export interface AnalysisAccuracy {
@@ -80,9 +89,8 @@ export interface GameRepository {
   ): Promise<{ game: GameRecord; moves: MoveRecord[] }>;
 
   /**
-   * Lista as partidas de um jogador, da mais recente para a mais antiga (e a
-   * ordem que a tela de historico mostra). Nunca devolve partidas de outro
-   * jogador.
+   * Lista as partidas que o jogador criou ou aceitou, da mais recente para a
+   * mais antiga. Online abortada fica de fora.
    */
   listGames(
     playerId: PlayerId,
@@ -90,8 +98,8 @@ export interface GameRepository {
   ): Promise<GameRecord[]>;
 
   /**
-   * Busca uma partida, escopada por `playerId`: uma partida de outro jogador
-   * se comporta como inexistente (`null`).
+   * Busca uma partida do criador ou do adversario: para terceiros ela se
+   * comporta como inexistente (`null`).
    */
   findGame(
     playerId: PlayerId,
@@ -99,8 +107,9 @@ export interface GameRepository {
   ): Promise<{ game: GameRecord; moves: MoveRecord[] } | null>;
 
   /**
-   * Insere o lance e atualiza o estado corrente da partida numa unica
-   * transacao: nunca uma coisa sem a outra.
+   * Insere o lance e atualiza o estado da partida numa unica transacao, so se
+   * ela ainda estiver em andamento na posicao `move.fenBefore`. O lance do
+   * adversario de quem ofereceu empate limpa a oferta.
    */
   appendMove(
     id: GameId,
@@ -115,30 +124,67 @@ export interface GameRepository {
   truncateMoves(id: GameId, fromPly: number, state: GameStateFields): Promise<void>;
 
   /**
-   * Atualiza apenas os campos de estado da partida, sem tocar nos lances.
-   * E o caminho do encerramento por tempo (ADR-017), em que nenhum lance novo
-   * e registrado, mas status, resultado e relogio mudam.
+   * Atualiza o estado sem tocar nos lances, so se status e posicao ainda forem
+   * os lidos. `false` = a partida mudou no meio do caminho.
    */
-  updateState(id: GameId, state: GameStateFields): Promise<void>;
+  updateState(
+    id: GameId,
+    state: GameStateFields,
+    expected: { status: GameStatus; currentFen: Fen },
+  ): Promise<boolean>;
 
-  /** Grava a analise da partida, substituindo a anterior (ADR-044). */
+  /**
+   * Troca a oferta de empate, se a partida segue em andamento na mesma posicao
+   * e com a oferta lida. Nao mexe em `updatedAt`.
+   */
+  setDrawOffer(
+    id: GameId,
+    expected: { currentFen: Fen; drawOfferedBy: Color | null },
+    drawOfferedBy: Color | null,
+  ): Promise<boolean>;
+
+  /** Partida do codigo de convite, sem escopo de jogador: a rota decide o acesso. */
+  findInvite(code: string): Promise<GameRecord | null>;
+
+  /** Entra numa partida que ainda espera adversario. `false` = nao espera mais. */
+  acceptInvite(id: GameId, opponentId: PlayerId): Promise<boolean>;
+
+  /**
+   * Cria a revanche e a liga a partida anterior, atomicamente. `null` se a
+   * anterior ja tem uma. Encerrar a revanche como `abandoned` desfaz a ligacao.
+   */
+  createRematch(
+    previousId: GameId,
+    playerId: PlayerId,
+    seed: GameSeed,
+  ): Promise<GameRecord | null>;
+
+  /** `displayName` de cada jogador conhecido. */
+  findPlayerNames(ids: readonly PlayerId[]): Promise<Map<PlayerId, string | null>>;
+
+  /** Grava a analise do jogador, substituindo a anterior dele (ADR-052). */
   saveAnalysis(
     id: GameId,
+    playerId: PlayerId,
     positions: unknown,
     accuracy: AnalysisAccuracy | null,
   ): Promise<void>;
 
-  /** Precisao das partidas de `ids` com analise completa; as demais ficam fora. */
-  findAccuracies(ids: readonly GameId[]): Promise<Map<GameId, AnalysisAccuracy>>;
+  /**
+   * Precisao das partidas de `ids` com analise completa: a de `playerId` ou,
+   * sem ela, a do outro.
+   */
+  findAccuracies(
+    playerId: PlayerId,
+    ids: readonly GameId[],
+  ): Promise<Map<GameId, AnalysisAccuracy>>;
 
-  /** Analise gravada, ou `null`. O dono se confere antes, com `findGame`. */
-  findAnalysis(id: GameId): Promise<unknown>;
+  /** Analises da partida. O acesso se confere antes, com `findGame`. */
+  findAnalyses(id: GameId): Promise<StoredAnalysis[]>;
 
   /**
-   * Remove a partida e todos os seus lances. Escopado por `playerId`, igual
-   * a `findGame`: uma partida de outro jogador se comporta como inexistente
-   * e devolve `false` — nunca apaga. `false` tambem para id desconhecido,
-   * o que torna a operacao idempotente.
+   * Remove a partida e os lances, a pedido de um participante. Partida online
+   * so sai esperando adversario ou abortada. `false` = nada foi apagado.
    */
   deleteGame(playerId: PlayerId, id: GameId): Promise<boolean>;
 }

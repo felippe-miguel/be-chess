@@ -609,9 +609,9 @@ describe('games routes — analise salva', () => {
     });
 
   it('vazia ate gravar, e devolve o que foi gravado', async () => {
-    expect((await get()).json()).toEqual({ positions: [] });
+    expect((await get()).json()).toEqual({ analyses: [] });
     expect((await put([position])).statusCode).toBe(204);
-    expect((await get()).json()).toEqual({ positions: [position] });
+    expect((await get()).json().analyses).toMatchObject([{ positions: [position] }]);
   });
 
   it('a listagem traz a precisao da analise completa', async () => {
@@ -716,15 +716,15 @@ describe('games routes — relogio de xadrez', () => {
     expect(body.game.clock).toBeNull();
   });
 
-  it('timeControl invalido (initialMs 0, incrementMs negativo, nao inteiro) devolve 400 VALIDATION_ERROR', async () => {
+  it('timeControl invalido (initialMs 0, incrementMs negativo, nao inteiro) devolve 422 INVALID_TIME_CONTROL', async () => {
     const zero = await app.inject({
       method: 'POST',
       url: '/api/v1/games',
       headers: headers(),
       payload: { opponentType: 'human', timeControl: { initialMs: 0, incrementMs: 0 } },
     });
-    expect(zero.statusCode).toBe(400);
-    expect((zero.json() as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+    expect(zero.statusCode).toBe(422);
+    expect((zero.json() as ErrorEnvelope).error.code).toBe('INVALID_TIME_CONTROL');
 
     const negativeIncrement = await app.inject({
       method: 'POST',
@@ -735,9 +735,9 @@ describe('games routes — relogio de xadrez', () => {
         timeControl: { initialMs: 60_000, incrementMs: -1 },
       },
     });
-    expect(negativeIncrement.statusCode).toBe(400);
+    expect(negativeIncrement.statusCode).toBe(422);
     expect((negativeIncrement.json() as ErrorEnvelope).error.code).toBe(
-      'VALIDATION_ERROR',
+      'INVALID_TIME_CONTROL',
     );
 
     const notInteger = await app.inject({
@@ -749,8 +749,8 @@ describe('games routes — relogio de xadrez', () => {
         timeControl: { initialMs: 60_000.5, incrementMs: 0 },
       },
     });
-    expect(notInteger.statusCode).toBe(400);
-    expect((notInteger.json() as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+    expect(notInteger.statusCode).toBe(422);
+    expect((notInteger.json() as ErrorEnvelope).error.code).toBe('INVALID_TIME_CONTROL');
   });
 
   it('primeiro lance nao debita ninguem e passa o relogio ao adversario', async () => {
@@ -827,7 +827,7 @@ describe('games routes — relogio de xadrez', () => {
     expect(body.game).toMatchObject({
       status: 'finished',
       result: '1-0',
-      resultReason: null,
+      resultReason: 'resignation',
     });
     expect(body.game.clock?.running).toBeNull();
 
@@ -871,13 +871,13 @@ describe('games routes — relogio de xadrez', () => {
   });
 
   it('POST /:id/timeout com bandeira caida devolve 200, finished, resultado e relogio parado', async () => {
-    const game = await createGameWithTimeControl({ initialMs: 1_000, incrementMs: 0 });
+    const game = await createGameWithTimeControl({ initialMs: 15_000, incrementMs: 0 });
     // Primeiro lance das brancas poe o relogio das pretas correndo.
     const moveResponse = await postMove(game.id, 'e2e4');
     expect(moveResponse.statusCode).toBe(201);
 
-    // Pretas (quem esta correndo) estouram o 1s de initialMs.
-    vi.setSystemTime(new Date(T0.getTime() + 2_000));
+    // Pretas (quem esta correndo) estouram os 15s de initialMs.
+    vi.setSystemTime(new Date(T0.getTime() + 16_000));
     const response = await app.inject({
       method: 'POST',
       url: `/api/v1/games/${game.id}/timeout`,
@@ -895,10 +895,10 @@ describe('games routes — relogio de xadrez', () => {
   });
 
   it('reivindicacao repetida devolve 409 na segunda chamada, sem corromper o estado', async () => {
-    const game = await createGameWithTimeControl({ initialMs: 1_000, incrementMs: 0 });
+    const game = await createGameWithTimeControl({ initialMs: 15_000, incrementMs: 0 });
     await postMove(game.id, 'e2e4');
 
-    vi.setSystemTime(new Date(T0.getTime() + 2_000));
+    vi.setSystemTime(new Date(T0.getTime() + 16_000));
     const first = await app.inject({
       method: 'POST',
       url: `/api/v1/games/${game.id}/timeout`,
@@ -929,11 +929,11 @@ describe('games routes — relogio de xadrez', () => {
   // --- lance depois da bandeira --------------------------------------------
 
   it('lance depois da bandeira cair devolve 409 GAME_TIMED_OUT com a partida ja encerrada no corpo', async () => {
-    const game = await createGameWithTimeControl({ initialMs: 1_000, incrementMs: 0 });
+    const game = await createGameWithTimeControl({ initialMs: 15_000, incrementMs: 0 });
     await postMove(game.id, 'e2e4'); // relogio das pretas comeca a correr
 
-    // Pretas estouram o 1s antes de conseguir jogar.
-    vi.setSystemTime(new Date(T0.getTime() + 2_000));
+    // Pretas estouram os 15s antes de conseguir jogar.
+    vi.setSystemTime(new Date(T0.getTime() + 16_000));
     const response = await app.inject({
       method: 'POST',
       url: `/api/v1/games/${game.id}/moves`,

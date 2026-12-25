@@ -6,7 +6,8 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { and, asc, desc, eq, gt, gte, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import type { Color, Fen } from '@chesslab/chess-core';
 import type {
   ClockState,
   EngineMetadata,
@@ -14,6 +15,7 @@ import type {
   GameRecord,
   GameSeed,
   GameStateFields,
+  GameStatus,
   MoveRecord,
   PlayerId,
   TimeControl,
@@ -28,7 +30,11 @@ import type {
   AnalysisAccuracy,
   AppendMoveResult,
   GameRepository,
+  StoredAnalysis,
 } from './repository.js';
+
+/** Desfaz a transacao do lance quando a partida mudou desde a leitura. */
+class StaleGameError extends Error {}
 
 /** Codigo SQLSTATE do Postgres para violacao de unique constraint. */
 const UNIQUE_VIOLATION_SQLSTATE = '23505';
@@ -192,6 +198,10 @@ function rowToGameRecord(row: Game): GameRecord {
     playerId: row.playerId,
     opponentType: row.opponentType,
     playerColor: row.playerColor,
+    opponentId: row.opponentId,
+    inviteCode: row.inviteCode,
+    drawOfferedBy: row.drawOfferedBy,
+    rematchGameId: row.rematchGameId,
     engine: columnsToEngine(row),
     whiteName: row.whiteName,
     blackName: row.blackName,
@@ -219,6 +229,42 @@ function rowToMoveRecord(row: GameMove): MoveRecord {
     fenAfter: row.fenAfter,
     clockRemainingMs: row.clockRemainingMs,
   };
+}
+
+function seedToColumns(playerId: PlayerId, seed: GameSeed): typeof games.$inferInsert {
+  return {
+    playerId,
+    opponentType: seed.opponentType,
+    playerColor: seed.playerColor,
+    inviteCode: seed.inviteCode ?? null,
+    ...engineToColumns(seed.engine),
+    whiteName: seed.whiteName,
+    blackName: seed.blackName,
+    whiteElo: seed.whiteElo,
+    blackElo: seed.blackElo,
+    sourcePgn: seed.sourcePgn,
+    initialFen: seed.initialFen,
+    currentFen: seed.currentFen,
+    status: seed.status,
+    result: seed.result,
+    resultReason: seed.resultReason,
+    ...clockToColumns(seed.timeControl, seed.clock),
+  };
+}
+
+function stateToColumns(state: GameStateFields) {
+  return {
+    currentFen: state.currentFen,
+    status: state.status,
+    result: state.result,
+    resultReason: state.resultReason,
+    ...clockStateToColumns(state.clock),
+    updatedAt: new Date(),
+  };
+}
+
+function participant(playerId: PlayerId) {
+  return or(eq(games.playerId, playerId), eq(games.opponentId, playerId));
 }
 
 export class DrizzleGameRepository implements GameRepository, AccountRepository {
@@ -296,23 +342,7 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
   async createGame(playerId: PlayerId, seed: GameSeed): Promise<GameRecord> {
     const [row] = await this.db
       .insert(games)
-      .values({
-        playerId,
-        opponentType: seed.opponentType,
-        playerColor: seed.playerColor,
-        ...engineToColumns(seed.engine),
-        whiteName: seed.whiteName,
-        blackName: seed.blackName,
-        whiteElo: seed.whiteElo,
-        blackElo: seed.blackElo,
-        sourcePgn: seed.sourcePgn,
-        initialFen: seed.initialFen,
-        currentFen: seed.currentFen,
-        status: seed.status,
-        result: seed.result,
-        resultReason: seed.resultReason,
-        ...clockToColumns(seed.timeControl, seed.clock),
-      })
+      .values(seedToColumns(playerId, seed))
       .returning();
     if (row === undefined) {
       throw new Error(
@@ -330,23 +360,7 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
     return this.db.transaction(async (tx) => {
       const [gameRow] = await tx
         .insert(games)
-        .values({
-          playerId,
-          opponentType: seed.opponentType,
-          playerColor: seed.playerColor,
-          ...engineToColumns(seed.engine),
-          whiteName: seed.whiteName,
-          blackName: seed.blackName,
-          whiteElo: seed.whiteElo,
-          blackElo: seed.blackElo,
-          sourcePgn: seed.sourcePgn,
-          initialFen: seed.initialFen,
-          currentFen: seed.currentFen,
-          status: seed.status,
-          result: seed.result,
-          resultReason: seed.resultReason,
-          ...clockToColumns(seed.timeControl, seed.clock),
-        })
+        .values(seedToColumns(playerId, seed))
         .returning();
       if (gameRow === undefined) {
         throw new Error(
@@ -380,22 +394,21 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
     playerId: PlayerId,
     options?: { limit?: number; offset?: number },
   ): Promise<GameRecord[]> {
-    const offset = options?.offset ?? 0;
-    const rows =
-      options?.limit === undefined
-        ? await this.db
-            .select()
-            .from(games)
-            .where(eq(games.playerId, playerId))
-            .orderBy(desc(games.createdAt))
-            .offset(offset)
-        : await this.db
-            .select()
-            .from(games)
-            .where(eq(games.playerId, playerId))
-            .orderBy(desc(games.createdAt))
-            .offset(offset)
-            .limit(options.limit);
+    const query = this.db
+      .select()
+      .from(games)
+      .where(
+        and(
+          participant(playerId),
+          or(ne(games.opponentType, 'online'), ne(games.status, 'abandoned')),
+        ),
+      )
+      .orderBy(desc(games.createdAt))
+      .offset(options?.offset ?? 0)
+      .$dynamic();
+    const rows = await (options?.limit === undefined
+      ? query
+      : query.limit(options.limit));
     return rows.map(rowToGameRecord);
   }
 
@@ -406,7 +419,7 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
     const [row] = await this.db
       .select()
       .from(games)
-      .where(and(eq(games.id, id), eq(games.playerId, playerId)));
+      .where(and(eq(games.id, id), participant(playerId)));
     if (row === undefined) {
       return null;
     }
@@ -442,21 +455,34 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
             'DrizzleGameRepository.appendMove: insert em game_moves nao retornou linha.',
           );
         }
-        await tx
+        const mover = move.fenBefore.split(' ')[1];
+        const [updated] = await tx
           .update(games)
           .set({
-            currentFen: state.currentFen,
-            status: state.status,
-            result: state.result,
-            resultReason: state.resultReason,
-            ...clockStateToColumns(state.clock),
-            updatedAt: new Date(),
+            ...stateToColumns(state),
+            drawOfferedBy:
+              state.status === 'in_progress'
+                ? sql`case when ${games.drawOfferedBy} = ${mover} then ${games.drawOfferedBy} end`
+                : null,
           })
-          .where(eq(games.id, id));
+          .where(
+            and(
+              eq(games.id, id),
+              eq(games.status, 'in_progress'),
+              eq(games.currentFen, move.fenBefore),
+            ),
+          )
+          .returning({ id: games.id });
+        if (updated === undefined) {
+          throw new StaleGameError();
+        }
         return rowToMoveRecord(moveRow);
       });
       return { ok: true, move: insertedMove };
     } catch (error) {
+      if (error instanceof StaleGameError) {
+        return { ok: false, reason: 'stale' };
+      }
       if (isUniqueViolation(error)) {
         return { ok: false, reason: 'ply_conflict' };
       }
@@ -473,67 +499,173 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
       await tx
         .delete(gameMoves)
         .where(and(eq(gameMoves.gameId, id), gte(gameMoves.ply, fromPly)));
-      await tx
-        .update(games)
-        .set({
-          currentFen: state.currentFen,
-          status: state.status,
-          result: state.result,
-          resultReason: state.resultReason,
-          ...clockStateToColumns(state.clock),
-          updatedAt: new Date(),
-        })
-        .where(eq(games.id, id));
+      await tx.update(games).set(stateToColumns(state)).where(eq(games.id, id));
     });
   }
 
-  async updateState(id: GameId, state: GameStateFields): Promise<void> {
-    await this.db
+  async updateState(
+    id: GameId,
+    state: GameStateFields,
+    expected: { status: GameStatus; currentFen: Fen },
+  ): Promise<boolean> {
+    const rows = await this.db
       .update(games)
       .set({
-        currentFen: state.currentFen,
-        status: state.status,
-        result: state.result,
-        resultReason: state.resultReason,
-        ...clockStateToColumns(state.clock),
-        updatedAt: new Date(),
+        ...stateToColumns(state),
+        ...(state.status === 'in_progress' ? {} : { drawOfferedBy: null }),
       })
-      .where(eq(games.id, id));
+      .where(
+        and(
+          eq(games.id, id),
+          eq(games.status, expected.status),
+          eq(games.currentFen, expected.currentFen),
+        ),
+      )
+      .returning({ id: games.id });
+    if (rows.length > 0 && state.status === 'abandoned') {
+      // Revanche cancelada: a partida anterior volta a aceitar outro pedido.
+      await this.db
+        .update(games)
+        .set({ rematchGameId: null })
+        .where(eq(games.rematchGameId, id));
+    }
+    return rows.length > 0;
+  }
+
+  async setDrawOffer(
+    id: GameId,
+    expected: { currentFen: Fen; drawOfferedBy: Color | null },
+    drawOfferedBy: Color | null,
+  ): Promise<boolean> {
+    const rows = await this.db
+      .update(games)
+      .set({ drawOfferedBy })
+      .where(
+        and(
+          eq(games.id, id),
+          eq(games.status, 'in_progress'),
+          eq(games.currentFen, expected.currentFen),
+          expected.drawOfferedBy === null
+            ? isNull(games.drawOfferedBy)
+            : eq(games.drawOfferedBy, expected.drawOfferedBy),
+        ),
+      )
+      .returning({ id: games.id });
+    return rows.length > 0;
+  }
+
+  async findInvite(code: string): Promise<GameRecord | null> {
+    const [row] = await this.db.select().from(games).where(eq(games.inviteCode, code));
+    return row === undefined ? null : rowToGameRecord(row);
+  }
+
+  async acceptInvite(id: GameId, opponentId: PlayerId): Promise<boolean> {
+    const rows = await this.db
+      .update(games)
+      .set({ opponentId, status: 'in_progress', updatedAt: new Date() })
+      .where(
+        and(
+          eq(games.id, id),
+          eq(games.status, 'waiting'),
+          isNull(games.opponentId),
+          ne(games.playerId, opponentId),
+        ),
+      )
+      .returning({ id: games.id });
+    return rows.length > 0;
+  }
+
+  async createRematch(
+    previousId: GameId,
+    playerId: PlayerId,
+    seed: GameSeed,
+  ): Promise<GameRecord | null> {
+    return this.db.transaction(async (tx) => {
+      // O lock na anterior serializa dois pedidos simultaneos.
+      const [previous] = await tx
+        .select({ rematchGameId: games.rematchGameId })
+        .from(games)
+        .where(eq(games.id, previousId))
+        .for('update');
+      if (previous === undefined || previous.rematchGameId !== null) {
+        return null;
+      }
+      const [row] = await tx
+        .insert(games)
+        .values(seedToColumns(playerId, seed))
+        .returning();
+      if (row === undefined) {
+        throw new Error(
+          'DrizzleGameRepository.createRematch: insert em games nao retornou linha.',
+        );
+      }
+      await tx
+        .update(games)
+        .set({ rematchGameId: row.id })
+        .where(eq(games.id, previousId));
+      return rowToGameRecord(row);
+    });
+  }
+
+  async findPlayerNames(ids: readonly PlayerId[]): Promise<Map<PlayerId, string | null>> {
+    const rows = await this.db
+      .select({ id: players.id, displayName: players.displayName })
+      .from(players)
+      .where(inArray(players.id, [...ids]));
+    return new Map(rows.map((row) => [row.id, row.displayName]));
   }
 
   async saveAnalysis(
     id: GameId,
+    playerId: PlayerId,
     positions: unknown,
     accuracy: AnalysisAccuracy | null,
   ): Promise<void> {
     const updatedAt = new Date();
     await this.db
       .insert(gameAnalyses)
-      .values({ gameId: id, positions, accuracy, updatedAt })
+      .values({ gameId: id, playerId, positions, accuracy, updatedAt })
       .onConflictDoUpdate({
-        target: gameAnalyses.gameId,
+        target: [gameAnalyses.gameId, gameAnalyses.playerId],
         set: { positions, accuracy, updatedAt },
       });
   }
 
-  async findAccuracies(ids: readonly GameId[]): Promise<Map<GameId, AnalysisAccuracy>> {
+  async findAccuracies(
+    playerId: PlayerId,
+    ids: readonly GameId[],
+  ): Promise<Map<GameId, AnalysisAccuracy>> {
     const rows = await this.db
-      .select({ gameId: gameAnalyses.gameId, accuracy: gameAnalyses.accuracy })
+      .select({
+        gameId: gameAnalyses.gameId,
+        playerId: gameAnalyses.playerId,
+        accuracy: gameAnalyses.accuracy,
+      })
       .from(gameAnalyses)
       .where(inArray(gameAnalyses.gameId, [...ids]));
-    return new Map(
-      rows.flatMap((row) =>
-        row.accuracy === null ? [] : [[row.gameId, row.accuracy] as const],
-      ),
-    );
+    const found = new Map<GameId, AnalysisAccuracy>();
+    for (const row of rows) {
+      // O `jsonb` null do driver ja chega como null; a propria sempre vence.
+      if (
+        row.accuracy !== null &&
+        (row.playerId === playerId || !found.has(row.gameId))
+      ) {
+        found.set(row.gameId, row.accuracy);
+      }
+    }
+    return found;
   }
 
-  async findAnalysis(id: GameId): Promise<unknown> {
-    const [row] = await this.db
-      .select({ positions: gameAnalyses.positions })
+  async findAnalyses(id: GameId): Promise<StoredAnalysis[]> {
+    return this.db
+      .select({
+        playerId: gameAnalyses.playerId,
+        positions: gameAnalyses.positions,
+        accuracy: gameAnalyses.accuracy,
+        updatedAt: gameAnalyses.updatedAt,
+      })
       .from(gameAnalyses)
       .where(eq(gameAnalyses.gameId, id));
-    return row?.positions ?? null;
   }
 
   async deleteGame(playerId: PlayerId, id: GameId): Promise<boolean> {
@@ -541,7 +673,16 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
     // `game_moves.game_id` (ver schema.ts), um unico delete em `games` basta.
     const rows = await this.db
       .delete(games)
-      .where(and(eq(games.id, id), eq(games.playerId, playerId)))
+      .where(
+        and(
+          eq(games.id, id),
+          participant(playerId),
+          or(
+            ne(games.opponentType, 'online'),
+            inArray(games.status, ['waiting', 'abandoned']),
+          ),
+        ),
+      )
       .returning({ id: games.id });
     return rows.length > 0;
   }
