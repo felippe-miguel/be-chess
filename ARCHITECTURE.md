@@ -122,7 +122,7 @@ reiniciar a API zera.
 ## ADR-047 — A partida decide se libera review e desfazer
 
 A aba "Novo jogo" edita um rascunho que só o botão aplica. `liveReview` e
-`allowUndo` ficam no navegador. Desistir grava `result` sem `result_reason`.
+`allowUndo` ficam no navegador. Partida online não tem nenhum dos dois.
 
 ## ADR-023 — A imagem da API roda um bundle
 
@@ -159,7 +159,7 @@ derivados no front, então mudar a classificação não invalida o salvo. Uma po
 só vale se ply e FEN ainda baterem. Precisão e contagens por lado vão no mesmo
 registro para o perfil somar sem baixar análises (antigos ADR-046 e 048). O
 servidor valida o formato, **não a veracidade**: esses números não podem decidir
-rating nem ranking. Passa a ser uma análise por jogador (ADR-052).
+rating nem ranking. É uma análise por jogador (ADR-052).
 
 ## ADR-016 — Abaixo do mínimo de `UCI_Elo`, limita-se a profundidade
 
@@ -233,35 +233,57 @@ Navegar pela partida descarta o ramo.
 
 ---
 
-# Multiplayer e nuvem (decidido, ainda não implementado)
+# Multiplayer e nuvem
 
 ## ADR-050 — Multiplayer numa VM só
 
-Uma API só. Lances continuam por `POST`; o servidor avisa os participantes por
-**SSE**, com os assinantes em memória. O Postgres é a fonte de verdade, e
-reconectar é recarregar o estado, então restart não perde nada. Sem Redis, fila ou
-WebSocket até haver necessidade medida. O proxy precisa desligar o buffering na
-rota de eventos.
+Uma API só. Lances vão por `POST`; o servidor avisa os participantes por **SSE**,
+com os assinantes em memória, e cada evento traz o estado inteiro. O Postgres é a
+fonte de verdade: reconectar é recarregar, e restart não perde nada. Sem Redis,
+fila ou WebSocket até haver necessidade medida.
+
+Partida online é `opponent_type = 'online'` com `opponent_id`; `player_color` é a
+cor de quem criou, e a API devolve a cor do ponto de vista de quem pede. Como dois
+clientes escrevem, toda escrita é condicional à posição lida: lance e desistência
+simultâneos não reabrem partida encerrada.
 
 ## ADR-051 — Deploy público em VM na nuvem
 
-O homelab não será exposto. O alvo é uma VM pequena de free tier (provedor a
-escolher), possivelmente ARM e com pouca RAM: imagens construídas **fora** da VM,
-HTTPS no proxy, cadastro só por convite, backup guardado fora da máquina e
-nenhuma dependência do homelab.
+O homelab não será exposto. O alvo é uma VM pequena, possivelmente ARM: imagens
+construídas fora dela (GitHub Actions, por tag), HTTPS no Caddy, backup fora da
+máquina e nenhuma dependência do homelab. Passo a passo em
+[`infrastructure/deploy`](./infrastructure/deploy/README.md).
+
+Lá o cadastro exige convite (`REGISTRATION=invite`); o link de uma partida em
+espera também vale, para o convidado não precisar de dois. Senha se redefine por
+CLI, sem e-mail. Cadastro e convites têm limite por IP, em memória;
+`TRUST_PROXY_HOPS` diz quantos proxies são confiáveis.
 
 ## ADR-052 — Partidas transparentes, uma análise por jogador
 
 - Quem está logado vê perfis, partidas **encerradas** e análises de todos.
-  E-mail e dados da conta são privados. Partida em andamento é só dos
-  participantes, para ninguém soprar lances.
-- Cada participante salva a própria análise, sem sobrescrever a do outro. As duas
-  ficam visíveis nos dois perfis.
-- Cada um vê primeiro a sua; sem ela, a do adversário, identificada. Rodar a
-  própria é o jeito de contestar.
+  E-mail é privado. Partida em andamento é só dos participantes, para ninguém
+  soprar lances.
+- Cada participante salva a própria análise, sem sobrescrever a do outro; as duas
+  ficam visíveis. Cada um vê primeiro a sua; sem ela, a do adversário,
+  identificada. Rodar a própria é o jeito de contestar.
 - Análise de terceiro fica só no navegador dele.
-- Importadas também são públicas, distinguidas pela origem. Rating e placar usam
-  só partidas nativas entre pessoas.
+- Importadas também são públicas, distinguidas pela origem. O lado do jogador
+  nelas vem de `importNames`, os nomes que ele declara no perfil.
+
+## ADR-053 — Rating recalculado, nunca gravado
+
+Elo por ritmo, refeito a partir dos resultados das partidas online com relógio,
+posição padrão e ao menos dois lances. Não há tabela para dessincronizar, e mudar a
+fórmula corrige o passado. O fim da partida é o `updated_at`: nada pode alterá-lo
+depois de encerrada. Se o volume pesar, cabe um cache.
+
+## ADR-054 — Estudos usam a análise que já existe
+
+O treino sai das posições já salvas, com a classificação do review. As lições usam
+puzzles CC0 do Lichess, gerados por script e versionados em `public/puzzles.json`.
+A recomendação soma os tipos de erro que o coach encontrou, guardados no resumo da
+análise. No servidor fica só o progresso.
 
 ---
 

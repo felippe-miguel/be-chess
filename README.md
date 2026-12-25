@@ -124,6 +124,10 @@ Para `pnpm dev` local (fora do Docker), o default de `DATABASE_URL` em
 (5433), então não é preciso configurar nada para subir a API contra o
 Postgres do `docker compose up`.
 
+### Deploy numa VM
+
+Ver [`infrastructure/deploy/README.md`](./infrastructure/deploy/README.md).
+
 ### Persistência: subir o banco antes de jogar
 
 As partidas são salvas no PostgreSQL. Para ter persistência no ciclo de
@@ -189,7 +193,7 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   não calibradas.
 
 - **Relógio**: na aba "Novo jogo", escolher o controle de tempo — "sem
-  relógio" (padrão), bullet 1+0, blitz 3+2 ou rápida 10+0. Os dois relógios
+  relógio" (padrão), bullet, blitz, rápida ou personalizado. Os dois relógios
   aparecem acima e abaixo do tabuleiro, com destaque em quem está correndo, e o
   incremento é somado a quem acabou de jogar.
 
@@ -200,14 +204,21 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   Por isso partida cronometrada **exige a API no ar** — sem ela, o tabuleiro
   não aceita lances novos até a sincronização voltar.
 
-- **Conta**: "Entrar para salvar", no rodapé, abre `#/conta` para entrar ou
+- **Jogar online**: em "Novo jogo", "Convidar jogador" cria um link; quem abrir
+  entra com a própria conta. Só os dois veem a partida até ela terminar. Sem
+  desfazer nem review durante o jogo. Para testar sozinho, use uma janela anônima
+  com outra conta.
+- **Estudos** (`#/estudos`): treino com os seus erros, lições e recomendação pelos
+  erros mais frequentes das partidas analisadas.
+- **Jogadores** (`#/jogadores`): busca, ranking e comparação entre dois jogadores.
+- **Conta**: "Entrar", no menu, abre a tela para entrar ou
   criar uma conta com e-mail e senha (ADR-039). Criar a conta leva junto as
   partidas que este navegador salvou antes de as contas existirem.
 - **Partida salva automaticamente**: com a conta aberta, cada lance é
   sincronizado com a API. O rodapé mostra "Partida salva" / "Salvando..." / "Sem salvar (offline)".
   Recarregar a página retoma a partida no mesmo ponto, com modo, lado e
   nível restaurados.
-- **Partidas salvas**: o botão no rodapé abre `#/partidas`, com o histórico
+- **Partidas salvas**: "Partidas", no menu, abre `#/partidas`, com o histórico
   (data, oponente, resultado), e permite reabrir uma partida, copiar o PGN
   dela ou excluí-la — inclusive a partida em andamento, com confirmação na
   própria linha. Excluir a partida em andamento devolve o tabuleiro a uma
