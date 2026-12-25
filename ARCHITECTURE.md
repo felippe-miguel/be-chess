@@ -180,6 +180,10 @@ calibrados.
   conforme a navegação.
 - A tela atualiza a cada iteração completa a partir da profundidade 8. Essa
   leitura parcial fica separada das análises concluídas.
+- Na passada rápida, a memória da engine é limpa (`ucinewgame`) antes de cada
+  posição. Sem isso o resultado dependia da ordem da análise, e dois jogadores
+  viam rótulos diferentes em 20–36% dos lances da mesma partida. Custa de 5% a
+  28% de tempo. A leitura funda não limpa: ela não gera rótulo.
 - A posição exibida é analisada primeiro, por isso há buracos. A engine é
   reaproveitada e recebe `stop`.
 

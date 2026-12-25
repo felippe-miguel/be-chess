@@ -198,6 +198,9 @@ class WasmChessEngine implements ChessEngine {
     if (request.multiPv !== undefined) {
       this.transport.send(`setoption name MultiPV value ${request.multiPv}`);
     }
+    if (request.fresh === true) {
+      this.transport.send('ucinewgame');
+    }
     this.transport.send(`position fen ${request.fen}`);
     const goCommand = buildGoCommand(request);
 
