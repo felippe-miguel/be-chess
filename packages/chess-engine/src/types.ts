@@ -130,6 +130,11 @@ export interface BestMoveRequest {
   /** Quantas linhas pedir. Default 1. */
   readonly multiPv?: number;
   /**
+   * Esquece as buscas anteriores antes de comecar. Sem isso, o resultado depende
+   * das posicoes que a engine viu antes desta (ADR-030). Default `false`.
+   */
+  readonly fresh?: boolean;
+  /**
    * Chamado durante o aprofundamento iterativo, com o melhor resultado
    * acumulado ate aquele ponto (ADR-031). So dispara com todas as linhas do
    * MultiPV na mesma profundidade, para nunca entregar uma lista pela metade.

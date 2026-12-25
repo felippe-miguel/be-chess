@@ -27,7 +27,7 @@ const STATUS: Readonly<Record<Phase, string>> = {
 interface ExerciseViewProps {
   exercise: Exercise;
   title: string;
-  /** Chamado uma vez, com o resultado da primeira tentativa. */
+  /** Chamado uma vez: `true` so se acertar de primeira e sem dica. */
   onResult(solved: boolean): void;
   onNext(): void;
   /** Aparece depois de resolver ou desistir. */
@@ -47,6 +47,7 @@ export function ExerciseView({
   const [step, setStep] = useState(0);
   const [phase, setPhase] = useState<Phase>('solving');
   const [failed, setFailed] = useState(false);
+  const [hinted, setHinted] = useState(false);
   const recorded = useRef(false);
   const color = solverColor(exercise);
 
@@ -127,6 +128,8 @@ export function ExerciseView({
     if (from !== undefined && game.selectedSquare !== from) {
       game.selectSquare(from);
     }
+    record(false);
+    setHinted(true);
   }
 
   const done = phase === 'solved' || phase === 'revealed';
@@ -147,7 +150,9 @@ export function ExerciseView({
           <strong>
             {phase === 'solving' && failed
               ? 'Não foi esse. Tente de novo.'
-              : STATUS[phase]}
+              : phase === 'solved' && (failed || hinted)
+                ? 'Certo! Só conta como resolvido se acertar de primeira, sem dica.'
+                : STATUS[phase]}
           </strong>
         </p>
         <div className="choice-row">

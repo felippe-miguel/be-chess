@@ -180,6 +180,10 @@ calibrados.
   conforme a navegação.
 - A tela atualiza a cada iteração completa a partir da profundidade 8. Essa
   leitura parcial fica separada das análises concluídas.
+- Na passada rápida, a memória da engine é limpa (`ucinewgame`) antes de cada
+  posição. Sem isso o resultado dependia da ordem da análise, e dois jogadores
+  viam rótulos diferentes em 20–36% dos lances da mesma partida. Custa de 5% a
+  28% de tempo. A leitura funda não limpa: ela não gera rótulo.
 - A posição exibida é analisada primeiro, por isso há buracos. A engine é
   reaproveitada e recebe `stop`.
 
@@ -290,6 +294,10 @@ O treino sai das posições já salvas, com a classificação do review. As liç
 puzzles CC0 do Lichess, gerados por script e versionados em `public/puzzles.json`.
 A recomendação soma os tipos de erro que o coach encontrou, guardados no resumo da
 análise. No servidor fica só o progresso.
+
+A lista de erros é montada e filtrada no front, com as partidas em páginas: o banco
+não sabe o que foi erro (ADR-044). Uma tabela de erros exigiria carga inicial e
+reconciliar a cada reanálise; só vale se carregar as páginas ficar lento.
 
 ---
 

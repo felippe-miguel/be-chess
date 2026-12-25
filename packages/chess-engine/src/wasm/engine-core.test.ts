@@ -191,6 +191,28 @@ describe('createEngineFromTransport: bestMove', () => {
     expect(result.lines[0]?.score).toEqual({ type: 'cp', value: 20 });
   });
 
+  it('clears the engine memory before the position when asked for a fresh search', async () => {
+    const { transport, engine } = await initializedEngine();
+
+    const resultPromise = engine.bestMove({ fen: FEN, depth: 12, fresh: true });
+    await flush();
+    transport.emit('bestmove e2e4');
+    await resultPromise;
+
+    expect(transport.sent).toEqual(['ucinewgame', `position fen ${FEN}`, 'go depth 12']);
+  });
+
+  it('keeps the engine memory between searches by default', async () => {
+    const { transport, engine } = await initializedEngine();
+
+    const resultPromise = engine.bestMove({ fen: FEN, depth: 12 });
+    await flush();
+    transport.emit('bestmove e2e4');
+    await resultPromise;
+
+    expect(transport.sent).not.toContain('ucinewgame');
+  });
+
   it('resolves with bestMove null on "bestmove (none)" (terminal position)', async () => {
     const { transport, engine } = await initializedEngine();
 

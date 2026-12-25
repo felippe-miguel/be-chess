@@ -104,13 +104,17 @@ function toAnalysis(position: Position, reading: BestMoveResult): PositionAnalys
   };
 }
 
-/** Uma busca, com `onReading` a cada profundidade fechada a partir de `minDepth`. */
+/**
+ * Uma busca, com `onReading` a cada profundidade fechada a partir de `minDepth`.
+ * `fresh` faz o resultado depender so da posicao, nao da ordem das buscas.
+ */
 export async function measure(
   engine: ChessEngine,
   position: Position,
   depth: number,
   minDepth: number,
   onReading: (analysis: PositionAnalysis) => void,
+  fresh = false,
 ): Promise<PositionAnalysis> {
   const startedAt = performance.now();
   const elapsedMs = (): number => Math.round(performance.now() - startedAt);
@@ -127,6 +131,7 @@ export async function measure(
     // melhores lances da posicao exibida. Custa busca mais lenta (a engine poda
     // menos com MultiPV), nao busca a mais.
     multiPv: CANDIDATE_COUNT,
+    fresh,
     onUpdate: (partial) => {
       seen.complete = partial;
       if ((partial.lines[0]?.depth ?? 0) >= minDepth) {
@@ -491,6 +496,9 @@ export function useGameReview({
                 setPreview(reading);
               }
             },
+            // Dois jogadores comecam por posicoes diferentes, e os rotulos tem
+            // de sair iguais.
+            true,
           );
           if (runIdRef.current !== runId) {
             return;

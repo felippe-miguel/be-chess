@@ -10,7 +10,7 @@ import {
   type Lesson,
   type Track,
 } from './lessons.js';
-import { MistakeTraining } from './MistakeTraining.js';
+import { MistakesView } from './MistakesView.js';
 import {
   percentSolved,
   toProgress,
@@ -110,7 +110,7 @@ export function StudyView({ client, account, open, onOpen }: StudyViewProps) {
       {warning !== null ? <p className="history-row-error">{warning}</p> : null}
 
       {open === MISTAKES_ITEM ? (
-        <MistakeTraining
+        <MistakesView
           client={client}
           account={account}
           progress={progress}
@@ -127,10 +127,13 @@ export function StudyView({ client, account, open, onOpen }: StudyViewProps) {
       ) : (
         <>
           <div className="profile-card">
-            <h3>Treinar com os seus erros</h3>
-            <p>As posições das suas partidas analisadas em que havia algo melhor.</p>
+            <h3>Seus erros</h3>
+            <p>
+              As posições das suas partidas analisadas em que havia algo melhor, para
+              treinar até resolver.
+            </p>
             <button type="button" onClick={() => onOpen(MISTAKES_ITEM)}>
-              Treinar
+              Ver erros
             </button>
           </div>
 

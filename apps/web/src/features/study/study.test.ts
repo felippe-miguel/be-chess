@@ -8,7 +8,7 @@ import type { GameDto, TrainingGameDto } from '../../services/api.js';
 import type { PositionAnalysis } from '../review/reviewModel.js';
 import { isPlayable, judgeMove, solverColor, type Exercise } from './exercise.js';
 import { LESSONS } from './lessons.js';
-import { buildMistakeExercises } from './mistakes.js';
+import { buildMistakeExercises, listMistakes, moveNumberLabel } from './mistakes.js';
 import { percentSolved, unresolvedFirst, withAttempt } from './progress.js';
 import { fetchPuzzles, parsePuzzles } from './puzzles.js';
 import { recommendLessons } from './recommend.js';
@@ -207,6 +207,33 @@ describe('buildMistakeExercises', () => {
   it('na importada usa o meu nome', () => {
     const imported = training({ playerColor: null, whiteName: 'Ana' });
     expect(buildMistakeExercises([imported], ['Ana'])).toHaveLength(1);
+  });
+});
+
+describe('listMistakes', () => {
+  // Fora de ordem, como a importada, que chega pela data de importacao.
+  const mistakes = buildMistakeExercises(
+    [
+      training({ id: 'old', createdAt: '2026-01-01T00:00:00.000Z' }),
+      training({ id: 'new', createdAt: '2026-03-01T00:00:00.000Z' }),
+      training({ id: 'mid', createdAt: '2026-02-01T00:00:00.000Z' }),
+    ],
+    [],
+  );
+  let progress = withAttempt(new Map(), 'mistake:new:3', true, '2026-04-01');
+  progress = withAttempt(progress, 'mistake:old:3', false, '2026-04-01');
+  const ids = (filter: 'unresolved' | 'all') =>
+    listMistakes(mistakes, progress, filter).map((mistake) => mistake.gameId);
+
+  it('esconde os resolvidos ou traz todos, sempre do mais recente', () => {
+    expect(ids('unresolved')).toEqual(['mid', 'old']);
+    expect(ids('all')).toEqual(['new', 'mid', 'old']);
+  });
+
+  it('numera o lance de cada lado', () => {
+    const { review } = mistakes[0]!;
+    expect(moveNumberLabel(review)).toBe('2.');
+    expect(moveNumberLabel({ ...review, ply: 4, color: 'b' })).toBe('2...');
   });
 });
 
