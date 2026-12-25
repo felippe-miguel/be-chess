@@ -270,6 +270,7 @@ export function App() {
             <CompareView
               key={`${route.a}-${route.b}`}
               client={client}
+              viewerId={current.id}
               a={route.a}
               b={route.b}
               onOpenGame={(id) => openSavedGame(id, route.a)}
@@ -279,6 +280,7 @@ export function App() {
           return (
             <GamesHistoryView
               client={client}
+              account={current}
               onOpenGame={openSavedGame}
               onActiveGameDeleted={handleActiveGameDeleted}
             />

@@ -13,6 +13,7 @@ import { compareSides } from './comparison.js';
 
 interface CompareViewProps {
   client: ApiClient;
+  viewerId: string;
   a: string;
   b: string;
   onOpenGame(id: string): void;
@@ -24,7 +25,7 @@ interface Loaded {
   versus: GameDto[];
 }
 
-export function CompareView({ client, a, b, onOpenGame }: CompareViewProps) {
+export function CompareView({ client, viewerId, a, b, onOpenGame }: CompareViewProps) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<StatsFilter>('all');
@@ -105,7 +106,12 @@ export function CompareView({ client, a, b, onOpenGame }: CompareViewProps) {
               Vitórias, empates e derrotas de {names[0]}.
             </p>
             <OutcomeBars groups={[[score.total], score.byColor, score.bySpeed]} />
-            <GameList games={loaded.versus} onOpenGame={onOpenGame} />
+            <GameList
+              games={loaded.versus}
+              viewerId={viewerId}
+              owner={loaded.a.player}
+              onOpenGame={onOpenGame}
+            />
           </>
         )}
       </section>

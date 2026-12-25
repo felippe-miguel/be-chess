@@ -2,16 +2,20 @@
 import { useState } from 'react';
 
 import type { GameDto } from '../../services/api.js';
-import { GameSummary } from './GameSummary.js';
+import { GameRow } from './GameRow.js';
+import type { ListOwner } from './historyRows.js';
+import { IconButton } from './Icon.js';
 
 const PAGE = 10;
 
 interface GameListProps {
   games: readonly GameDto[];
+  viewerId: string;
+  owner: ListOwner;
   onOpenGame(id: string): void;
 }
 
-export function GameList({ games, onOpenGame }: GameListProps) {
+export function GameList({ games, viewerId, owner, onOpenGame }: GameListProps) {
   const [page, setPage] = useState(0);
   const pages = Math.max(1, Math.ceil(games.length / PAGE));
   const current = Math.min(page, pages - 1);
@@ -24,14 +28,9 @@ export function GameList({ games, onOpenGame }: GameListProps) {
     <>
       <ul className="history-list">
         {games.slice(current * PAGE, (current + 1) * PAGE).map((game) => (
-          <li key={game.id} className="history-row">
-            <div className="history-row-info">
-              <GameSummary game={game} />
-            </div>
-            <button type="button" onClick={() => onOpenGame(game.id)}>
-              Abrir
-            </button>
-          </li>
+          <GameRow key={game.id} game={game} viewerId={viewerId} owner={owner}>
+            <IconButton icon="eye" label="Abrir" onClick={() => onOpenGame(game.id)} />
+          </GameRow>
         ))}
       </ul>
       {pages > 1 ? (

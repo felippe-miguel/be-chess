@@ -26,7 +26,7 @@ export interface Stats {
   readonly byTimeControl: readonly Tally[];
 }
 
-type Outcome = 'wins' | 'draws' | 'losses';
+export type Outcome = 'wins' | 'draws' | 'losses';
 
 interface Played {
   readonly color: 'w' | 'b';
@@ -64,12 +64,16 @@ export function ownColor(game: GameDto, names: readonly string[]): 'w' | 'b' | n
   return isWhite ? 'w' : 'b';
 }
 
-function outcomeOf(game: GameDto, color: 'w' | 'b'): Outcome | null {
+/** O desfecho para quem jogou de `color`; sem lado conhecido, so o empate e certo. */
+export function outcomeOf(game: GameDto, color: 'w' | 'b' | null): Outcome | null {
   if (game.status !== 'finished' || game.result === null) {
     return null;
   }
   if (game.result === '1/2-1/2') {
     return 'draws';
+  }
+  if (color === null) {
+    return null;
   }
   return (game.result === '1-0') === (color === 'w') ? 'wins' : 'losses';
 }

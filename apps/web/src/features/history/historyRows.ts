@@ -13,8 +13,14 @@
  */
 import { findLevel } from '@chesslab/chess-engine';
 
-import type { GameDto, GameOutcomeDto } from '../../services/api.js';
+import type {
+  GameDto,
+  GameEndReasonDto,
+  GameOutcomeDto,
+  PlayerColor,
+} from '../../services/api.js';
 import { opponentName } from '../online/onlineSync.js';
+import { outcomeOf, ownColor, type Outcome } from '../stats/stats.js';
 
 /** "alice × bob" numa partida importada, ou null se o PGN nao trazia nomes. */
 export function describePlayers(
@@ -75,6 +81,18 @@ export function canDeleteGame(game: Pick<GameDto, 'opponentType' | 'status'>): b
   );
 }
 
+const END_REASONS: Readonly<Record<GameEndReasonDto, string>> = {
+  checkmate: 'xeque-mate',
+  resignation: 'desistência',
+  abandonment: 'abandono',
+  timeout: 'tempo',
+  agreement: 'acordo',
+  stalemate: 'afogamento',
+  insufficient_material: 'material insuficiente',
+  threefold_repetition: 'repetição tripla',
+  fifty_move_rule: 'regra dos 50 movimentos',
+};
+
 /** Texto em portugues do desfecho da partida. */
 export function describeResult(game: GameDto): string {
   if (game.status === 'waiting') {
@@ -92,31 +110,122 @@ export function describeResult(game: GameDto): string {
   if (game.resultReason === null) {
     return describeDeclaredResult(game.result);
   }
-  const winner = game.result === '1-0' ? 'brancas' : 'pretas';
-  switch (game.resultReason) {
-    case 'checkmate':
-      return `Vitória das ${winner} (xeque-mate)`;
-    case 'resignation':
-      return `Vitória das ${winner} (desistência)`;
-    case 'abandonment':
-      return `Vitória das ${winner} (abandono)`;
-    case 'timeout':
-      return game.result === '1/2-1/2'
-        ? 'Empate (tempo)'
-        : `Vitória das ${winner} (tempo)`;
-    case 'agreement':
-      return 'Empate (acordo)';
-    case 'stalemate':
-      return 'Empate (afogamento)';
-    case 'insufficient_material':
-      return 'Empate (material insuficiente)';
-    case 'threefold_repetition':
-      return 'Empate (repetição tripla)';
-    case 'fifty_move_rule':
-      return 'Empate (regra dos 50 movimentos)';
-    default:
-      return 'Finalizada';
+  return `${describeDeclaredResult(game.result)} (${END_REASONS[game.resultReason]})`;
+}
+
+export interface GameBadge {
+  readonly label: string;
+  readonly tone: 'live' | 'win' | 'draw' | 'loss';
+}
+
+const OUTCOME_BADGES: Readonly<Record<Outcome, GameBadge>> = {
+  wins: { label: 'Vitória', tone: 'win' },
+  draws: { label: 'Empate', tone: 'draw' },
+  losses: { label: 'Derrota', tone: 'loss' },
+};
+
+/** O jogador de quem e a lista: a propria conta ou o perfil visitado. */
+export interface ListOwner {
+  readonly name: string;
+  readonly avatarUrl: string | null;
+  /** Nomes dele nos PGN importados, para saber de que lado jogou. */
+  readonly importNames: readonly string[];
+}
+
+/**
+ * Quem fica embaixo no bloco: quem esta olhando, se jogou a partida; senao, o
+ * dono da lista. `null` quando nao se sabe o lado (hot-seat, ou importada sem um
+ * nome dele — ver `ownColor`).
+ */
+export function bottomColor(
+  game: GameDto,
+  viewerId: string,
+  names: readonly string[],
+): PlayerColor | null {
+  if (game.whitePlayer?.id === viewerId) {
+    return 'w';
   }
+  if (game.blackPlayer?.id === viewerId) {
+    return 'b';
+  }
+  return ownColor(game, names);
+}
+
+/**
+ * A etiqueta da linha, do ponto de vista de quem jogou de `color`. `null` quando
+ * nao ha o que dizer: partida em espera ou abandonada, ou vitoria sem lado
+ * conhecido.
+ */
+export function gameBadge(game: GameDto, color: PlayerColor | null): GameBadge | null {
+  if (game.status === 'in_progress') {
+    return { label: 'Em andamento', tone: 'live' };
+  }
+  const outcome = outcomeOf(game, color);
+  return outcome === null ? null : OUTCOME_BADGES[outcome];
+}
+
+export interface GameSide {
+  readonly name: string;
+  readonly elo: number | null;
+  readonly avatarUrl: string | null;
+}
+
+/** Quem jogou de `color`. `owner` so vem quando esse lado e o do dono da lista. */
+export function gameSide(
+  game: GameDto,
+  color: PlayerColor,
+  owner: Pick<ListOwner, 'name' | 'avatarUrl'> | null,
+): GameSide {
+  const isWhite = color === 'w';
+  if (game.opponentType === 'online') {
+    const player = isWhite ? game.whitePlayer : game.blackPlayer;
+    return {
+      name: player?.name ?? 'Adversário',
+      elo: null,
+      avatarUrl: player?.avatarUrl ?? null,
+    };
+  }
+  if (game.opponentType === 'engine' && owner === null) {
+    return { name: describeOpponent(game), elo: null, avatarUrl: null };
+  }
+  const sideName = isWhite ? 'Brancas' : 'Pretas';
+  return {
+    name: (isWhite ? game.whiteName : game.blackName) ?? owner?.name ?? sideName,
+    elo: isWhite ? game.whiteElo : game.blackElo,
+    avatarUrl: owner?.avatarUrl ?? null,
+  };
+}
+
+/** Lances completos, como se conta em xadrez: o das pretas nao soma outro. */
+export function moveCount(game: Pick<GameDto, 'initialFen' | 'currentFen'>): number {
+  // A FEN ja traz a vez e o numero do lance; a listagem nao manda os lances.
+  const plies = (fen: string) => {
+    const fields = fen.split(' ');
+    return 2 * Number(fields[5] ?? 1) + (fields[1] === 'b' ? 1 : 0);
+  };
+  return Math.ceil((plies(game.currentFen) - plies(game.initialFen)) / 2);
+}
+
+/**
+ * A linha de baixo dos jogadores: quantos lances e como acabou. Sem etiqueta, o
+ * desfecho vai por extenso, porque nada mais no bloco diz quem venceu.
+ */
+export function gameDetails(game: GameDto, hasBadge: boolean): string[] {
+  const details: string[] = [];
+  if (game.opponentType === 'human' && describePlayers(game) === null) {
+    details.push('Hot-seat');
+  }
+  const moves = moveCount(game);
+  if (moves > 0) {
+    details.push(`${String(moves)} ${moves === 1 ? 'lance' : 'lances'}`);
+  }
+  if (!hasBadge) {
+    details.push(describeResult(game));
+  } else if (game.resultReason !== null) {
+    const reason = END_REASONS[game.resultReason];
+    details.push(reason.charAt(0).toUpperCase() + reason.slice(1));
+  }
+  return details;
 }
 
 /**
@@ -138,4 +247,12 @@ export function formatPlayedAt(iso: string): string {
     dateStyle: 'short',
     timeStyle: 'short',
   }).format(date);
+}
+
+/** So a data, por extenso ("23 de dez. de 2026"). Entrada invalida devolve `''`. */
+export function formatPlayedOn(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? ''
+    : new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium' }).format(date);
 }

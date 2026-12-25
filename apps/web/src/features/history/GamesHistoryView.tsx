@@ -8,12 +8,14 @@
 import { useEffect, useState } from 'react';
 
 import { readActiveGameId } from '../../services/activeGame.js';
-import type { ApiClient, GameDto } from '../../services/api.js';
-import { GameSummary } from './GameSummary.js';
+import type { AccountDto, ApiClient, GameDto } from '../../services/api.js';
+import { GameRow } from './GameRow.js';
+import { IconButton } from './Icon.js';
 import { canDeleteGame, removeGameRow } from './historyRows.js';
 
 interface GamesHistoryViewProps {
   client: ApiClient;
+  account: AccountDto;
   onOpenGame(id: string): void;
   /**
    * Chamado quando a partida excluida era a partida ativa. O `App` limpa o
@@ -42,6 +44,7 @@ interface DeleteFeedback {
 
 export function GamesHistoryView({
   client,
+  account,
   onOpenGame,
   onActiveGameDeleted,
 }: GamesHistoryViewProps) {
@@ -149,80 +152,71 @@ export function GamesHistoryView({
 
       {state.status === 'loaded' && state.games.length > 0 ? (
         <ul className="history-list">
-          {state.games.map((game) => {
-            const isActive = game.id === activeGameId;
-            return (
-              <li
-                key={game.id}
-                className={isActive ? 'history-row history-row-active' : 'history-row'}
-              >
-                <div className="history-row-info">
-                  <GameSummary game={game} />
-                  {isActive ? (
-                    <span className="history-row-badge">Em andamento</span>
+          {state.games.map((game) => (
+            <GameRow
+              key={game.id}
+              game={game}
+              viewerId={account.id}
+              owner={account}
+              isActive={game.id === activeGameId}
+            >
+              {/* Avisos e "Excluir", que nem sempre existem, vem antes: assim
+                  "Abrir" e "Copiar PGN" nao saem do lugar. */}
+              {copyFeedback?.gameId === game.id ? (
+                <span className="pgn-feedback">{copyFeedback.text}</span>
+              ) : null}
+              {deleteFeedback?.gameId === game.id ? (
+                <span className="history-row-error">{deleteFeedback.text}</span>
+              ) : null}
+              {pendingDeleteId === game.id ? (
+                <span className="history-row-confirm">
+                  <button
+                    type="button"
+                    className="history-row-danger"
+                    disabled={deletingId === game.id}
+                    onClick={() => {
+                      void handleConfirmDelete(game);
+                    }}
+                  >
+                    Confirmar exclusão
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingId === game.id}
+                    onClick={handleCancelDelete}
+                  >
+                    Cancelar
+                  </button>
+                </span>
+              ) : (
+                <>
+                  {canDeleteGame(game) ? (
+                    <IconButton
+                      icon="trash"
+                      label="Excluir"
+                      className="history-row-danger"
+                      disabled={deletingId === game.id}
+                      onClick={() => handleRequestDelete(game.id)}
+                    />
                   ) : null}
-                </div>
-                <div className="history-row-actions">
-                  {pendingDeleteId === game.id ? (
-                    <span className="history-row-confirm">
-                      <button
-                        type="button"
-                        className="history-row-danger"
-                        disabled={deletingId === game.id}
-                        onClick={() => {
-                          void handleConfirmDelete(game);
-                        }}
-                      >
-                        Confirmar exclusão
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deletingId === game.id}
-                        onClick={handleCancelDelete}
-                      >
-                        Cancelar
-                      </button>
-                    </span>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        disabled={deletingId === game.id}
-                        onClick={() => onOpenGame(game.id)}
-                      >
-                        Abrir
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deletingId === game.id}
-                        onClick={() => {
-                          void handleCopyPgn(game.id);
-                        }}
-                      >
-                        Copiar PGN
-                      </button>
-                      {canDeleteGame(game) ? (
-                        <button
-                          type="button"
-                          className="history-row-danger"
-                          disabled={deletingId === game.id}
-                          onClick={() => handleRequestDelete(game.id)}
-                        >
-                          Excluir
-                        </button>
-                      ) : null}
-                    </>
-                  )}
-                  {copyFeedback?.gameId === game.id ? (
-                    <span className="pgn-feedback">{copyFeedback.text}</span>
-                  ) : null}
-                  {deleteFeedback?.gameId === game.id ? (
-                    <span className="history-row-error">{deleteFeedback.text}</span>
-                  ) : null}
-                </div>
-              </li>
-            );
-          })}
+                  <IconButton
+                    icon="eye"
+                    label="Abrir"
+                    disabled={deletingId === game.id}
+                    onClick={() => onOpenGame(game.id)}
+                  />
+                  <IconButton
+                    icon="copy"
+                    label="Copiar PGN"
+                    disabled={deletingId === game.id}
+                    onClick={() => {
+                      void handleCopyPgn(game.id);
+                    }}
+                  />
+                </>
+              )}
+            </GameRow>
+          ))}
         </ul>
       ) : null}
     </div>
