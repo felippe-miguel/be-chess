@@ -3,27 +3,26 @@ import { routeToHash, type Route } from './route.js';
 
 interface NavMenuProps {
   current: Route['name'];
-  signedIn: boolean;
 }
 
-export function NavMenu({ current, signedIn }: NavMenuProps) {
+export function NavMenu({ current }: NavMenuProps) {
   const items: readonly {
     route: Route;
     label: string;
     active: readonly Route['name'][];
   }[] = [
-    { route: { name: 'game' }, label: 'Jogar', active: ['game', 'online', 'invite'] },
+    { route: { name: 'home' }, label: 'Início', active: ['home', 'profile', 'signup'] },
+    {
+      route: { name: 'game', id: null },
+      label: 'Jogar',
+      active: ['game', 'newGame', 'online', 'invite'],
+    },
     { route: { name: 'history' }, label: 'Partidas', active: ['history', 'watch'] },
-    { route: { name: 'study' }, label: 'Estudos', active: ['study'] },
+    { route: { name: 'study', item: null }, label: 'Estudos', active: ['study'] },
     {
       route: { name: 'players' },
       label: 'Jogadores',
       active: ['players', 'player', 'compare'],
-    },
-    {
-      route: { name: 'profile' },
-      label: signedIn ? 'Perfil' : 'Entrar',
-      active: ['profile'],
     },
   ];
 

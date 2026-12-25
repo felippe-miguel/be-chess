@@ -52,6 +52,6 @@ describe('cadastro por convite', () => {
   it('tem as rotas de cadastro e de estudos', () => {
     expect(parseRoute('#/cadastro/abc')).toEqual({ name: 'signup', code: 'abc' });
     expect(routeToHash({ name: 'signup', code: 'abc' })).toBe('#/cadastro/abc');
-    expect(parseRoute('#/estudos')).toEqual({ name: 'study' });
+    expect(parseRoute('#/estudos')).toEqual({ name: 'study', item: null });
   });
 });

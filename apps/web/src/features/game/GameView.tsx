@@ -194,6 +194,10 @@ export interface GameViewProps {
   signedIn: boolean;
   accountId: string | null;
   onOpenOnline(id: string): void;
+  /** Abre em "Novo jogo"; `invite` ja escolhe convidar. */
+  setupFirst?: { invite: boolean };
+  /** A partida salva que esta no tabuleiro: retomada, criada ou importada. */
+  onGameOpened(id: string): void;
 }
 
 export function GameView({
@@ -203,6 +207,8 @@ export function GameView({
   signedIn,
   accountId,
   onOpenOnline,
+  setupFirst,
+  onGameOpened,
 }: GameViewProps) {
   const watching = watch !== undefined;
   const [watchError, setWatchError] = useState<string | null>(null);
@@ -215,7 +221,9 @@ export function GameView({
 
   // Aba aberta da barra lateral. Trocar de aba nao mexe em nada do jogo —
   // e so qual grupo de blocos esta na tela.
-  const [sideTab, setSideTab] = useState<SideTabId>(DEFAULT_SIDE_TAB);
+  const [sideTab, setSideTab] = useState<SideTabId>(
+    setupFirst === undefined ? DEFAULT_SIDE_TAB : 'new-game',
+  );
 
   // Preferencias gravadas (modo/lado/nivel da ultima partida) sao o estado
   // *inicial* destes tres estados — lidas uma unica vez, na primeira
@@ -238,7 +246,7 @@ export function GameView({
   // Regras da partida em andamento; `setup` e o rascunho da proxima (ADR-047).
   const [rules, setRules] = useState<GameRules>(() => readGameRules());
   const [setup, setSetup] = useState<GameSetup>(() => ({
-    mode: initialPreferences?.mode ?? 'hotseat',
+    mode: setupFirst?.invite ? 'online' : (initialPreferences?.mode ?? 'hotseat'),
     humanSide: initialPreferences?.humanSide ?? 'white',
     levelId: initialPreferences?.levelId ?? DEFAULT_LEVEL_ID,
     ...choiceForTimeControl(null),
@@ -288,6 +296,12 @@ export function GameView({
   });
   const persistenceRef = useRef(persistence);
   persistenceRef.current = persistence;
+
+  useEffect(() => {
+    if (persistence.gameId !== null) {
+      onGameOpened(persistence.gameId);
+    }
+  }, [persistence.gameId]);
 
   // Fim que so o servidor conhece: tempo, desistencia, acordo, abandono ou o
   // resultado declarado num PGN importado. A posicao ainda tem lances, mas a
@@ -586,7 +600,8 @@ export function GameView({
         setSetup((current) => ({
           ...current,
           ...readGameRules(),
-          mode: resumedMode,
+          // O convite pedido no endereco vence o modo da partida retomada.
+          mode: current.mode === 'online' ? current.mode : resumedMode,
           humanSide:
             playerColor === null
               ? current.humanSide
@@ -858,14 +873,13 @@ export function GameView({
         ? { cpWhitePov: trunkBar.cpWhitePov, isStale: true }
         : { cpWhitePov: branchAnalysis.cpWhitePov, isStale: false };
 
-  // Na aba de review a barra lateral vira DUAS colunas: a de sempre, com
-  // status, navegacao e lances, e uma so para o review. Sem isso o bloco de
-  // review empurra a navegacao para baixo da dobra, e ou se ve uma ou o
-  // tabuleiro (ADR-022).
+  // O review tem coluna propria, a direita das de sempre: no mesmo bloco ele
+  // empurraria a navegacao para baixo da dobra (ADR-022). O lugar dela fica
+  // reservado no CSS, para nada se mover quando ela aparece.
   const hasReviewColumn = activeTab === 'review';
 
   return (
-    <div className={hasReviewColumn ? 'game-view game-view-wide' : 'game-view'}>
+    <div className="game-view">
       <div className="board-column">
         <EvalBar
           cpWhitePov={reviewUnlocked ? evalBar.cpWhitePov : null}

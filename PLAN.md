@@ -8,14 +8,15 @@ ser o código.
 
 # 1. O que existe
 
-Jogo local, contra o Stockfish e online por convite, com relógio, revanche e empate
+Home com atalhos; jogo local, contra o Stockfish e online por convite, com relógio, revanche e empate
 por acordo; importação e exportação de PGN; review no navegador com classificação,
 coach e uma análise por jogador; perfis públicos, filtros por origem, comparação,
 rating e ranking; temas; ala de estudos; e os arquivos de deploy para a nuvem.
 
 # 2. Próximos passos
 
-- [ ] Conferir na tela as etapas M12 a M16 (código pronto e testado)
+- [ ] Conferir na tela a home, as colunas fixas do jogo e as etapas M12 a M16
+      (código pronto e testado)
 - [ ] Atualizar o homelab, com backup antes: há três migrations novas
 - [ ] Escolher o provedor da VM, conferindo os limites do plano gratuito na hora
 - [ ] Primeiro deploy, seguindo `infrastructure/deploy/README.md`, e lá conferir:

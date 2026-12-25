@@ -1,9 +1,15 @@
-/** A ala de estudos (`#/estudos`): recomendado, licoes e treino com os erros. */
+/** A ala de estudos (`#/estudos/:item`): recomendado, licoes e treino com os erros. */
 import { useEffect, useState } from 'react';
 
 import type { AccountDto, ApiClient, GameDto } from '../../services/api.js';
 import { LessonView } from './LessonView.js';
-import { LESSONS, TRACK_LABELS, type Lesson, type Track } from './lessons.js';
+import {
+  LESSONS,
+  MISTAKES_ITEM,
+  TRACK_LABELS,
+  type Lesson,
+  type Track,
+} from './lessons.js';
 import { MistakeTraining } from './MistakeTraining.js';
 import {
   percentSolved,
@@ -20,11 +26,12 @@ const RECOMMENDED = 3;
 interface StudyViewProps {
   client: ApiClient;
   account: AccountDto;
+  /** `null` e o indice; senao `MISTAKES_ITEM` ou o id de uma licao. */
+  open: string | null;
+  onOpen(item: string | null): void;
 }
 
-export function StudyView({ client, account }: StudyViewProps) {
-  /** `null` e o indice; senao `mistakes` ou o id de uma licao. */
-  const [open, setOpen] = useState<string | null>(null);
+export function StudyView({ client, account, open, onOpen }: StudyViewProps) {
   const [puzzles, setPuzzles] = useState<PuzzleSet | null | undefined>(undefined);
   const [progress, setProgress] = useState<StudyProgress | null>(null);
   const [recent, setRecent] = useState<readonly GameDto[] | null>(null);
@@ -78,7 +85,7 @@ export function StudyView({ client, account }: StudyViewProps) {
         key={entry.id}
         type="button"
         className="study-item"
-        onClick={() => setOpen(entry.id)}
+        onClick={() => onOpen(entry.id)}
       >
         <span>
           {entry.title}
@@ -94,7 +101,7 @@ export function StudyView({ client, account }: StudyViewProps) {
       <header className="history-header">
         <h2>Estudos</h2>
         {open === null ? null : (
-          <button type="button" onClick={() => setOpen(null)}>
+          <button type="button" onClick={() => onOpen(null)}>
             Todos os estudos
           </button>
         )}
@@ -102,7 +109,7 @@ export function StudyView({ client, account }: StudyViewProps) {
 
       {warning !== null ? <p className="history-row-error">{warning}</p> : null}
 
-      {open === 'mistakes' ? (
+      {open === MISTAKES_ITEM ? (
         <MistakeTraining
           client={client}
           account={account}
@@ -122,7 +129,7 @@ export function StudyView({ client, account }: StudyViewProps) {
           <div className="profile-card">
             <h3>Treinar com os seus erros</h3>
             <p>As posições das suas partidas analisadas em que havia algo melhor.</p>
-            <button type="button" onClick={() => setOpen('mistakes')}>
+            <button type="button" onClick={() => onOpen(MISTAKES_ITEM)}>
               Treinar
             </button>
           </div>

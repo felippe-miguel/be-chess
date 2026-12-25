@@ -65,6 +65,10 @@ Armadilha: o `try_files ... /index.html` do nginx devolve `index.html` com statu
 Um módulo pequeno sobre `hashchange`. Trocar por um router fica contido nele se as
 telas passarem a ter muito estado próprio.
 
+`#/` é a home. A partida salva no tabuleiro tem endereço, `#/partida/<id>`;
+`#/partida` retoma a ativa, e é onde se joga sem conta. A online segue em
+`#/jogo/<id>`: abrir o id dela em `#/partida` redireciona.
+
 ---
 
 # Partidas e servidor
@@ -215,9 +219,10 @@ anterior apontaria casas que já mudaram). No hover do resumo, desenha-se o lanc
 apontado. O `squareRenderer` substitui a casa inteira, então precisa reaplicar os
 `squareStyles`.
 
-## ADR-022 — Na aba de review a lateral tem duas colunas
+## ADR-022 — O review tem coluna própria, à direita
 
-Sobra largura e falta altura.
+Sobra largura e falta altura. O lugar da coluna fica sempre reservado, para o
+tabuleiro e a lateral não se moverem quando ela abre ou fecha.
 
 ## ADR-036, ADR-040 e ADR-041 — O coach não inventa motivo
 

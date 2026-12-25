@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 
 import type { AccountDto, ApiClient, RegistrationMode } from '../../services/api.js';
+import { routeToHash } from '../navigation/route.js';
 import { AppearancePicker } from '../theme/AppearancePicker.js';
 import { authErrorMessage } from './signup.js';
 
@@ -72,7 +73,11 @@ export function AccountView({
       </header>
 
       <form className="account-card" onSubmit={handleSubmit}>
-        <p>Sem conta dá para jogar, mas não salvar partidas nem jogar online.</p>
+        <p>
+          Sem conta dá para{' '}
+          <a href={routeToHash({ name: 'game', id: null })}>jogar neste navegador</a>, mas
+          não salvar partidas nem jogar online.
+        </p>
         <label>
           E-mail
           <input

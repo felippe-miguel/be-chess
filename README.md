@@ -159,6 +159,8 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
 
 ### Como jogar
 
+- **Início** (`#/`): partidas em andamento, últimas partidas, resumo das
+  estatísticas, próximo treino e sugestões de adversário. O perfil abre daqui.
 - **Mover peças**: arrastar e soltar, ou clicar na peça e depois na casa de
   destino (ambos usam a mesma validação de lances legais).
 - **Promoção de peão**: ao mover um peão para a última fileira, um diálogo
@@ -211,7 +213,7 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
 - **Estudos** (`#/estudos`): treino com os seus erros, lições e recomendação pelos
   erros mais frequentes das partidas analisadas.
 - **Jogadores** (`#/jogadores`): busca, ranking e comparação entre dois jogadores.
-- **Conta**: "Entrar", no menu, abre a tela para entrar ou
+- **Conta**: sem sessão, "Início" mostra a tela para entrar ou
   criar uma conta com e-mail e senha (ADR-039). Criar a conta leva junto as
   partidas que este navegador salvou antes de as contas existirem.
 - **Partida salva automaticamente**: com a conta aberta, cada lance é

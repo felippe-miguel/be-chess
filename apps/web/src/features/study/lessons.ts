@@ -28,6 +28,9 @@ export interface Lesson {
   readonly kinds: readonly MistakeKind[];
 }
 
+/** O treino com os proprios erros, no lugar do id de uma licao. */
+export const MISTAKES_ITEM = 'meus-erros';
+
 export const LESSONS: readonly Lesson[] = [
   {
     id: 'mate-em-1',

@@ -22,7 +22,7 @@ import { MoveQuality } from './MoveQuality.js';
 import { OutcomeBars } from './OutcomeBars.js';
 import { TrendChart } from './TrendChart.js';
 
-const percent = (value: number | null) =>
+export const percent = (value: number | null) =>
   value === null ? '—' : `${String(Math.round(value))}%`;
 
 interface PlayerStatsProps {

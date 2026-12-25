@@ -62,6 +62,11 @@ a {
   box-sizing: border-box;
 }
 
+/* A barra de rolagem que aparece com o review nao pode deslocar o tabuleiro. */
+html {
+  scrollbar-gutter: stable;
+}
+
 html,
 body {
   margin: 0;
@@ -133,64 +138,39 @@ h3 {
 
 /* Layout */
 
+/* Tabuleiro, lateral e review, da esquerda para a direita. A coluna do review
+   so existe na aba dele, mas o lugar e sempre reservado: abrir e fechar nao
+   move nem redimensiona as outras duas (ADR-022). Por isso nenhuma largura
+   aqui depende de quantas colunas estao na tela.
+   Teto: 950 (tabuleiro) + 420 + 420 (laterais) + 2 gaps + padding. */
 .game-view {
+  /* O que as laterais e os gaps tomam do tabuleiro: 2 x (300px + 1.5rem). */
+  --side-reserve: 648px;
+  /* 70px: barra de vantagem, icones e os dois gaps. O teto de 950px so manda
+     em monitor muito alto; em tela normal decide a altura disponivel. */
+  --board-width: max(
+    320px,
+    min(var(--board-max-size) + 70px, 950px, 100% - var(--side-reserve))
+  );
+  --side-width: clamp(300px, (100% - var(--board-width) - 3rem) / 2, 420px);
   display: flex;
   flex-wrap: wrap;
   gap: 1.5rem;
   align-items: flex-start;
-  justify-content: center;
   padding: 1.5rem;
-  max-width: 1400px;
+  max-width: 1886px;
   margin: 0 auto;
 }
 
-/* Aba de review: cabe uma terceira coluna, entao o teto sobe para
-   880 (tabuleiro) + 420 + 420 (duas laterais) + 2 gaps. Em tela que nao
-   comporte isso, o `flex-wrap` do `.game-view` desce a coluna de review
-   sozinha — e o pior caso vira o layout de antes, nao um layout quebrado. */
-.game-view-wide {
-  max-width: 1792px;
-}
-
-/* A conta de largura mora na COLUNA (barra de vantagem + tabuleiro), nao no
-   tabuleiro: e a coluna que e filha da linha do `.game-view`, entao e o
-   tamanho dela que tem de caber na tela. O tabuleiro ocupa o que sobra dela
-   e continua quadrado via `aspect-ratio`. */
+/* A largura mora na COLUNA (barra de vantagem + tabuleiro), nao no tabuleiro:
+   ele ocupa o que sobra dela e continua quadrado via `aspect-ratio`. Nao
+   cresce, senao a largura extra viraria altura e a pagina passaria da tela. */
 .board-column {
-  /* `flex: 0 1 auto` e deliberado: com `flex-grow: 1` a coluna esticava para
-     toda a largura livre da linha — a largura do flex vence a `width`
-     declarada — e o `aspect-ratio: 1` do tabuleiro transformava essa largura
-     extra em altura, deixando a pagina mais alta que a tela em monitor
-     largo. */
-  flex: 0 1 auto;
+  flex: none;
   display: flex;
   align-items: stretch;
   gap: 0.5rem;
-  /* O teto de 880px quase nunca manda: em tela normal quem decide e a altura
-     disponivel (`--board-max-size`). Ele existe so para monitor muito alto,
-     onde um tabuleiro de 1200px seria desconfortavel. */
-  /* 70px: barra de vantagem, icones e os dois gaps. */
-  width: min(calc(var(--board-max-size) + 70px), 950px);
-  min-width: 320px;
-  /* Reserva a largura minima da barra lateral (300px) mais o gap (1.5rem).
-     Sem isto, numa janela estreita e alta o tabuleiro ficaria largo demais
-     para a linha, a barra lateral quebraria para baixo dele e a rolagem
-     voltaria — pelo caminho oposto ao que o `--board-max-size` evita. */
-  max-width: calc(100% - 324px);
-}
-
-/* Com duas colunas laterais a reserva dobra, senao o tabuleiro ocupa a
-   largura que a segunda coluna precisaria e ela quebra para baixo mesmo
-   havendo espaco. */
-.game-view-wide .board-column {
-  max-width: calc(100% - 648px);
-}
-
-/* A coluna do review nao tem o `flex-grow` da lateral comum: ela leva um
-   bloco so, e esticar faria o painel crescer enquanto a primeira coluna
-   encolhia. */
-.side-panel-review {
-  flex: 0 1 420px;
+  width: var(--board-width);
 }
 
 .board-stack {
@@ -387,38 +367,37 @@ h3 {
 }
 
 .side-panel {
-  flex: 1 1 340px;
-  min-width: 300px;
-  max-width: 420px;
+  flex: none;
+  width: var(--side-width);
   display: flex;
   flex-direction: column;
   gap: 1rem;
 }
 
+/* Nao cabem tres colunas: o review vai para baixo das outras duas. */
+@media (max-width: 1200px) {
+  .game-view {
+    --side-reserve: 324px;
+    --side-width: clamp(300px, 100% - var(--board-width) - 1.5rem, 420px);
+  }
+
+  .side-panel-review {
+    width: 100%;
+  }
+}
+
 @media (max-width: 900px) {
   .game-view {
+    /* Empilhado a pagina rola de qualquer jeito: manda a largura. */
+    --board-width: min(100%, 90dvh);
+    --side-width: min(100%, 640px);
     flex-direction: column;
     align-items: center;
     padding: 1rem;
   }
 
-  .board-column {
-    /* Em coluna, o tabuleiro e a barra lateral empilham e a pagina rola de
-       qualquer jeito; aqui manda a largura — e nao ha barra lateral ao lado
-       para reservar espaco. */
-    width: min(90vw, 90dvh);
-    max-width: 100%;
-  }
-
-  .side-panel {
-    width: 100%;
-    max-width: 640px;
-  }
-
-  /* Empilhado, o eixo principal e vertical: o `flex-basis: 420px` da coluna
-     de review viraria ALTURA minima do bloco. */
   .side-panel-review {
-    flex: 0 1 auto;
+    width: var(--side-width);
   }
 }
 
@@ -782,6 +761,29 @@ h3 {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 0.5rem;
+}
+
+/* Inicio: dois blocos por linha quando cabem. */
+
+.home-view {
+  max-width: 1100px;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.button-link-primary {
+  background: var(--color-accent-strong);
+  border-color: var(--color-accent-strong);
+  font-weight: 700;
+}
+
+.study-item.button-link small {
+  margin-top: 0.15rem;
 }
 
 /* Historico de partidas */
@@ -1952,6 +1954,7 @@ h3 {
 
 /* O exercicio ja traz o proprio respiro. */
 .study-view .game-view {
+  --side-reserve: 324px;
   width: 100%;
   padding: 0;
 }

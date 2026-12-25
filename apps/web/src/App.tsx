@@ -10,6 +10,7 @@ import { GamesHistoryView } from './features/history/GamesHistoryView.js';
 import { ProfileView } from './features/profile/ProfileView.js';
 import { CompareView } from './features/players/CompareView.js';
 import { PlayersView } from './features/players/PlayersView.js';
+import { HomeView } from './features/home/HomeView.js';
 import { NavMenu } from './features/navigation/NavMenu.js';
 import { useHashRoute } from './features/navigation/useHashRoute.js';
 import { GameView } from './features/game/GameView.js';
@@ -37,15 +38,14 @@ export function App() {
 
   const { route, navigate } = useHashRoute();
 
-  // Incrementada toda vez que uma partida salva precisa ser carregada no
-  // `GameView` ja montado. O efeito de boot do `GameView` que chama
-  // `resumeActiveGame()` roda uma unica vez por montagem (ver GameView.tsx);
-  // trocar a `key` forca o React a desmontar e remontar o componente, o que
-  // dispara aquele boot de novo para a partida que acabamos de marcar como
-  // ativa. Sem isso, abrir uma partida salva com o `GameView` ja na tela nao
-  // teria nenhum efeito visivel. Nao e um acidente — e o mecanismo por tras
-  // de `openSavedGame`.
+  // Trocar a `key` remonta o `GameView`, e o boot dele carrega a partida
+  // marcada como ativa: e assim que uma partida salva e aberta.
   const [gameViewKey, setGameViewKey] = useState(0);
+  // A partida que o `GameView` tem no tabuleiro. Rota com outro id quer dizer
+  // que ela ainda precisa ser aberta.
+  const [boardGameId, setBoardGameId] = useState<string | null>(null);
+  const needsOpening =
+    route.name === 'game' && route.id !== null && route.id !== boardGameId;
 
   // `undefined` enquanto a sessao e consultada: o boot do `GameView` precisa
   // saber se ha conta antes de decidir o que retomar.
@@ -95,19 +95,23 @@ export function App() {
   function openOnlineGame(id: string): void {
     // Saindo de um endereco de passagem, o "voltar" nao deve cair nele.
     // Tambem de uma online para a revanche: voltar a antiga so traria de novo.
-    const replace =
-      route.name === 'savedGame' || route.name === 'invite' || route.name === 'online';
+    const replace = needsOpening || route.name === 'invite' || route.name === 'online';
     navigate({ name: 'online', id }, { replace });
   }
 
   // Online nao terminada vai para a tela propria e nao toca na partida ativa,
   // para a partida local continuar retomavel. Partida de outros tambem nao.
   function openSavedGame(id: string, from: string | null = null): void {
-    const replace = route.name === 'savedGame' || route.name === 'online';
+    const replace = needsOpening || route.name === 'online';
+    const askedFrom = window.location.hash;
     void client
       .findGame(id)
       .catch(() => undefined)
       .then((found) => {
+        // Quem ja foi para outra tela nao e puxado de volta.
+        if (window.location.hash !== askedFrom) {
+          return;
+        }
         if (found === null || found?.game.viewerRole === 'spectator') {
           navigate({ name: 'watch', id, from }, { replace });
           return;
@@ -117,24 +121,40 @@ export function App() {
           return;
         }
         writeActiveGameId(id);
-        navigate({ name: 'game' }, { replace: route.name === 'savedGame' });
+        navigate({ name: 'game', id }, { replace: needsOpening });
+        setBoardGameId(id);
         setGameViewKey((value) => value + 1);
       });
   }
 
-  // Trata o caso de a rota `savedGame` chegar direto pela URL (o usuario
-  // colou `#/partidas/<id>`): mesmo tratamento de `openSavedGame` — grava o
-  // id como ativo, troca a rota para `game` e remonta o `GameView`.
+  // O endereco acompanha a partida do tabuleiro. Partida nova entra no
+  // historico do navegador; a retomada so completa o endereco sem id.
+  function handleGameOpened(id: string): void {
+    setBoardGameId(id);
+    navigate(
+      { name: 'game', id },
+      { replace: route.name !== 'game' || route.id === null },
+    );
+  }
+
+  const signedIn = Boolean(account);
   useEffect(() => {
-    if (route.name === 'savedGame') {
-      openSavedGame(route.id);
+    if (route.name === 'game' && route.id !== null) {
+      if (needsOpening && signedIn) {
+        openSavedGame(route.id);
+      }
+    } else if (route.name === 'game' && boardGameId !== null) {
+      // "Jogar" clicado com a partida ja na tela.
+      navigate({ name: 'game', id: boardGameId }, { replace: true });
+    } else if (route.name !== 'game' && route.name !== 'newGame') {
+      setBoardGameId(null);
     }
-  }, [route]);
+  }, [route, signedIn]);
 
   // Quem ja tem conta nao precisa do link de cadastro.
   useEffect(() => {
     if (route.name === 'signup' && account) {
-      navigate({ name: 'game' }, { replace: true });
+      navigate({ name: 'home' }, { replace: true });
     }
   }, [route, account]);
 
@@ -151,14 +171,16 @@ export function App() {
     setGameViewKey((value) => value + 1);
   }
 
-  if (account === undefined || route.name === 'savedGame') {
+  if (account === undefined || (needsOpening && signedIn)) {
     return <p className="history-empty">Carregando...</p>;
   }
 
   function screen(current: AccountDto | null): ReactNode {
     // Fora o jogo local, tudo e da conta: sem ela, cai na tela de entrar. O
     // endereco fica, entao o convite reaparece depois do login.
-    if (route.name !== 'game' && current === null) {
+    const playsWithoutAccount =
+      (route.name === 'game' && route.id === null) || route.name === 'newGame';
+    if (!playsWithoutAccount && current === null) {
       return (
         <AccountView
           client={client}
@@ -168,7 +190,7 @@ export function App() {
             // Navegar antes da conta deixaria o jogo montar sem sessao.
             void signIn(signedIn).then(() => {
               if (route.name === 'profile') {
-                navigate({ name: 'game' });
+                navigate({ name: 'home' });
               }
             });
           }}
@@ -178,6 +200,10 @@ export function App() {
 
     if (current !== null) {
       switch (route.name) {
+        case 'home':
+          return (
+            <HomeView client={client} account={current} onOpenGame={openSavedGame} />
+          );
         case 'invite':
           return (
             <InviteView
@@ -210,7 +236,7 @@ export function App() {
                 onSignedOut: () => {
                   clearActiveGameId();
                   setAccount(null);
-                  navigate({ name: 'game' });
+                  navigate({ name: 'home' });
                 },
               }}
               onOpenGame={(id) => openSavedGame(id, current.id)}
@@ -227,7 +253,16 @@ export function App() {
             />
           );
         case 'study':
-          return <StudyView client={client} account={current} />;
+          return (
+            <StudyView
+              client={client}
+              account={current}
+              open={route.item}
+              onOpen={(item) => {
+                navigate({ name: 'study', item });
+              }}
+            />
+          );
         case 'players':
           return <PlayersView client={client} />;
         case 'compare':
@@ -262,6 +297,8 @@ export function App() {
         accountId={current?.id ?? null}
         onOpenOnline={openOnlineGame}
         onSignIn={openProfile}
+        onGameOpened={handleGameOpened}
+        {...(route.name === 'newGame' ? { setupFirst: { invite: route.invite } } : {})}
         {...(watch === null ? {} : { watch: { id: watch.id, from: watch.from } })}
       />
     );
@@ -269,7 +306,7 @@ export function App() {
 
   return (
     <ThemeContext.Provider value={{ ...appearance, change: changeAppearance }}>
-      <NavMenu current={route.name} signedIn={account !== null} />
+      <NavMenu current={route.name} />
       {screen(account)}
     </ThemeContext.Provider>
   );

@@ -5,16 +5,20 @@
  */
 
 export type Route =
-  | { name: 'game' }
+  | { name: 'home' }
+  /** `null` retoma a partida ativa; sem conta, a partida nunca tem id. */
+  | { name: 'game'; id: string | null }
+  /** Tela de jogo aberta na aba "Novo jogo". */
+  | { name: 'newGame'; invite: boolean }
   | { name: 'history' }
   | { name: 'profile' }
-  | { name: 'savedGame'; id: string }
   | { name: 'online'; id: string }
   | { name: 'invite'; code: string }
   /** Partida encerrada de outros; `from` e o perfil de onde se veio. */
   | { name: 'watch'; id: string; from: string | null }
   | { name: 'players' }
-  | { name: 'study' }
+  /** `item` e o estudo aberto; `null` e o indice. */
+  | { name: 'study'; item: string | null }
   /** Link de convite de cadastro. */
   | { name: 'signup'; code: string }
   | { name: 'player'; id: string }
@@ -22,7 +26,7 @@ export type Route =
 
 /**
  * Interpreta `location.hash`. Aceita com ou sem `#` inicial, com ou sem `/`
- * final, e hash vazia. Qualquer hash desconhecida cai na tela de jogo, em
+ * final, e hash vazia. Qualquer hash desconhecida cai no inicio, em
  * vez de travar a navegacao.
  */
 export function parseRoute(hash: string): Route {
@@ -34,7 +38,13 @@ export function parseRoute(hash: string): Route {
     .filter((segment) => segment.length > 0);
 
   if (segments.length === 0) {
-    return { name: 'game' };
+    return { name: 'home' };
+  }
+  if (segments[0] === 'partida' && segments[1] === 'nova') {
+    return { name: 'newGame', invite: segments[2] === 'convite' };
+  }
+  if (segments.length === 1 && segments[0] === 'partida') {
+    return { name: 'game', id: null };
   }
   // `conta` e `estatisticas` eram telas proprias: links antigos caem no perfil.
   if (
@@ -46,8 +56,9 @@ export function parseRoute(hash: string): Route {
   if (segments.length === 1 && segments[0] === 'partidas') {
     return { name: 'history' };
   }
-  if (segments.length === 2 && segments[0] === 'partidas') {
-    return { name: 'savedGame', id: decodeURIComponent(segments[1] ?? '') };
+  // `partidas/<id>` e o endereco antigo.
+  if (segments.length === 2 && ['partida', 'partidas'].includes(segments[0] ?? '')) {
+    return { name: 'game', id: decodeURIComponent(segments[1] ?? '') };
   }
   if (segments.length === 2 && segments[0] === 'jogo') {
     return { name: 'online', id: decodeURIComponent(segments[1] ?? '') };
@@ -55,8 +66,9 @@ export function parseRoute(hash: string): Route {
   if (segments.length === 2 && segments[0] === 'convite') {
     return { name: 'invite', code: decodeURIComponent(segments[1] ?? '') };
   }
-  if (segments.length === 1 && segments[0] === 'estudos') {
-    return { name: 'study' };
+  if ((segments.length === 1 || segments.length === 2) && segments[0] === 'estudos') {
+    const item = segments[1];
+    return { name: 'study', item: item === undefined ? null : decodeURIComponent(item) };
   }
   if (segments.length === 2 && segments[0] === 'cadastro') {
     return { name: 'signup', code: decodeURIComponent(segments[1] ?? '') };
@@ -82,20 +94,24 @@ export function parseRoute(hash: string): Route {
       b: decodeURIComponent(segments[2] ?? ''),
     };
   }
-  return { name: 'game' };
+  return { name: 'home' };
 }
 
 /** Hash canonica de uma rota, incluindo o `#`. */
 export function routeToHash(route: Route): string {
   switch (route.name) {
-    case 'game':
+    case 'home':
       return '#/';
+    case 'game':
+      return route.id === null
+        ? '#/partida'
+        : `#/partida/${encodeURIComponent(route.id)}`;
+    case 'newGame':
+      return route.invite ? '#/partida/nova/convite' : '#/partida/nova';
     case 'history':
       return '#/partidas';
     case 'profile':
       return '#/perfil';
-    case 'savedGame':
-      return `#/partidas/${encodeURIComponent(route.id)}`;
     case 'online':
       return `#/jogo/${encodeURIComponent(route.id)}`;
     case 'invite':
@@ -105,7 +121,9 @@ export function routeToHash(route: Route): string {
       return `#/ver/${encodeURIComponent(route.id)}${from}`;
     }
     case 'study':
-      return '#/estudos';
+      return route.item === null
+        ? '#/estudos'
+        : `#/estudos/${encodeURIComponent(route.item)}`;
     case 'signup':
       return `#/cadastro/${encodeURIComponent(route.code)}`;
     case 'players':
