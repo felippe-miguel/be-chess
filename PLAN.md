@@ -15,8 +15,8 @@ rating e ranking; temas; ala de estudos; e os arquivos de deploy para a nuvem.
 
 # 2. Próximos passos
 
-- [ ] Conferir na tela a home, as colunas fixas do jogo e as etapas M12 a M16
-      (código pronto e testado)
+- [ ] Conferir na tela a home, as colunas fixas do jogo, a lista de erros e as
+      etapas M12 a M16 (código pronto e testado)
 - [ ] Atualizar o homelab, com backup antes: há três migrations novas
 - [ ] Escolher o provedor da VM, conferindo os limites do plano gratuito na hora
 - [ ] Primeiro deploy, seguindo `infrastructure/deploy/README.md`, e lá conferir:

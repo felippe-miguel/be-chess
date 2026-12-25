@@ -21,6 +21,7 @@ import {
 } from '../review/reviewModel.js';
 import { ownColor } from '../stats/stats.js';
 import type { Exercise } from './exercise.js';
+import { isSolved, type StudyProgress } from './progress.js';
 
 const TRAINED: ReadonlySet<MoveClassification> = new Set(['mistake', 'blunder', 'miss']);
 
@@ -29,6 +30,24 @@ export interface MistakeExercise extends Exercise {
   readonly playedAt: string;
   readonly review: MoveReview;
   readonly analyses: readonly PositionAnalysis[];
+}
+
+export type MistakeFilter = 'unresolved' | 'all';
+
+/** Os erros do filtro, da partida mais recente para a mais antiga. */
+export function listMistakes(
+  mistakes: readonly MistakeExercise[],
+  progress: StudyProgress,
+  filter: MistakeFilter,
+): MistakeExercise[] {
+  return mistakes
+    .filter(({ itemId }) => filter === 'all' || !isSolved(progress, itemId))
+    .sort((a, b) => Date.parse(b.playedAt) - Date.parse(a.playedAt));
+}
+
+/** "12." nas brancas, "12..." nas pretas. */
+export function moveNumberLabel({ ply, color }: MoveReview): string {
+  return `${Math.ceil(ply / 2)}${color === 'w' ? '.' : '...'}`;
 }
 
 /** O melhor lance e os candidatos que perdem quase nada em relacao a ele. */

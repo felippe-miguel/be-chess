@@ -210,8 +210,10 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   entra com a própria conta. Só os dois veem a partida até ela terminar. Sem
   desfazer nem review durante o jogo. Para testar sozinho, use uma janela anônima
   com outra conta.
-- **Estudos** (`#/estudos`): treino com os seus erros, lições e recomendação pelos
-  erros mais frequentes das partidas analisadas.
+- **Estudos** (`#/estudos`): lista dos seus erros, com filtro de não resolvidos ou
+  todos, treino a partir dela, lições e recomendação pelos erros mais frequentes das
+  partidas analisadas. Um exercício só conta como resolvido se você acertar de
+  primeira, sem dica.
 - **Jogadores** (`#/jogadores`): busca, ranking e comparação entre dois jogadores.
 - **Conta**: sem sessão, "Início" mostra a tela para entrar ou
   criar uma conta com e-mail e senha (ADR-039). Criar a conta leva junto as

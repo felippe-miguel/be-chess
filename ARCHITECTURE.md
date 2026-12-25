@@ -295,6 +295,10 @@ puzzles CC0 do Lichess, gerados por script e versionados em `public/puzzles.json
 A recomendação soma os tipos de erro que o coach encontrou, guardados no resumo da
 análise. No servidor fica só o progresso.
 
+A lista de erros é montada e filtrada no front, com as partidas em páginas: o banco
+não sabe o que foi erro (ADR-044). Uma tabela de erros exigiria carga inicial e
+reconciliar a cada reanálise; só vale se carregar as páginas ficar lento.
+
 ---
 
 # Pendente
