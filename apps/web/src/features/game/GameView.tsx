@@ -46,6 +46,8 @@ import type { GameSetup } from './GameSetupPanel.js';
 import { describeEnd, endedOffBoard } from './gameResult.js';
 import { choiceForTimeControl, resolveTimeControl } from './timeControl.js';
 import { opensInOnlineView } from '../online/onlineSync.js';
+import { routeToHash } from '../navigation/route.js';
+import { watchOrientation } from './watch.js';
 import { GameStatus } from './GameStatus.js';
 import type { GameMode, HumanSide } from './gameMode.js';
 import { isHumanColor, resolveHumanColor } from './gameMode.js';
@@ -143,7 +145,7 @@ function persistenceStatusText(status: PersistenceStatus): string | null {
  */
 const FALLBACK_LEVEL: StrengthLevel = {
   id: 'fallback',
-  label: 'Padrao',
+  label: 'Padrão',
   elo: 1500,
   movetimeMs: 500,
 };
@@ -185,9 +187,9 @@ function buildCreateGameBody(
 
 export interface GameViewProps {
   client: ApiClient;
-  /** Navega para a tela de historico de partidas (ver `App.tsx`, ADR-015). */
-  onOpenHistory(): void;
-  onOpenProfile(): void;
+  onSignIn(): void;
+  /** Partida de outros, so leitura; `from` e o perfil de onde se veio. */
+  watch?: { id: string; from: string | null };
   /** Sem conta se joga, mas nada vai para o servidor (ADR-039). */
   signedIn: boolean;
   accountId: string | null;
@@ -196,12 +198,14 @@ export interface GameViewProps {
 
 export function GameView({
   client,
-  onOpenHistory,
-  onOpenProfile,
+  onSignIn,
+  watch,
   signedIn,
   accountId,
   onOpenOnline,
 }: GameViewProps) {
+  const watching = watch !== undefined;
+  const [watchError, setWatchError] = useState<string | null>(null);
   const game = useChessGame();
   const apiStatus = useApiHealth();
 
@@ -221,7 +225,9 @@ export function GameView({
   const preferencesRef = useRef(readPreferences());
   const initialPreferences = preferencesRef.current;
 
-  const [mode, setMode] = useState<GameMode>(initialPreferences?.mode ?? 'hotseat');
+  const [mode, setMode] = useState<GameMode>(
+    watching ? 'hotseat' : (initialPreferences?.mode ?? 'hotseat'),
+  );
   const [humanSide, setHumanSide] = useState<HumanSide>(
     initialPreferences?.humanSide ?? 'white',
   );
@@ -255,7 +261,7 @@ export function GameView({
   // curso: nesse intervalo a engine nao pode pensar nem aplicar lance,
   // porque o tabuleiro ainda pode estar na posicao anterior (hot-seat
   // default) e nao na posicao retomada.
-  const [resuming, setResuming] = useState(true);
+  const [resuming, setResuming] = useState(!watching);
   // Marca que a retomada ja foi tentada com a API online (com sucesso ou sem
   // partida ativa para retomar) - garante que o efeito de boot roda uma unica
   // vez e nunca sobrescreve uma partida iniciada pelo usuario. A passagem com
@@ -339,8 +345,14 @@ export function GameView({
     history: game.history,
     viewPly: game.viewPly,
   });
-  const saved = useSavedAnalysis(client, persistence.gameId, accountId, review);
-  const viewingOther = saved.source === 'other';
+  const saved = useSavedAnalysis(
+    client,
+    watching ? persistence.watchedId : persistence.gameId,
+    accountId,
+    review,
+    { readOnly: watching },
+  );
+  const viewingOther = saved.source !== 'mine';
 
   // Preview do melhor lance no tabuleiro. Ligado por default: quem roda o
   // review quer justamente ver a alternativa. O estado mora aqui porque o
@@ -395,15 +407,15 @@ export function GameView({
     resignedColor === null
       ? null
       : resignedColor === 'w'
-        ? 'As brancas desistiram. Vitoria das pretas.'
-        : 'As pretas desistiram. Vitoria das brancas.';
+        ? 'As brancas desistiram. Vitória das pretas.'
+        : 'As pretas desistiram. Vitória das brancas.';
   const serverOutcome =
     serverEnded && remoteGame !== null
       ? describeEnd(remoteGame.result, remoteGame.resultReason)
       : null;
   // Fim que o tabuleiro nao mostra: nem lance novo nem desfazer.
   const offBoard = serverEnded || resignOutcome !== null;
-  const isFinished = game.snapshot.isGameOver || offBoard || isOnline;
+  const isFinished = game.snapshot.isGameOver || offBoard || isOnline || watching;
   const reviewUnlocked = rules.liveReview || isFinished;
   const activeTab: SideTabId = sideTab === 'review' && !reviewUnlocked ? 'game' : sideTab;
 
@@ -508,6 +520,9 @@ export function GameView({
   // retomar ou desistir por agora) vive em `decideBoot` (`bootPersistence.ts`,
   // ADR-008) - extraida de proposito para ser testavel fora do React.
   useEffect(() => {
+    if (watching) {
+      return;
+    }
     const bootDecision = decideBoot(
       signedIn ? apiStatus : 'offline',
       bootHandledRef.current,
@@ -587,6 +602,24 @@ export function GameView({
     })();
   }, [apiStatus]);
 
+  useEffect(() => {
+    if (watch === undefined) {
+      return;
+    }
+    persistenceRef.current.watchGame(watch.id).then(
+      (found) => {
+        if (found === null) {
+          setWatchError('Partida não encontrada.');
+        } else {
+          game.setOrientation(watchOrientation(found, watch.from));
+        }
+      },
+      () => {
+        setWatchError('Não foi possível carregar a partida.');
+      },
+    );
+  }, []);
+
   function applyRules({ liveReview, allowUndo }: GameRules): void {
     const next = { liveReview, allowUndo };
     setRules(next);
@@ -613,7 +646,7 @@ export function GameView({
           setInviteError(
             failure instanceof ApiError
               ? failure.message
-              : 'Nao foi possivel criar o convite.',
+              : 'Não foi possível criar o convite.',
           );
         },
       );
@@ -717,7 +750,7 @@ export function GameView({
     }
     // Fim decidido no servidor vale mesmo que o tabuleiro local nao ache a
     // partida terminada: nenhum lance novo depois dele.
-    if (offBoard || isOnline) {
+    if (offBoard || isOnline || watching) {
       return false;
     }
     // Partida cronometrada nao joga offline nem adiantada: ver
@@ -798,9 +831,11 @@ export function GameView({
     const { pgnInfo } = game;
     const isEngine = effectiveMode === 'vs-engine' && color !== humanColor;
     const name = color === 'w' ? pgnInfo.whiteName : pgnInfo.blackName;
+    const player = color === 'w' ? remoteGame?.whitePlayer : remoteGame?.blackPlayer;
     return (
       <PlayerBar
         color={color}
+        href={player ? routeToHash({ name: 'player', id: player.id }) : undefined}
         name={name ?? (isEngine ? 'Computador' : color === 'w' ? 'Brancas' : 'Pretas')}
         elo={color === 'w' ? pgnInfo.whiteElo : pgnInfo.blackElo}
         clockMs={clockMsFor(color)}
@@ -877,8 +912,14 @@ export function GameView({
           </p>
         ) : null}
 
+        {watching ? (
+          <p className="engine-banner">
+            {watchError ?? 'Você está assistindo. A sua análise fica só nesta aba.'}
+          </p>
+        ) : null}
+
         <SideTabs
-          tabs={visibleSideTabs(reviewUnlocked)}
+          tabs={visibleSideTabs(reviewUnlocked, watching)}
           active={activeTab}
           onSelect={(tab) => {
             variation.exit();
@@ -898,12 +939,12 @@ export function GameView({
               <MoveNavigation {...nav} />
               {activeTab === 'game' ? (
                 <div className="history-actions">
-                  {rules.allowUndo && !isOnline ? (
+                  {rules.allowUndo && !isOnline && !watching ? (
                     <button
                       type="button"
                       onClick={handleUndo}
                       disabled={!game.isLive || game.history.length === 0 || offBoard}
-                      aria-label="Desfazer o ultimo lance"
+                      aria-label="Desfazer o último lance"
                     >
                       Desfazer
                     </button>
@@ -919,18 +960,18 @@ export function GameView({
 
         {activeTab === 'game' ? (
           <SidePanelSection title="PGN" defaultOpen={false}>
-            <PgnPanel pgn={pgnText} importPgn={handleImportPgn} />
+            <PgnPanel pgn={pgnText} importPgn={watching ? undefined : handleImportPgn} />
           </SidePanelSection>
         ) : null}
 
         {activeTab === 'new-game' ? (
-          <SidePanelSection title="Configuracao da partida">
+          <SidePanelSection title="Configuração da partida">
             <GameSetupPanel
               value={setup}
               onChange={setSetup}
               onStart={startNewGame}
               signedIn={signedIn}
-              onSignIn={onOpenProfile}
+              onSignIn={onSignIn}
               inviting={inviting}
               inviteError={inviteError}
             />
@@ -938,12 +979,6 @@ export function GameView({
         ) : null}
 
         <footer className="api-status">
-          <button type="button" className="history-link" onClick={onOpenHistory}>
-            Partidas salvas
-          </button>
-          <button type="button" className="history-link" onClick={onOpenProfile}>
-            {signedIn ? 'Perfil' : 'Entrar para salvar'}
-          </button>
           <span>
             {[apiStatusText(apiStatus), persistenceStatusText(persistence.status)]
               .filter((text): text is string => text !== null)
@@ -1040,7 +1075,7 @@ function EngineBanner({ status, thinking, errorMessage }: EngineBannerProps) {
   if (status === 'ready' && thinking) {
     return (
       <p className="engine-banner engine-banner-thinking">
-        O computador esta pensando...
+        O computador está pensando...
       </p>
     );
   }

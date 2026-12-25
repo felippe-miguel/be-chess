@@ -37,7 +37,7 @@ export function describeEnd(
     case 'insufficient_material':
       return 'Empate por material insuficiente.';
     case 'threefold_repetition':
-      return 'Empate por repeticao tripla.';
+      return 'Empate por repetição tripla.';
     case 'fifty_move_rule':
       return 'Empate pela regra dos 50 movimentos.';
     case 'agreement':
@@ -47,9 +47,9 @@ export function describeEnd(
         ? 'Tempo esgotado! Empate: falta material para dar mate.'
         : describeTimeout(result === '1-0' ? 'b' : 'w');
     case 'resignation':
-      return `As ${loser} desistiram. Vitoria das ${winner}.`;
+      return `As ${loser} desistiram. Vitória das ${winner}.`;
     case 'abandonment':
-      return `Partida abandonada. Vitoria das ${winner}.`;
+      return `Partida abandonada. Vitória das ${winner}.`;
     case null:
       return isDraw ? 'Empate.' : `Vitória das ${winner}.`;
   }

@@ -137,7 +137,7 @@ export function GameSetupPanel({
           >
             <option value="white">Brancas</option>
             <option value="black">Pretas</option>
-            <option value="random">Aleatorio</option>
+            <option value="random">Aleatório</option>
           </select>
         </label>
       ) : null}
@@ -187,7 +187,7 @@ export function GameSetupPanel({
 
       {isOnline && !signedIn ? (
         <>
-          <p className="panel-section-note">Entre na sua conta para convidar alguem.</p>
+          <p className="panel-section-note">Entre na sua conta para convidar alguém.</p>
           <button type="button" className="game-setup-start" onClick={onSignIn}>
             Entrar
           </button>
@@ -199,7 +199,7 @@ export function GameSetupPanel({
           disabled={!resolved.ok || (isOnline && inviting)}
           onClick={onStart}
         >
-          {isOnline ? 'Criar convite' : 'Comecar partida'}
+          {isOnline ? 'Criar convite' : 'Começar partida'}
         </button>
       )}
       {isOnline && inviteError !== null ? (

@@ -8,14 +8,13 @@ interface InviteViewProps {
   client: ApiClient;
   code: string;
   onOpenOnline(id: string): void;
-  onBack(): void;
 }
 
 const INVALID =
-  'Este convite nao vale mais: nao existe, ja foi aceito por outra pessoa ou foi cancelado.';
-const OFFLINE = 'Nao foi possivel falar com o servidor.';
+  'Este convite não vale mais: não existe, já foi aceito por outra pessoa ou foi cancelado.';
+const OFFLINE = 'Não foi possível falar com o servidor.';
 
-export function InviteView({ client, code, onOpenOnline, onBack }: InviteViewProps) {
+export function InviteView({ client, code, onOpenOnline }: InviteViewProps) {
   const [invite, setInvite] = useState<InviteDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,9 +74,6 @@ export function InviteView({ client, code, onOpenOnline, onBack }: InviteViewPro
     <div className="history-view account-view">
       <header className="history-header">
         <h2>Convite</h2>
-        <button type="button" onClick={onBack}>
-          Voltar ao jogo
-        </button>
       </header>
 
       {error !== null ? <p className="history-row-error">{error}</p> : null}
@@ -87,10 +83,10 @@ export function InviteView({ client, code, onOpenOnline, onBack }: InviteViewPro
       {invite !== null ? (
         <div className="account-card">
           <p>
-            <strong>{invite.inviter.name}</strong> convidou voce para uma partida.
+            <strong>{invite.inviter.name}</strong> convidou você para uma partida.
           </p>
           <p>
-            Voce joga de {invite.inviteeColor === 'w' ? 'brancas' : 'pretas'} ·{' '}
+            Você joga de {invite.inviteeColor === 'w' ? 'brancas' : 'pretas'} ·{' '}
             {describeTimeControl(invite.timeControl)}
           </p>
           <button type="button" disabled={busy} onClick={accept}>

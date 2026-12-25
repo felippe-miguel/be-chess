@@ -5,10 +5,10 @@ import { describeEnd, endedOffBoard } from './gameResult.js';
 describe('describeEnd', () => {
   it('diz quem venceu e por que', () => {
     expect(describeEnd('1-0', 'resignation')).toBe(
-      'As pretas desistiram. Vitoria das brancas.',
+      'As pretas desistiram. Vitória das brancas.',
     );
     expect(describeEnd('0-1', 'abandonment')).toBe(
-      'Partida abandonada. Vitoria das pretas.',
+      'Partida abandonada. Vitória das pretas.',
     );
     expect(describeEnd('1/2-1/2', 'agreement')).toBe('Empate por acordo.');
     expect(describeEnd('0-1', 'timeout')).toBe('Tempo esgotado! As pretas venceram.');

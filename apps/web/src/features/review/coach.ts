@@ -33,6 +33,7 @@ import {
 } from './tactics.js';
 import { withFigurines, type CandidateMove } from './candidates.js';
 import type { MoveClassification } from './classification.js';
+import type { MistakeKind } from './mistakeKinds.js';
 import {
   analysisAtPly,
   mateInFromCp,
@@ -89,6 +90,10 @@ export interface Explanation {
   readonly detail: string | null;
 }
 
+interface BadExplanation extends Explanation {
+  readonly kind: MistakeKind;
+}
+
 /**
  * A explicacao do lance, ou `null` enquanto as duas posicoes dele nao foram
  * analisadas.
@@ -110,9 +115,25 @@ export function explainMove(
   if (review.classification === 'tricky') {
     return explainTricky(review, before, after);
   }
-  return BAD.has(review.classification)
-    ? explainBad(review, before, after, previousFen)
-    : explainGood(review, before, after, previousFen);
+  if (BAD.has(review.classification)) {
+    const { reason, detail } = explainBad(review, before, after, previousFen);
+    return { reason, detail };
+  }
+  return explainGood(review, before, after, previousFen);
+}
+
+/** O tipo do motivo de um lance ruim; `null` para lance bom ou sem analise. */
+export function mistakeKind(
+  review: MoveReview,
+  analyses: readonly PositionAnalysis[],
+): MistakeKind | null {
+  const before = analysisAtPly(analyses, review.ply - 1);
+  const after = analysisAtPly(analyses, review.ply);
+  if (before === undefined || after === undefined || !BAD.has(review.classification)) {
+    return null;
+  }
+  const previousFen = analysisAtPly(analyses, review.ply - 2)?.fen;
+  return explainBad(review, before, after, previousFen).kind;
 }
 
 function explainTricky(
@@ -143,7 +164,7 @@ function explainBad(
   before: PositionAnalysis,
   after: PositionAnalysis,
   previousFen: Fen | undefined,
-): Explanation {
+): BadExplanation {
   const mover = review.color;
   const opponent: Color = mover === 'w' ? 'b' : 'w';
   const best = before.candidates.find((candidate) => candidate.uci === review.bestMove);
@@ -163,6 +184,7 @@ function explainBad(
     return {
       reason: 'Afoga o rei adversário, e a partida acaba empatada.',
       detail: better,
+      kind: 'stalemate',
     };
   }
 
@@ -175,6 +197,7 @@ function explainBad(
     return {
       reason: `Permite mate em ${String(allowedMate)}, começando por ${withFigurines(reply.san, opponent)}.`,
       detail: better,
+      kind: 'allowed-mate',
     };
   }
 
@@ -187,6 +210,7 @@ function explainBad(
     return {
       reason: `Havia mate em ${String(missedMate)}, começando por ${withFigurines(best.san, mover)}.`,
       detail: null,
+      kind: 'missed-mate',
     };
   }
 
@@ -197,11 +221,15 @@ function explainBad(
   // que o lance jogado tambem nao ganhou.
   const threat = findMaterialGain(playedLine, opponent);
   if (threat !== null && isExclusive(threat, findMaterialGain(bestLine, opponent))) {
-    return { reason: describeThreat(threat), detail: better };
+    return {
+      reason: describeThreat(threat),
+      detail: better,
+      kind: threatKind(threat),
+    };
   }
   const missed = findMaterialGain(bestLine, mover);
   if (missed !== null && isExclusive(missed, findMaterialGain(playedLine, mover))) {
-    return { reason: describeMissed(missed), detail: null };
+    return { reason: describeMissed(missed), detail: null, kind: 'missed-win' };
   }
 
   const flaw = exclusiveFlaw(playedLine[0], bestLine[0]);
@@ -211,7 +239,32 @@ function explainBad(
     from === to
       ? 'Piora a posição, sem perda imediata de material.'
       : `A posição passa de ${from} para ${to}.`;
-  return { reason: flaw?.text ?? shift, detail: better };
+  return {
+    reason: flaw?.text ?? shift,
+    detail: better,
+    kind: flaw === null ? 'other' : 'positional',
+  };
+}
+
+const TACTIC_KINDS: Readonly<Record<string, MistakeKind>> = {
+  'uma cravada': 'pin',
+  'um raio X': 'skewer',
+  'um ataque descoberto': 'discovered-attack',
+  'uma peça presa': 'trapped-piece',
+};
+
+/** A mesma ordem de casos de `describeThreat`. */
+function threatKind(gain: MaterialGain): MistakeKind {
+  if (gain.event.promotion !== undefined) {
+    return 'promotion';
+  }
+  if (gain.fork !== null) {
+    return 'fork';
+  }
+  if (gain.tactic !== null) {
+    return TACTIC_KINDS[gain.tactic.label] ?? 'lost-material';
+  }
+  return winsPiece(gain) ? 'hanging-piece' : 'lost-material';
 }
 
 /** O primeiro defeito do lance jogado que o melhor lance nao teria. */

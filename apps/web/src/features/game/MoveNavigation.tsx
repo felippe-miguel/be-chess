@@ -26,19 +26,19 @@ export function MoveNavigation({
   const atEnd = viewPly === historyLength;
 
   return (
-    <div className="game-controls-nav" role="group" aria-label="Navegacao do historico">
+    <div className="game-controls-nav" role="group" aria-label="Navegação do histórico">
       <button
         type="button"
         onClick={first}
         disabled={atStart}
-        aria-label="Ir para o inicio"
+        aria-label="Ir para o início"
       >
         |&lt;
       </button>
       <button type="button" onClick={prev} disabled={atStart} aria-label="Lance anterior">
         &lt;
       </button>
-      <button type="button" onClick={next} disabled={atEnd} aria-label="Proximo lance">
+      <button type="button" onClick={next} disabled={atEnd} aria-label="Próximo lance">
         &gt;
       </button>
       <button

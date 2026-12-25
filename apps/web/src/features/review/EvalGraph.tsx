@@ -45,7 +45,7 @@ export function EvalGraph({ analyses, reviews, viewPly, goToPly }: EvalGraphProp
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       preserveAspectRatio="none"
       role="img"
-      aria-label="Grafico de avaliacao da partida"
+      aria-label="Gráfico de avaliação da partida"
     >
       <rect x="0" y="0" width={WIDTH} height={HEIGHT} className="eval-graph-black" />
       <polygon points={geometry.area} className="eval-graph-white" />

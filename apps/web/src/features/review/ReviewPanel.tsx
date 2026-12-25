@@ -190,7 +190,7 @@ export function ReviewPanel({
           cada lance empurrava o painel inteiro para cima e para baixo. */}
       <p className="review-progress">
         {isRunning && !isLive
-          ? `Analisando posicao ${String(progress.done)} de ${String(progress.total)}...`
+          ? `Analisando posição ${String(progress.done)} de ${String(progress.total)}...`
           : ''}
       </p>
 
@@ -281,8 +281,8 @@ export function ReviewPanel({
           <thead>
             <tr>
               <th scope="col" />
-              <th scope="col">Precisao</th>
-              <th scope="col">Perda media</th>
+              <th scope="col">Precisão</th>
+              <th scope="col">Perda média</th>
               <th scope="col">Melhor lance</th>
             </tr>
           </thead>

@@ -63,7 +63,7 @@ export function VariationPanel({
       </div>
 
       {failed ? (
-        <p className="review-error">Nao foi possivel analisar esta posicao.</p>
+        <p className="review-error">Não foi possível analisar esta posição.</p>
       ) : null}
 
       <CandidateMoves

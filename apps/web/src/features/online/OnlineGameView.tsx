@@ -17,6 +17,7 @@ import { MoveNavigation } from '../game/MoveNavigation.js';
 import { PlayerBar } from '../game/PlayerBar.js';
 import { PromotionDialog } from '../game/PromotionDialog.js';
 import { ResignButton } from '../game/ResignButton.js';
+import { routeToHash } from '../navigation/route.js';
 import { describeTimeControl } from '../game/timeControl.js';
 import { useChessGame } from '../game/useChessGame.js';
 import { useGameClock } from '../game/useGameClock.js';
@@ -43,8 +44,6 @@ export interface OnlineGameViewProps {
   /** Abre no `GameView`, para analisar. */
   onOpenGame(id: string): void;
   onOpenOnline(id: string): void;
-  onBack(): void;
-  onOpenHistory(): void;
 }
 
 export function OnlineGameView({
@@ -53,8 +52,6 @@ export function OnlineGameView({
   accountId,
   onOpenGame,
   onOpenOnline,
-  onBack,
-  onOpenHistory,
 }: OnlineGameViewProps) {
   const online = useOnlineGame(client, gameId);
   const { state, stateRef } = online;
@@ -120,8 +117,10 @@ export function OnlineGameView({
     }
   }, [myColor]);
 
-  // Endereco de partida que nao e online: vai para a tela de sempre.
-  const isOtherKind = state !== null && state.game.opponentType !== 'online';
+  // Partida que nao e online, ou de outros: vai para a tela de sempre.
+  const isOtherKind =
+    state !== null &&
+    (state.game.opponentType !== 'online' || state.game.viewerRole === 'spectator');
   useEffect(() => {
     if (isOtherKind) {
       onOpenGame(gameId);
@@ -189,7 +188,7 @@ export function OnlineGameView({
         },
         (failure: unknown) => {
           setRematchError(
-            failure instanceof ApiError ? failure.message : 'Nao foi possivel pedir.',
+            failure instanceof ApiError ? failure.message : 'Não foi possível pedir.',
           );
         },
       )
@@ -203,12 +202,9 @@ export function OnlineGameView({
       <div className="history-view">
         <p className="history-empty">
           {online.notFound
-            ? 'Partida nao encontrada.'
+            ? 'Partida não encontrada.'
             : (online.error ?? 'Carregando...')}
         </p>
-        <button type="button" onClick={onBack}>
-          Voltar ao jogo
-        </button>
       </div>
     );
   }
@@ -216,7 +212,7 @@ export function OnlineGameView({
   const remote = state.game;
   const { status } = remote;
   const inProgress = status === 'in_progress';
-  const opponent = opponentName(remote) ?? 'Adversario';
+  const opponent = opponentName(remote) ?? 'Adversário';
   const moveCount = boardUcis(state).length;
   const turn: Color = moveCount % 2 === 0 ? 'w' : 'b';
   const opponentAway =
@@ -231,7 +227,7 @@ export function OnlineGameView({
 
   function outcome(): string | null {
     if (status === 'waiting') {
-      return 'Aguardando adversario';
+      return 'Aguardando adversário';
     }
     if (status === 'abandoned') {
       return 'Partida cancelada.';
@@ -243,8 +239,8 @@ export function OnlineGameView({
       remote.result === '1/2-1/2' || myColor === null
         ? ''
         : (remote.result === '1-0') === (myColor === 'w')
-          ? 'Voce venceu! '
-          : 'Voce perdeu. ';
+          ? 'Você venceu! '
+          : 'Você perdeu. ';
     return `${yours}${describeEnd(remote.result, remote.resultReason)}`;
   }
 
@@ -267,6 +263,7 @@ export function OnlineGameView({
       <PlayerBar
         color={color}
         name={player?.name ?? 'Aguardando...'}
+        href={player ? routeToHash({ name: 'player', id: player.id }) : undefined}
         elo={null}
         clockMs={clockMs}
         isRunning={atLastPly && remote.clock?.running === color}
@@ -308,7 +305,7 @@ export function OnlineGameView({
           <p className="engine-banner">Reconectando...</p>
         ) : null}
         {opponentAway ? (
-          <p className="engine-banner">{opponent} esta desconectado.</p>
+          <p className="engine-banner">{opponent} está desconectado.</p>
         ) : null}
         {online.error !== null ? (
           <p className="engine-banner engine-banner-error">{online.error}</p>
@@ -448,12 +445,6 @@ export function OnlineGameView({
         ) : null}
 
         <footer className="api-status">
-          <button type="button" className="history-link" onClick={onBack}>
-            Voltar ao jogo
-          </button>
-          <button type="button" className="history-link" onClick={onOpenHistory}>
-            Partidas salvas
-          </button>
           <span>{describeTimeControl(remote.timeControl)}</span>
         </footer>
       </div>
@@ -497,10 +488,10 @@ function WaitingCard({ code, color, timeControl, busy, onCancel }: WaitingCardPr
   return (
     <div className="online-card">
       <p>
-        Voce joga de {color === 'b' ? 'pretas' : 'brancas'} · {timeControl}
+        Você joga de {color === 'b' ? 'pretas' : 'brancas'} · {timeControl}
       </p>
       {url === null ? (
-        <p>Revanche pedida. Aguardando o adversario aceitar.</p>
+        <p>Revanche pedida. Aguardando o adversário aceitar.</p>
       ) : (
         <>
           <label className="online-invite">

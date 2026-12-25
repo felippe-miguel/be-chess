@@ -97,7 +97,7 @@ export function describeOutcome(snapshot: GameStateSnapshot): string | null {
     case 'insufficient_material':
       return 'Empate por material insuficiente.';
     case 'threefold_repetition':
-      return 'Empate por repeticao tripla.';
+      return 'Empate por repetição tripla.';
     case 'fifty_move_rule':
       return 'Empate pela regra dos 50 movimentos.';
     default: {

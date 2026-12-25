@@ -2,17 +2,18 @@
 import { useState, type FormEvent } from 'react';
 
 import { ApiError, type AccountDto, type ApiClient } from '../../services/api.js';
+import { AppearancePicker } from '../theme/AppearancePicker.js';
 
 interface AccountViewProps {
   client: ApiClient;
   onSignedIn(account: AccountDto): void;
-  onBack(): void;
 }
 
-export function AccountView({ client, onSignedIn, onBack }: AccountViewProps) {
+export function AccountView({ client, onSignedIn }: AccountViewProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -25,7 +26,7 @@ export function AccountView({ client, onSignedIn, onBack }: AccountViewProps) {
       setError(
         failure instanceof ApiError
           ? failure.message
-          : 'Nao foi possivel falar com o servidor.',
+          : 'Não foi possível falar com o servidor.',
       );
     } finally {
       setBusy(false);
@@ -36,10 +37,14 @@ export function AccountView({ client, onSignedIn, onBack }: AccountViewProps) {
     event.preventDefault();
     void run(async () => {
       const credentials = { email, password };
+      const name = displayName.trim();
       onSignedIn(
         mode === 'login'
           ? await client.login(credentials)
-          : await client.register(credentials),
+          : await client.register({
+              ...credentials,
+              ...(name === '' ? {} : { displayName: name }),
+            }),
       );
     });
   }
@@ -48,13 +53,10 @@ export function AccountView({ client, onSignedIn, onBack }: AccountViewProps) {
     <div className="history-view account-view">
       <header className="history-header">
         <h2>Conta</h2>
-        <button type="button" onClick={onBack}>
-          Voltar ao jogo
-        </button>
       </header>
 
       <form className="account-card" onSubmit={handleSubmit}>
-        <p>Sem conta da para jogar, mas nao salvar partidas nem jogar online.</p>
+        <p>Sem conta dá para jogar, mas não salvar partidas nem jogar online.</p>
         <label>
           E-mail
           <input
@@ -77,6 +79,18 @@ export function AccountView({ client, onSignedIn, onBack }: AccountViewProps) {
             onChange={(event) => setPassword(event.target.value)}
           />
         </label>
+        {mode === 'register' ? (
+          <label>
+            Nome que os outros veem (opcional)
+            <input
+              autoComplete="nickname"
+              minLength={2}
+              maxLength={30}
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+            />
+          </label>
+        ) : null}
         <button type="submit" disabled={busy}>
           {mode === 'login' ? 'Entrar' : 'Criar conta'}
         </button>
@@ -89,11 +103,13 @@ export function AccountView({ client, onSignedIn, onBack }: AccountViewProps) {
             setError(null);
           }}
         >
-          {mode === 'login' ? 'Nao tenho conta' : 'Ja tenho conta'}
+          {mode === 'login' ? 'Não tenho conta' : 'Já tenho conta'}
         </button>
       </form>
 
       {error !== null ? <p className="history-row-error">{error}</p> : null}
+
+      <AppearancePicker />
     </div>
   );
 }

@@ -4,17 +4,15 @@ import { gameOrigin, playedAt } from './gameOrigin.js';
 import { describeOpponent, describeResult, formatPlayedAt } from './historyRows.js';
 
 export function GameSummary({ game }: { game: GameDto }) {
-  const origin = gameOrigin(game);
+  const origin = gameOrigin(game) ?? 'Nativa';
   return (
     <>
       <span className="history-row-date">{formatPlayedAt(playedAt(game))}</span>
       <span className="history-row-opponent">{describeOpponent(game)}</span>
       <span className="history-row-result">{describeResult(game)}</span>
-      {origin !== null ? (
-        <span className={`origin-badge origin-${origin.toLowerCase().replace('.', '')}`}>
-          {origin}
-        </span>
-      ) : null}
+      <span className={`origin-badge origin-${origin.toLowerCase().replace('.', '')}`}>
+        {origin}
+      </span>
       {game.accuracy ? (
         <span
           className="analysis-badge"

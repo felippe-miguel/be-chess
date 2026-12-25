@@ -1,4 +1,4 @@
-/** De quem e a analise na tela, quando o adversario tambem tem uma (ADR-052). */
+/** De quem e a analise na tela, quando outros tambem tem uma (ADR-052). */
 import type { PlayerAnalysisDto } from '../../services/api.js';
 import type { UseSavedAnalysisResult } from './useSavedAnalysis.js';
 
@@ -15,33 +15,25 @@ interface AnalysisSourceProps {
 }
 
 export function AnalysisSource({ saved, busy }: AnalysisSourceProps) {
-  const { mine, other } = saved.choice;
-  if (other === null) {
+  const { mine, others } = saved.choice;
+  if (others.length === 0) {
     return null;
-  }
-  const otherLabel = `Analise de ${other.player.name}`;
-
-  if (mine === null) {
-    return saved.source === 'other' ? (
-      <div className="analysis-source">
-        <p>
-          {otherLabel} · precisao (brancas × pretas): {accuracyText(other)}
-        </p>
-        <button type="button" onClick={saved.runOwn}>
-          Rodar a minha analise
-        </button>
-      </div>
-    ) : null;
   }
 
   const options = [
-    { id: 'mine', label: 'Minha analise', analysis: mine },
-    { id: 'other', label: otherLabel, analysis: other },
-  ] as const;
+    ...(mine === null
+      ? []
+      : [{ id: 'mine', label: 'Minha análise', analysis: mine } as const]),
+    ...others.map((analysis) => ({
+      id: analysis.player.id,
+      label: `Análise de ${analysis.player.name}`,
+      analysis,
+    })),
+  ];
 
   return (
     <div className="analysis-source">
-      <p>Precisao (brancas × pretas)</p>
+      <p>Precisão (brancas × pretas)</p>
       <div className="side-tabs">
         {options.map((option) => (
           <button
@@ -62,6 +54,11 @@ export function AnalysisSource({ saved, busy }: AnalysisSourceProps) {
           </button>
         ))}
       </div>
+      {mine === null && saved.source !== 'mine' ? (
+        <button type="button" onClick={saved.runOwn}>
+          Rodar a minha análise
+        </button>
+      ) : null}
     </div>
   );
 }

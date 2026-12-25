@@ -28,7 +28,7 @@ const TIMEOUT_ATTEMPTS = 3;
 function messageOf(error: unknown): string {
   return error instanceof ApiError
     ? error.message
-    : 'Nao foi possivel falar com o servidor.';
+    : 'Não foi possível falar com o servidor.';
 }
 
 export function useOnlineGame(client: ApiClient, gameId: string): UseOnlineGame {

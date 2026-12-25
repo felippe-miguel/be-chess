@@ -52,7 +52,7 @@ describe('rhythmOf', () => {
 
   it('sem relogio nao tem ritmo', () => {
     expect(rhythmOf(null)).toBeNull();
-    expect(describeTimeControl(null)).toBe('Sem relogio');
+    expect(describeTimeControl(null)).toBe('Sem relógio');
   });
 });
 

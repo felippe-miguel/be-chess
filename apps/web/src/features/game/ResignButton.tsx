@@ -20,7 +20,7 @@ export function ResignButton({ onResign }: { onResign: () => void }) {
   return (
     <>
       <button type="button" className="history-row-danger" onClick={onResign}>
-        Confirmar desistencia
+        Confirmar desistência
       </button>
       <button
         type="button"

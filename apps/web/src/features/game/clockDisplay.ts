@@ -105,12 +105,12 @@ export function describeTimeout(loserColor: PlayerColor): string {
 /** Por que uma partida com controle de tempo ainda nao mostra relogio. */
 export function describeMissingClock(apiOnline: boolean, signedIn: boolean): string {
   if (!apiOnline) {
-    return 'O relogio e mantido pelo servidor: sem a API no ar, nao ha contagem.';
+    return 'O relógio é mantido pelo servidor: sem a API no ar, não há contagem.';
   }
   if (!signedIn) {
-    return 'O relogio e mantido pelo servidor: entre na sua conta para ter contagem.';
+    return 'O relógio é mantido pelo servidor: entre na sua conta para ter contagem.';
   }
-  return 'Sincronizando o relogio com o servidor...';
+  return 'Sincronizando o relógio com o servidor...';
 }
 
 /** Abaixo deste valor o relogio entra no destaque visual de tempo baixo. */

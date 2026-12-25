@@ -1,18 +1,20 @@
 /**
  * Liga o review a partida salva (ADR-044, ADR-052): restaura a analise ao abrir
- * e grava a minha a cada vez que a engine para. A do adversario so e exibida:
- * nunca e regravada como minha. Falha aqui e silenciosa: sem a gravacao, o
- * review continua funcionando na aba.
+ * e grava a minha a cada vez que a engine para. A de outro so e exibida:
+ * nunca e regravada como minha. Quem so assiste (`readOnly`) nao grava nada.
+ * Falha aqui e silenciosa: sem a gravacao, o review continua funcionando na aba.
  */
 import { useEffect, useRef, useState } from 'react';
 
 import type { ApiClient } from '../../services/api.js';
 import {
+  analysisOf,
   defaultSource,
   splitAnalyses,
   type AnalysisChoice,
   type AnalysisSourceId,
 } from './analysisChoice.js';
+import { buildAccuracy } from './analysisSummary.js';
 import type { UseGameReviewResult } from './useGameReview.js';
 
 export interface UseSavedAnalysisResult {
@@ -20,17 +22,18 @@ export interface UseSavedAnalysisResult {
   /** De quem e a analise na tela. */
   source: AnalysisSourceId;
   select(source: AnalysisSourceId): void;
-  /** Descarta a do adversario da tela e roda a minha. */
+  /** Descarta a de outro da tela e roda a minha. */
   runOwn(): void;
 }
 
-const NO_CHOICE: AnalysisChoice = { mine: null, other: null };
+const NO_CHOICE: AnalysisChoice = { mine: null, others: [] };
 
 export function useSavedAnalysis(
   client: ApiClient,
   gameId: string | null,
   accountId: string | null,
   review: UseGameReviewResult,
+  { readOnly = false }: { readOnly?: boolean } = {},
 ): UseSavedAnalysisResult {
   // So grava depois de ler: senao uma analise parcial apagaria a completa.
   const [loaded, setLoaded] = useState<{ id: string; choice: AnalysisChoice } | null>(
@@ -53,10 +56,10 @@ export function useSavedAnalysis(
         }
         const choice = splitAnalyses(analyses, accountId);
         const first = defaultSource(choice);
-        if (first === 'other') {
-          latestReviewRef.current.replace(choice.other?.positions ?? []);
-        } else {
+        if (first === 'mine') {
           latestReviewRef.current.restore(choice.mine?.positions ?? []);
+        } else {
+          latestReviewRef.current.replace(analysisOf(choice, first)?.positions ?? []);
         }
         savedRef.current = null;
         setSource(first);
@@ -75,6 +78,7 @@ export function useSavedAnalysis(
   const { analyses, openings, status } = review;
   useEffect(() => {
     if (
+      readOnly ||
       gameId === null ||
       !isLoaded ||
       source !== 'mine' ||
@@ -86,22 +90,18 @@ export function useSavedAnalysis(
     }
     savedRef.current = { analyses, openings };
     // Lido pela ref: `summary` e um objeto novo a cada render.
-    const { summary, progress } = latestReviewRef.current;
+    const { summary, progress, reviews } = latestReviewRef.current;
     const accuracy =
       summary !== null &&
       progress.done === progress.total &&
       summary.white.moves > 0 &&
       summary.black.moves > 0
-        ? {
-            white: summary.white.accuracy,
-            black: summary.black.accuracy,
-            counts: { white: summary.white.counts, black: summary.black.counts },
-          }
+        ? buildAccuracy(summary, reviews, analyses, openings)
         : null;
     client.saveAnalysis(gameId, analyses, accuracy).then(
       () => {
         const mine = {
-          player: { id: accountId ?? '', name: 'Voce' },
+          player: { id: accountId ?? '', name: 'Você' },
           positions: [...analyses],
           accuracy,
           updatedAt: new Date().toISOString(),
@@ -123,7 +123,7 @@ export function useSavedAnalysis(
     source: isLoaded ? source : 'mine',
     select(next: AnalysisSourceId): void {
       setSource(next);
-      review.replace((next === 'mine' ? choice.mine : choice.other)?.positions ?? []);
+      review.replace(analysisOf(choice, next)?.positions ?? []);
     },
     runOwn(): void {
       setSource('mine');

@@ -33,6 +33,7 @@ function makeGame(overrides: Partial<GameDto> = {}): GameDto {
     inviteCode: null,
     drawOfferedBy: null,
     rematchGameId: null,
+    viewerRole: 'participant',
     createdAt: '2026-01-15T10:30:00.000Z',
     updatedAt: '2026-01-15T10:30:00.000Z',
     ...overrides,
@@ -196,7 +197,7 @@ describe('partida online', () => {
     makeGame({
       opponentType: 'online',
       playerColor: 'b',
-      whitePlayer: { id: 'a', name: 'Ana' },
+      whitePlayer: { id: 'a', name: 'Ana', avatarUrl: null },
       ...overrides,
     });
 

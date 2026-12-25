@@ -46,7 +46,7 @@ export function rhythmOf(timeControl: TimeControlDto | null): Rhythm | null {
 
 export function describeTimeControl(timeControl: TimeControlDto | null): string {
   if (timeControl === null) {
-    return 'Sem relogio';
+    return 'Sem relógio';
   }
   const minutes = Math.round((timeControl.initialMs / 60_000) * 100) / 100;
   const seconds = timeControl.incrementMs / 1000;

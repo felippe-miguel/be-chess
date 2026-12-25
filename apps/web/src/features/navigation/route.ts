@@ -10,7 +10,12 @@ export type Route =
   | { name: 'profile' }
   | { name: 'savedGame'; id: string }
   | { name: 'online'; id: string }
-  | { name: 'invite'; code: string };
+  | { name: 'invite'; code: string }
+  /** Partida encerrada de outros; `from` e o perfil de onde se veio. */
+  | { name: 'watch'; id: string; from: string | null }
+  | { name: 'players' }
+  | { name: 'player'; id: string }
+  | { name: 'compare'; a: string; b: string };
 
 /**
  * Interpreta `location.hash`. Aceita com ou sem `#` inicial, com ou sem `/`
@@ -47,6 +52,27 @@ export function parseRoute(hash: string): Route {
   if (segments.length === 2 && segments[0] === 'convite') {
     return { name: 'invite', code: decodeURIComponent(segments[1] ?? '') };
   }
+  if (segments.length === 1 && segments[0] === 'jogadores') {
+    return { name: 'players' };
+  }
+  if (segments.length === 2 && segments[0] === 'jogador') {
+    return { name: 'player', id: decodeURIComponent(segments[1] ?? '') };
+  }
+  if ((segments.length === 2 || segments.length === 3) && segments[0] === 'ver') {
+    const from = segments[2];
+    return {
+      name: 'watch',
+      id: decodeURIComponent(segments[1] ?? ''),
+      from: from === undefined ? null : decodeURIComponent(from),
+    };
+  }
+  if (segments.length === 3 && segments[0] === 'comparar') {
+    return {
+      name: 'compare',
+      a: decodeURIComponent(segments[1] ?? ''),
+      b: decodeURIComponent(segments[2] ?? ''),
+    };
+  }
   return { name: 'game' };
 }
 
@@ -65,6 +91,16 @@ export function routeToHash(route: Route): string {
       return `#/jogo/${encodeURIComponent(route.id)}`;
     case 'invite':
       return `#/convite/${encodeURIComponent(route.code)}`;
+    case 'watch': {
+      const from = route.from === null ? '' : `/${encodeURIComponent(route.from)}`;
+      return `#/ver/${encodeURIComponent(route.id)}${from}`;
+    }
+    case 'players':
+      return '#/jogadores';
+    case 'player':
+      return `#/jogador/${encodeURIComponent(route.id)}`;
+    case 'compare':
+      return `#/comparar/${encodeURIComponent(route.a)}/${encodeURIComponent(route.b)}`;
     default: {
       const exhaustiveCheck: never = route;
       return exhaustiveCheck;

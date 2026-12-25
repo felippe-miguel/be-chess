@@ -19,8 +19,13 @@ export const SIDE_TAB_LABELS: Record<SideTabId, string> = {
   'new-game': 'Novo jogo',
 };
 
-export function visibleSideTabs(reviewUnlocked: boolean): readonly SideTabId[] {
-  return SIDE_TAB_IDS.filter((id) => reviewUnlocked || id !== 'review');
+export function visibleSideTabs(
+  reviewUnlocked: boolean,
+  watching = false,
+): readonly SideTabId[] {
+  return SIDE_TAB_IDS.filter(
+    (id) => (reviewUnlocked || id !== 'review') && !(watching && id === 'new-game'),
+  );
 }
 
 export function isSideTabId(value: string): value is SideTabId {

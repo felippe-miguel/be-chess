@@ -238,7 +238,7 @@ describe('describeOutcome', () => {
           outcome: '1/2-1/2',
         }),
       ),
-    ).toBe('Empate por repeticao tripla.');
+    ).toBe('Empate por repetição tripla.');
   });
 
   it('describes the fifty move rule', () => {

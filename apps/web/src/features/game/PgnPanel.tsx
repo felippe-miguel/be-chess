@@ -8,7 +8,8 @@ import type { ImportPgnResult } from './useChessGame.js';
 
 interface PgnPanelProps {
   pgn: string;
-  importPgn: (pgn: string) => ImportPgnResult;
+  /** Ausente para quem so assiste. */
+  importPgn?: ((pgn: string) => ImportPgnResult) | undefined;
 }
 
 export function PgnPanel({ pgn, importPgn }: PgnPanelProps) {
@@ -22,10 +23,10 @@ export function PgnPanel({ pgn, importPgn }: PgnPanelProps) {
         await navigator.clipboard.writeText(pgn);
         setCopyFeedback('Copiado!');
       } else {
-        setCopyFeedback('Copia nao suportada neste navegador.');
+        setCopyFeedback('Cópia não suportada neste navegador.');
       }
     } catch {
-      setCopyFeedback('Nao foi possivel copiar.');
+      setCopyFeedback('Não foi possível copiar.');
     } finally {
       setTimeout(() => {
         setCopyFeedback(null);
@@ -34,6 +35,9 @@ export function PgnPanel({ pgn, importPgn }: PgnPanelProps) {
   }
 
   function handleImport(): void {
+    if (importPgn === undefined) {
+      return;
+    }
     const result = importPgn(importText);
     if (result.ok) {
       setImportError(null);
@@ -62,7 +66,7 @@ export function PgnPanel({ pgn, importPgn }: PgnPanelProps) {
           ) : null}
         </div>
       </div>
-      <div className="pgn-section">
+      <div className="pgn-section" hidden={importPgn === undefined}>
         <h3>Importar PGN</h3>
         <textarea
           className="pgn-textarea"

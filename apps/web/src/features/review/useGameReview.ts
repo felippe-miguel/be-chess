@@ -81,7 +81,7 @@ export const PREVIEW_MIN_DEPTH = 8;
  */
 export const ANALYSIS_LEVEL: StrengthLevel = {
   id: 'analysis',
-  label: 'Analise (forca total)',
+  label: 'Análise (força total)',
   elo: 3200,
   movetimeMs: 1_000,
   unlimited: true,
@@ -207,7 +207,7 @@ export interface UseGameReviewResult {
 }
 
 const FAILURE_MESSAGE =
-  'Nao foi possivel analisar a partida: o motor de xadrez nao respondeu.';
+  'Não foi possível analisar a partida: o motor de xadrez não respondeu.';
 
 export interface UseGameReviewOptions {
   initialFen: Fen;

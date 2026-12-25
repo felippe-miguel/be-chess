@@ -38,6 +38,7 @@ function makeGame(overrides: Partial<GameDto> = {}): GameDto {
     inviteCode: null,
     drawOfferedBy: null,
     rematchGameId: null,
+    viewerRole: 'participant',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
@@ -45,8 +46,78 @@ function makeGame(overrides: Partial<GameDto> = {}): GameDto {
 }
 
 describe('createApiClient', () => {
-  const account = { id: PLAYER_ID, email: 'ana@teste.local' };
+  const account = {
+    id: PLAYER_ID,
+    email: 'ana@teste.local',
+    name: 'Ana',
+    displayName: 'Ana',
+    bio: null,
+    avatarUrl: null,
+    importNames: [],
+    boardTheme: null,
+    pieceSet: null,
+  };
   const credentials = { email: account.email, password: 'senha-de-teste' };
+
+  it('atualiza o perfil e envia a foto', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(200, { account }));
+    const client = createApiClient({ legacyPlayerId: null, fetchImpl });
+
+    await client.updateProfile({ bio: '', boardTheme: 'green' });
+    await client.setAvatar('image/webp', 'AAAA');
+
+    const calls = fetchImpl.mock.calls as unknown as [string, RequestInit][];
+    expect(calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
+      ['/api/v1/me', 'PATCH', JSON.stringify({ bio: '', boardTheme: 'green' })],
+      [
+        '/api/v1/me/avatar',
+        'PUT',
+        JSON.stringify({ mime: 'image/webp', dataBase64: 'AAAA' }),
+      ],
+    ]);
+  });
+
+  it('monta as rotas de jogadores e ranking', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(200, { players: [], games: [], ranking: [] }),
+    );
+    const client = createApiClient({ legacyPlayerId: null, fetchImpl });
+
+    await client.searchPlayers('a b', 10);
+    await client.listPlayerGames('x', { limit: 100, offset: 100 });
+    await client.listVersus('a', 'b');
+    await client.ranking('blitz');
+
+    const calls = fetchImpl.mock.calls as unknown as [string, RequestInit][];
+    expect(calls.map(([url]) => url)).toEqual([
+      '/api/v1/players?q=a+b&limit=10',
+      '/api/v1/players/x/games?limit=100&offset=100',
+      '/api/v1/players/a/versus/b',
+      '/api/v1/ranking?speed=blitz',
+    ]);
+  });
+
+  it('jogador inexistente vira null', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(404, { error: { code: 'PLAYER_NOT_FOUND', message: 'x' } }),
+    );
+    const client = createApiClient({ legacyPlayerId: null, fetchImpl });
+
+    expect(await client.findPlayer('x')).toBeNull();
+  });
+
+  it('registra uma tentativa de estudo', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(200, { item: { itemId: 'm:1' } }));
+    const client = createApiClient({ legacyPlayerId: null, fetchImpl });
+
+    expect(await client.recordStudyAttempt('m:1', true)).toEqual({ itemId: 'm:1' });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect([url, init.method, init.body]).toEqual([
+      '/api/v1/me/study',
+      'POST',
+      JSON.stringify({ itemId: 'm:1', solved: true }),
+    ]);
+  });
 
   it('register sends the legacy anonymous id, login does not', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(200, { account }));
