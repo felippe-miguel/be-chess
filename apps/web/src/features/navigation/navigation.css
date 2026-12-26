@@ -97,6 +97,7 @@
   white-space: nowrap;
   color: var(--color-text-muted);
   text-decoration: none;
+  border: var(--border-width) solid transparent;
   border-radius: var(--radius-md);
 }
 
@@ -108,6 +109,7 @@
 .nav-link[aria-current='page'] {
   color: var(--color-text);
   background: var(--color-selected);
+  border-color: var(--color-border-selected);
 }
 
 .nav-link .line-icon,
@@ -125,7 +127,13 @@
 
 .nav-account {
   margin-top: auto;
+  min-height: 3.25rem;
   padding: 0 0.5rem;
+}
+
+.nav-link.nav-account:not([aria-current]) {
+  background: var(--color-surface-raised);
+  border-color: var(--color-border);
 }
 
 .nav-account .profile-avatar {

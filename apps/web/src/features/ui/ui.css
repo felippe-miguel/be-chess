@@ -10,7 +10,7 @@
   gap: 0.75rem;
   padding: 1rem 1.15rem;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
 }
 
@@ -26,13 +26,8 @@
   cursor: pointer;
 }
 
-/* Dentro de um painel a linha se separa pelo fundo, e nao por outra borda. */
 .profile-card .history-row {
   background: var(--color-surface-raised);
-}
-
-.profile-card .history-row:not(.history-row-active) {
-  border-color: transparent;
 }
 
 .profile-user {
@@ -58,13 +53,12 @@
   --tone: var(--color-text);
   padding: 0.75rem 1rem;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
 }
 
 .profile-card .stat-tile {
   background: var(--color-surface-raised);
-  border-color: transparent;
 }
 
 .stat-tile-green {
@@ -99,7 +93,7 @@
   text-align: center;
   color: var(--color-text-muted);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
 }
 
@@ -109,7 +103,7 @@
   gap: 0.6rem;
   padding: 0.9rem 1rem;
   background: var(--color-surface);
-  border: 1px solid var(--color-danger);
+  border: var(--border-width) solid var(--color-danger);
   border-radius: var(--radius-lg);
 }
 

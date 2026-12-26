@@ -15,7 +15,7 @@
   margin: 0 0 0.35rem;
   padding: 0 0.5rem;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
 
@@ -88,7 +88,7 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-button);
+  border: var(--border-width) solid var(--color-border-button);
   border-radius: var(--radius-sm);
 }
 
@@ -117,7 +117,7 @@
 .game-status {
   padding: 0.75rem 1rem;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
 }
 
@@ -207,7 +207,7 @@
   padding: 0.6rem 0.75rem;
   overflow-y: auto;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
 }
 
@@ -312,6 +312,11 @@
 }
 
 /* Abas e blocos da lateral */
+
+.side-tab-active,
+.side-tab-active:hover:not(:disabled) {
+  border-color: var(--color-border-selected);
+}
 
 .side-tab {
   display: flex;
