@@ -1,5 +1,5 @@
 /** O que e so do dono da sessao: perfil, avatar e estudos. */
-import type { AccountRepository, GameRepository, StudyItem } from '@chesslab/database';
+import type { AccountRepository, GameRepository, StudyItem } from '@bechess/database';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 

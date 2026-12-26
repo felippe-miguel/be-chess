@@ -1,11 +1,11 @@
 /** O que as rotas de partida compartilham: sessao, acesso, escrita e aviso. */
-import type { AccountRepository, GameRepository } from '@chesslab/database';
+import type { AccountRepository, GameRepository } from '@bechess/database';
 import type {
   DomainError,
   DomainErrorCode,
   GameRecord,
   MoveRecord,
-} from '@chesslab/game-domain';
+} from '@bechess/game-domain';
 import type { FastifyRequest } from 'fastify';
 
 import { requireAccount } from './auth/session.js';

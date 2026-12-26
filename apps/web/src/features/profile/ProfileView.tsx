@@ -13,7 +13,8 @@ import { routeToHash } from '../navigation/route.js';
 import { playerNames } from '../stats/stats.js';
 import { AppearancePicker } from '../theme/AppearancePicker.js';
 import { AccountEditor } from './AccountEditor.js';
-import { Avatar } from './Avatar.js';
+import { Avatar } from '../ui/Avatar.js';
+import { Icon } from '../ui/Icon.js';
 import { loadPlayerGames } from './loadGames.js';
 import { PlayerStats } from './PlayerStats.js';
 import { RatingSection } from './RatingSection.js';
@@ -74,15 +75,46 @@ export function ProfileView({
   const shown = owner === undefined ? data?.details.player : account;
 
   return (
-    <div className="history-view">
-      <header className="history-header">
-        <h2>{owner === undefined ? 'Jogador' : 'Perfil'}</h2>
-        {owner === undefined ? null : (
-          <button type="button" onClick={logout}>
-            Sair
-          </button>
-        )}
+    <div className="history-view history-view-wide">
+      <header className="page-title">
+        <Icon name="user" />
+        <div>
+          <h2>{owner === undefined ? 'Jogador' : 'Perfil'}</h2>
+          <p>Estatísticas, partidas e evolução no BeChess.</p>
+        </div>
       </header>
+
+      {shown === undefined ? null : (
+        <section className="profile-card profile-hero">
+          <Avatar name={shown.name} avatarUrl={shown.avatarUrl} />
+          <div className="profile-hero-text">
+            <h2>{shown.name}</h2>
+            {shown.bio === null ? null : <p className="profile-bio">{shown.bio}</p>}
+            {owner === undefined ? null : (
+              <AccountEditor
+                client={client}
+                account={account}
+                suggestions={playerNames(data?.games ?? [])}
+                onChange={owner.onAccountChange}
+              />
+            )}
+          </div>
+          {playerId === account.id ? null : (
+            <a
+              className="button-link profile-action"
+              href={routeToHash({ name: 'compare', a: account.id, b: playerId })}
+            >
+              Comparar comigo
+            </a>
+          )}
+          {owner === undefined ? null : (
+            <button type="button" className="profile-action" onClick={logout}>
+              <Icon name="logout" />
+              Sair
+            </button>
+          )}
+        </section>
+      )}
 
       {logoutError !== null ? <p className="history-row-error">{logoutError}</p> : null}
       {loaded === null ? <p className="history-empty">Carregando...</p> : null}
@@ -90,35 +122,7 @@ export function ProfileView({
         <p className="history-row-error">{loaded.error}</p>
       ) : null}
 
-      {shown === undefined ? null : (
-        <section className="profile-card profile-user">
-          <Avatar name={shown.name} avatarUrl={shown.avatarUrl} />
-          <div>
-            <strong>{shown.name}</strong>
-            {shown.bio === null ? null : <p className="profile-bio">{shown.bio}</p>}
-          </div>
-          {playerId === account.id ? null : (
-            <a
-              className="button-link"
-              href={routeToHash({ name: 'compare', a: account.id, b: playerId })}
-            >
-              Comparar comigo
-            </a>
-          )}
-        </section>
-      )}
-
-      {owner === undefined ? null : (
-        <>
-          <AccountEditor
-            client={client}
-            account={account}
-            suggestions={playerNames(data?.games ?? [])}
-            onChange={owner.onAccountChange}
-          />
-          <AppearancePicker />
-        </>
-      )}
+      {owner === undefined ? null : <AppearancePicker />}
 
       {data === null || shown === undefined ? null : (
         <>

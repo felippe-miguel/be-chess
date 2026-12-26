@@ -2,8 +2,8 @@
  * O exercicio comum as licoes e ao treino com os proprios erros: uma posicao e
  * a sequencia a encontrar. Puro (ADR-008).
  */
-import { chessRules, parseUci } from '@chesslab/chess-core';
-import type { Fen, Uci } from '@chesslab/chess-core';
+import { chessRules, parseUci } from '@bechess/chess-core';
+import type { Fen, Uci } from '@bechess/chess-core';
 
 export interface Exercise {
   /** Chave do progresso no servidor. */

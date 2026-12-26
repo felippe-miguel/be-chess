@@ -1,4 +1,4 @@
-# ChessLab — Decisões
+# BeChess — Decisões
 
 O **porquê** do que não é óbvio no código. O estado e o roadmap estão no
 [`PLAN.md`](./PLAN.md).
@@ -223,11 +223,13 @@ anterior apontaria casas que já mudaram). No hover do resumo, desenha-se o lanc
 apontado. O `squareRenderer` substitui a casa inteira, então precisa reaplicar os
 `squareStyles`.
 
-## ADR-022 — O review tem coluna própria, à direita
+## ADR-022 — A análise toma as duas colunas, sem mover o tabuleiro
 
-Sobra largura e falta altura. O lugar da coluna fica sempre reservado, para o
-tabuleiro e a lateral não se moverem quando ela abre ou fecha. "Lances por
-categoria" fica na lateral, sob a lista de lances: no review cairia abaixo da dobra.
+Sobra largura e falta altura. A análise ocupa o espaço da lateral e do resto à
+direita, em quatro abas (lances, visão geral, estatísticas, momentos-chave), com
+o cabeçalho dentro dela: acima do tabuleiro ele custaria altura. O tamanho do
+tabuleiro sai das mesmas variáveis com ou sem análise, então nada se move ao
+abri-la.
 
 ## ADR-036, ADR-040 e ADR-041 — O coach não inventa motivo
 
@@ -298,6 +300,46 @@ análise. No servidor fica só o progresso.
 A lista de erros é montada e filtrada no front, com as partidas em páginas: o banco
 não sabe o que foi erro (ADR-044). Uma tabela de erros exigiria carga inicial e
 reconciliar a cada reanálise; só vale se carregar as páginas ficar lento.
+
+---
+
+# Interface
+
+## ADR-055 — CSS em camadas e tokens
+
+CSS puro, sem Tailwind nem biblioteca de componentes. O CSS anterior ao redesign
+fica inteiro em `styles/legacy.css`, na camada `legacy`, a mais fraca: regra nova
+vence sem `!important` nem disputa de especificidade, e cada tela migra sozinha.
+Regra substituída sai de `legacy.css`; o arquivo vazio é o fim da migração.
+CSS novo mora na pasta da feature e entra na camada `ui`, o que mais de uma tela
+usa em `features/ui`. `ui` vence a `legacy` até nas variações contextuais: ao mover uma regra, as variações dela vão
+junto. Componente nasce quando o segundo uso aparece.
+
+Cores, raios e fonte moram em `styles/tokens.css`: a paleta só é usada lá, e o
+resto pede o papel. Verde é jogar e começar, violeta é o selecionado, azul é o
+lance atual. Brancas e pretas (barra, gráfico, capturas) não seguem o tema.
+
+---
+
+## ADR-056 — Menu lateral sempre aberto (em teste)
+
+No desktop a lateral fica inteira em todas as telas; até 900px vira barra no
+rodapé. A largura dela é paga pela tela de jogo, que reserva **uma** coluna ao
+lado do tabuleiro em vez de duas: desde o ADR-022 a análise é uma área só e não
+precisa da segunda. Abaixo de uns 1150px de janela o tabuleiro ainda fica menor
+que antes do redesign.
+
+O trilho de 64px que cobria o conteúdo ao expandir foi testado e não agradou; o
+código continua atrás de `KEEP_OPEN`, em `sidebar.ts`, até a decisão firmar.
+
+---
+
+## ADR-057 — O produto é BeChess; o banco continua `chesslab`
+
+O nome antigo ficou só nos identificadores do Postgres (usuário, banco e senha
+padrão). Renomeá-los não muda nada para quem usa e pede migração manual em cada
+instalação, porque o Postgres só os lê ao criar o volume. As chaves do
+`localStorage` mudaram, e `renamedKeys.ts` leva o que já estava salvo.
 
 ---
 

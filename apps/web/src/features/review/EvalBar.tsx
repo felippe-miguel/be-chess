@@ -9,7 +9,7 @@
  *
  * Renderizada sempre, mesmo sem analise: se ela aparecesse e desaparecesse,
  * o tabuleiro mudaria de tamanho ao rodar o review (a largura dele e
- * calculada a partir da coluna, ver `styles.css`). Sem analise ela fica
+ * calculada a partir da coluna, ver `styles/legacy.css`). Sem analise ela fica
  * neutra e sem numero, em vez de insinuar um equilibrio que ninguem
  * calculou.
  *

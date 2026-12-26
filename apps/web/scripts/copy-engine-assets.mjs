@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Copia o script e o `.wasm` do Stockfish (build lite single-threaded) do
- * pacote `stockfish` (dependencia de `@chesslab/chess-engine`) para
+ * pacote `stockfish` (dependencia de `@bechess/chess-engine`) para
  * `apps/web/public/engine/`, onde o Vite os serve como assets estaticos -
  * sem transformacao, identicos em `vite dev` e `vite build`.
  *
@@ -20,11 +20,11 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 
-// Resolvido via `@chesslab/chess-engine` (nao diretamente via `stockfish`)
+// Resolvido via `@bechess/chess-engine` (nao diretamente via `stockfish`)
 // porque, sob o layout estrito do pnpm, `stockfish` e uma dependencia
 // transitiva deste app: ele so existe dentro de
 // `packages/chess-engine/node_modules`, nao no `node_modules` de `apps/web`.
-const chessEnginePackageJson = require.resolve('@chesslab/chess-engine/package.json');
+const chessEnginePackageJson = require.resolve('@bechess/chess-engine/package.json');
 const stockfishPackageJson = require.resolve('stockfish/package.json', {
   paths: [dirname(chessEnginePackageJson)],
 });

@@ -10,8 +10,10 @@ import { useEffect, useState } from 'react';
 import { readActiveGameId } from '../../services/activeGame.js';
 import type { AccountDto, ApiClient, GameDto } from '../../services/api.js';
 import { GameRow } from './GameRow.js';
-import { IconButton } from './Icon.js';
-import { canDeleteGame, removeGameRow } from './historyRows.js';
+import { Icon, IconButton } from '../ui/Icon.js';
+import { appendGames, canDeleteGame, removeGameRow } from './historyRows.js';
+
+const PAGE_SIZE = 50;
 
 interface GamesHistoryViewProps {
   client: ApiClient;
@@ -57,20 +59,47 @@ export function GamesHistoryView({
   // dois DELETE para a mesma partida.
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteFeedback, setDeleteFeedback] = useState<DeleteFeedback | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
   const activeGameId = readActiveGameId();
 
   function load(): void {
     setState({ status: 'loading' });
     client
-      .listGames({ limit: 50 })
+      .listGames({ limit: PAGE_SIZE })
       .then((games) => {
         setState({ status: 'loaded', games });
+        setHasMore(games.length === PAGE_SIZE);
       })
       .catch(() => {
         setState({
           status: 'error',
           message: 'Não foi possível carregar o histórico de partidas.',
         });
+      });
+  }
+
+  function loadMore(offset: number): void {
+    setLoadingMore(true);
+    setMoreError(null);
+    client
+      .listGames({ limit: PAGE_SIZE, offset })
+      .then(
+        (page) => {
+          setState((current) =>
+            current.status === 'loaded'
+              ? { status: 'loaded', games: appendGames(current.games, page) }
+              : current,
+          );
+          setHasMore(page.length === PAGE_SIZE);
+        },
+        () => {
+          setMoreError('Não foi possível carregar mais partidas.');
+        },
+      )
+      .finally(() => {
+        setLoadingMore(false);
       });
   }
 
@@ -130,9 +159,13 @@ export function GamesHistoryView({
   }
 
   return (
-    <div className="history-view">
-      <header className="history-header">
-        <h2>Partidas salvas</h2>
+    <div className="history-view history-view-wide">
+      <header className="page-title">
+        <Icon name="layers" />
+        <div>
+          <h2>Partidas salvas</h2>
+          <p>Suas partidas importadas e salvas no BeChess.</p>
+        </div>
       </header>
 
       {state.status === 'loading' ? <p className="history-empty">Carregando...</p> : null}
@@ -151,7 +184,7 @@ export function GamesHistoryView({
       ) : null}
 
       {state.status === 'loaded' && state.games.length > 0 ? (
-        <ul className="history-list">
+        <ul className="history-list history-cards">
           {state.games.map((game) => (
             <GameRow
               key={game.id}
@@ -200,7 +233,7 @@ export function GamesHistoryView({
                     />
                   ) : null}
                   <IconButton
-                    icon="eye"
+                    icon="open"
                     label="Abrir"
                     disabled={deletingId === game.id}
                     onClick={() => onOpenGame(game.id)}
@@ -218,6 +251,18 @@ export function GamesHistoryView({
             </GameRow>
           ))}
         </ul>
+      ) : null}
+
+      {moreError !== null ? <p className="history-row-error">{moreError}</p> : null}
+      {state.status === 'loaded' && hasMore ? (
+        <button
+          type="button"
+          className="history-more"
+          disabled={loadingMore}
+          onClick={() => loadMore(state.games.length)}
+        >
+          {loadingMore ? 'Carregando...' : 'Carregar mais'}
+        </button>
       ) : null}
     </div>
   );

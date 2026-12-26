@@ -7,8 +7,8 @@
  * cru exige explicitamente o lado que joga, porque adivinhar isso pela
  * paridade do ply e a fonte classica de bug de sinal (ADR-005).
  */
-import type { Color, Fen } from '@chesslab/chess-core';
-import type { EngineScore } from '@chesslab/chess-engine';
+import type { Color, Fen } from '@bechess/chess-core';
+import type { EngineScore } from '@bechess/chess-engine';
 
 /**
  * Valor em centipeoes atribuido a um mate. Bem acima de qualquer vantagem

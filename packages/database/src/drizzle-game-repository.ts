@@ -22,7 +22,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import type { Color, Fen } from '@chesslab/chess-core';
+import type { Color, Fen } from '@bechess/chess-core';
 import type {
   ClockState,
   EngineMetadata,
@@ -35,7 +35,7 @@ import type {
   PlayerId,
   RatedGame,
   TimeControl,
-} from '@chesslab/game-domain';
+} from '@bechess/game-domain';
 
 import type { Database } from './client.js';
 import {

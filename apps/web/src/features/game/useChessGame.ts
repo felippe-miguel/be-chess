@@ -9,7 +9,7 @@
  */
 import { useRef, useState } from 'react';
 
-import { chessRules, parseUci, STARTING_FEN } from '@chesslab/chess-core';
+import { chessRules, parseUci, STARTING_FEN } from '@bechess/chess-core';
 import type {
   AppliedMove,
   ChessGame,
@@ -19,7 +19,7 @@ import type {
   PromotionPiece,
   Square,
   Uci,
-} from '@chesslab/chess-core';
+} from '@bechess/chess-core';
 
 import { destinationSquares, fenAtPly, resolveMoveIntent } from './moveResolution.js';
 import { restoreGame } from './restoreGame.js';

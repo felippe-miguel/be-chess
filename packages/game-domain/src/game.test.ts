@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chessRules, parseUci, STARTING_FEN } from '@chesslab/chess-core';
+import { chessRules, parseUci, STARTING_FEN } from '@bechess/chess-core';
 
 import { initialClock, TIME_CONTROL_PRESETS, type TimeControl } from './clock.js';
 import {

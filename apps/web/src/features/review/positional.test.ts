@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chessRules } from '@chesslab/chess-core';
+import { chessRules } from '@bechess/chess-core';
 
 import { positionalNotes } from './positional.js';
 

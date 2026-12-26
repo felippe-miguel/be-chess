@@ -3,7 +3,7 @@
  * computador. Nenhum import de React ou DOM, testavel em Node puro (ver
  * ADR-008).
  */
-import type { Color, GameStateSnapshot } from '@chesslab/chess-core';
+import type { Color, GameStateSnapshot } from '@bechess/chess-core';
 
 export type GameMode = 'hotseat' | 'vs-engine';
 

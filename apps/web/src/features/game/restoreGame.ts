@@ -1,6 +1,6 @@
 /** Remonta uma partida salva sem perder o que so o PGN de origem tem (puro, ADR-008). */
-import { chessRules, parseUci } from '@chesslab/chess-core';
-import type { ChessGame, Fen, Uci } from '@chesslab/chess-core';
+import { chessRules, parseUci } from '@bechess/chess-core';
+import type { ChessGame, Fen, Uci } from '@bechess/chess-core';
 
 /** `null` se algum lance for ilegal. */
 export function restoreGame(

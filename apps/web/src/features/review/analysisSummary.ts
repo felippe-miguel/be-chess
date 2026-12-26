@@ -2,7 +2,7 @@
  * O que a analise gravada leva alem da precisao: fases, tipos de erro e
  * abertura. Puro (ADR-008).
  */
-import type { Color, Fen } from '@chesslab/chess-core';
+import type { Color, Fen } from '@bechess/chess-core';
 
 import type { AccuracyDto, PhaseAccuracy } from '../../services/api.js';
 import { gameAccuracy } from './classification.js';

@@ -2,8 +2,8 @@
  * Adaptador WASM de `ChessEngine`, para jogar contra o computador no
  * navegador sem nenhum backend envolvido.
  *
- * Exportado como subpath separado (`@chesslab/chess-engine/wasm`) para que
- * o barrel principal do pacote (`@chesslab/chess-engine`) continue neutro
+ * Exportado como subpath separado (`@bechess/chess-engine/wasm`) para que
+ * o barrel principal do pacote (`@bechess/chess-engine`) continue neutro
  * em relacao a ambiente: a API (Fase 3) nunca deve puxar `Worker` nem
  * nenhuma API de navegador so por importar este pacote.
  */

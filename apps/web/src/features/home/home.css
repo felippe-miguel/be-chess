@@ -1,0 +1,797 @@
+/* Inicio: coluna principal e, ao lado, evolucao, conquistas e trilhas. */
+
+.home-view {
+  position: relative;
+  isolation: isolate;
+  max-width: 108rem;
+}
+
+.home-brand {
+  display: none;
+}
+
+.home-layout,
+.home-main,
+.home-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* Topo */
+
+.home-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+}
+
+.home-hero > .profile-avatar {
+  width: 7rem;
+  height: 7rem;
+  font-size: 3rem;
+  border-radius: var(--radius-lg);
+}
+
+.home-hello {
+  min-width: 0;
+}
+
+.home-hello h2 {
+  margin: 0;
+  font-size: 2.25rem;
+  overflow-wrap: anywhere;
+}
+
+.home-hello p {
+  margin: 0.15rem 0;
+  font-size: 1.05rem;
+  color: var(--color-text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.home-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  margin: 0 0 0 1.5rem;
+}
+
+/* Icone a esquerda, ocupando as tres linhas do dado. */
+.home-highlights > div {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: center;
+  column-gap: 0.75rem;
+}
+
+.home-highlights img {
+  grid-row: span 3;
+  align-self: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  object-fit: contain;
+}
+
+.home-highlights dt {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.home-highlights dd {
+  margin: 0;
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-highlights dd.home-note {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.home-note {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.home-note.home-up,
+.home-trend.home-up {
+  color: var(--color-success);
+}
+
+.home-note.home-down,
+.home-trend.home-down {
+  color: var(--color-danger);
+}
+
+/* Botoes */
+
+.home-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 18rem));
+  gap: 0.75rem;
+}
+
+.home-actions .button-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 4rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  border-radius: var(--radius-md);
+}
+
+.home-actions .button-link img {
+  width: 2.25rem;
+  height: 2.25rem;
+  object-fit: contain;
+}
+
+.home-actions .button-link:hover {
+  filter: brightness(1.1);
+}
+
+.home-actions .button-link-primary,
+.home-actions .button-link-primary:hover {
+  border-color: var(--color-primary);
+}
+
+/* Numeros numa faixa so */
+
+.profile-card.home-stats {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.75rem 0;
+  margin: 0;
+  padding-inline: 0;
+}
+
+.home-stats > div {
+  flex: 1 1 9rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-content: center;
+  column-gap: 0.9rem;
+  padding: 0 1.25rem;
+}
+
+.home-stats > div + div {
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.home-stats img {
+  grid-row: span 2;
+  align-self: center;
+  width: 3rem;
+  height: 3rem;
+  object-fit: contain;
+}
+
+.home-stats dt {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.home-stats dd {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-trend {
+  padding: 0.15rem 0.4rem;
+  font-size: 0.75rem;
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-sm);
+}
+
+/* Blocos */
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.home-ongoing,
+.home-training {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.home-ongoing .panel-head h3 {
+  color: var(--color-success);
+}
+
+/* A peca de pedra no canto, atras do conteudo. */
+.home-deco {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+.home-ongoing .home-deco {
+  right: -1rem;
+  bottom: -0.5rem;
+  height: 12rem;
+}
+
+.home-training .home-deco {
+  top: -0.5rem;
+  right: 1rem;
+  width: 7rem;
+  opacity: 0.35;
+}
+
+.home-featured {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.home-mini-board {
+  flex: none;
+  width: min(13rem, 45%);
+}
+
+.home-featured-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.home-featured-info strong {
+  font-size: 1.5rem;
+}
+
+.home-side {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.home-side img {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+button.home-continue {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+  padding: 0.7rem 2rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+button.home-continue:hover:not(:disabled) {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  filter: brightness(1.1);
+}
+
+.home-empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 1rem;
+}
+
+.home-empty img {
+  width: min(11rem, 45%);
+}
+
+.home-others,
+.home-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-others li {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.home-others li + li {
+  margin-top: 0.5rem;
+}
+
+/* Proximo treino */
+
+.home-lesson {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  gap: 1.25rem 1rem;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.home-badge {
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  background: var(--color-selected);
+  border: var(--border-width) solid var(--color-border-selected);
+  border-radius: var(--radius-md);
+}
+
+.home-badge img {
+  width: 4rem;
+  height: 4rem;
+  object-fit: contain;
+}
+
+.home-lesson-text {
+  grid-column: 2 / -1;
+}
+
+.home-lesson-text strong {
+  display: block;
+  font-size: 1.4rem;
+}
+
+.home-lesson-text small,
+.home-lesson-progress small {
+  color: var(--color-text-muted);
+}
+
+.home-lesson-progress {
+  grid-column: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.home-lesson-go {
+  grid-column: 3;
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  color: var(--color-accent);
+  background: var(--color-selected);
+  border: var(--border-width) solid var(--color-border-selected);
+  border-radius: var(--radius-md);
+}
+
+.home-lesson:hover .home-lesson-go {
+  background: var(--color-surface-hover);
+}
+
+/* Ultimas partidas (`GameLine`) e com quem jogar */
+
+.home-lines li {
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.profile-card .home-lines .game-line {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) 3rem auto auto;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+}
+
+.game-line .game-result {
+  min-width: 0;
+  width: 100%;
+  font-size: 0.8rem;
+}
+
+.game-line-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.game-line-name img {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.game-line time {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.home-opponent {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.home-opponent > a:first-child {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.home-rating {
+  padding: 0.25rem 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--color-surface-raised);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 999px;
+}
+
+.home-opponent .home-invite {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  background: var(--color-selected);
+  border-color: var(--color-border-selected);
+}
+
+.home-invite img {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+/* Coluna da direita */
+
+.home-activity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.25rem;
+}
+
+.home-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1.15rem);
+  gap: 0.3rem;
+}
+
+.home-calendar > span:not(.home-day) {
+  font-size: 0.7rem;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.home-day {
+  height: 1.15rem;
+  background: var(--color-surface-hover);
+  border-radius: 4px;
+}
+
+.home-day-1 {
+  background: color-mix(in srgb, var(--color-success) 40%, var(--color-surface-hover));
+}
+
+.home-day-2 {
+  background: color-mix(in srgb, var(--color-success) 70%, var(--color-surface-hover));
+}
+
+.home-day-3 {
+  background: var(--color-success);
+}
+
+.home-day-future {
+  background: transparent;
+}
+
+.home-activity ul {
+  flex: 1 1 8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-activity li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  white-space: nowrap;
+}
+
+.home-activity li img {
+  width: 1.75rem;
+  height: 1.75rem;
+  object-fit: contain;
+}
+
+.home-medals {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-medals img {
+  display: block;
+  width: 100%;
+}
+
+.home-awards summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--color-accent);
+}
+
+.home-goals {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-goals li {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+  font-size: 0.85rem;
+}
+
+.home-goals img {
+  width: 2.25rem;
+}
+
+.home-goals small {
+  display: block;
+  color: var(--color-text-muted);
+}
+
+.home-track {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.4rem;
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--color-surface-raised);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.home-track:hover {
+  border-color: var(--color-border-selected);
+}
+
+.home-track img {
+  grid-row: span 2;
+  width: 6.5rem;
+  height: 4.25rem;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+
+.home-track .progress-bar {
+  grid-column: 2 / -1;
+}
+
+.home-track .progress-bar > span {
+  background: var(--color-success);
+}
+
+.home-percent {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Larguras */
+
+@media (min-width: 800px) {
+  .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1399px) {
+  .home-aside {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    align-items: start;
+  }
+}
+
+/* A biblioteca no canto, atras do topo e acima da coluna da direita. */
+@media (min-width: 1100px) {
+  .home-view::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: 0;
+    width: min(46rem, 48%);
+    height: 17rem;
+    background: url('../../assets/library.jpg') right center / cover no-repeat;
+    mask-image:
+      linear-gradient(90deg, transparent, black 40%),
+      linear-gradient(black 75%, transparent);
+    mask-composite: intersect;
+  }
+}
+
+@media (min-width: 1400px) {
+  .home-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2.5fr) minmax(21rem, 1fr);
+    align-items: start;
+  }
+
+  /* Comeca abaixo da biblioteca. */
+  .home-aside {
+    padding-top: 13.5rem;
+  }
+}
+
+/* Celular: a marca no alto, o castelo atras da saudacao e o rating em cartao. */
+@media (max-width: 900px) {
+  .home-brand {
+    display: block;
+  }
+
+  .home-brand img {
+    width: 9rem;
+  }
+
+  .home-view::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: 0;
+    width: min(16rem, 70%);
+    height: 12rem;
+    background: url('../../assets/castle.jpg') center 38% / cover no-repeat;
+    mask-image:
+      linear-gradient(90deg, transparent, black 55%),
+      linear-gradient(black 55%, transparent);
+    mask-composite: intersect;
+  }
+
+  /* Uma coluna so, com os blocos das duas intercalados na ordem do celular. */
+  .home-main,
+  .home-aside,
+  .home-grid,
+  .home-hero {
+    display: contents;
+  }
+
+  .home-layout > * > *,
+  .home-hero > * {
+    order: 4;
+  }
+
+  .home-hero > .profile-avatar {
+    order: -3;
+    align-self: flex-start;
+    width: 5rem;
+    height: 5rem;
+    font-size: 2.2rem;
+  }
+
+  .home-hero > .home-hello {
+    order: -3;
+  }
+
+  .home-hello h2 {
+    font-size: 1.6rem;
+  }
+
+  .home-main > .home-actions {
+    order: -2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-actions .button-link-primary {
+    grid-column: 1 / -1;
+  }
+
+  .home-actions .button-link {
+    text-align: center;
+  }
+
+  .home-hero > .home-highlights {
+    order: -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0.9rem 1rem;
+    background: var(--color-surface);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+
+  .home-main > .home-stats {
+    order: 0;
+  }
+
+  .home-grid > .home-ongoing {
+    order: 1;
+  }
+
+  .home-grid > .home-training {
+    order: 2;
+  }
+
+  .home-aside > .home-tracks {
+    order: 3;
+  }
+
+  .home-aside > .home-evolution {
+    order: 5;
+  }
+
+  .home-aside > .home-awards {
+    order: 6;
+  }
+}
+
+@media (max-width: 600px) {
+  .home-stats > div {
+    padding: 0 0.6rem;
+  }
+
+  .home-stats > div + div {
+    border-left: none;
+  }
+
+  .home-stats dd {
+    font-size: 1.5rem;
+  }
+
+  .home-deco {
+    display: none;
+  }
+
+  .profile-card .home-lines .game-line {
+    grid-template-columns: 5.5rem minmax(0, 1fr) 2.75rem auto;
+  }
+
+  .game-line time {
+    display: none;
+  }
+}

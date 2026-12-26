@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { chessRules, parseUci } from '@chesslab/chess-core';
+import { chessRules, parseUci } from '@bechess/chess-core';
 
 import type { GameDto, TrainingGameDto } from '../../services/api.js';
 import type { PositionAnalysis } from '../review/reviewModel.js';
@@ -228,6 +228,13 @@ describe('listMistakes', () => {
   it('esconde os resolvidos ou traz todos, sempre do mais recente', () => {
     expect(ids('unresolved')).toEqual(['mid', 'old']);
     expect(ids('all')).toEqual(['new', 'mid', 'old']);
+  });
+
+  it('filtra por categoria', () => {
+    const category = mistakes[0]!.review.classification as 'blunder' | 'mistake' | 'miss';
+    expect(listMistakes(mistakes, progress, 'all', category)).toHaveLength(3);
+    const other = category === 'miss' ? 'blunder' : 'miss';
+    expect(listMistakes(mistakes, progress, 'all', other)).toEqual([]);
   });
 
   it('numera o lance de cada lado', () => {

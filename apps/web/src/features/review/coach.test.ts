@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chessRules } from '@chesslab/chess-core';
+import { chessRules } from '@bechess/chess-core';
 
 import type { CandidateMove } from './candidates.js';
 import type { MoveClassification } from './classification.js';

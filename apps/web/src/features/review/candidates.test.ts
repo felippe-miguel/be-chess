@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Fen, San, Uci } from '@chesslab/chess-core';
-import type { EngineLine } from '@chesslab/chess-engine';
+import type { Fen, San, Uci } from '@bechess/chess-core';
+import type { EngineLine } from '@bechess/chess-engine';
 
 import {
   alternativeWinDrop,

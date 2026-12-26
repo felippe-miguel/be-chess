@@ -1,0 +1,254 @@
+/* Casca do app e menu (ADR-056). A largura que o menu ocupa e a de `.nav`; o
+   painel dentro dele pode passar dela, e entao cobre o conteudo sem mover o
+   tabuleiro. */
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.app-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.nav {
+  --nav-full: 13.5rem;
+  flex: none;
+  width: var(--nav-full);
+}
+
+.nav-rail {
+  width: 4rem;
+}
+
+.nav-panel {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0.75rem 0.5rem;
+  overflow: hidden auto;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+}
+
+.nav-open .nav-panel {
+  width: var(--nav-full);
+  box-shadow: 0.5rem 0 1.5rem rgb(0 0 0 / 50%);
+}
+
+.nav-brand {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 0.5rem;
+}
+
+.nav-logo {
+  width: 100%;
+  max-width: 11rem;
+}
+
+.nav-mark {
+  display: none;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.nav-rail:not(.nav-open) .nav-mark {
+  display: block;
+}
+
+.nav-rail:not(.nav-open) .nav-logo {
+  display: none;
+}
+
+.nav-toggle {
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  width: 3rem;
+  height: 2.5rem;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+}
+
+.nav-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-md);
+}
+
+.nav-link:hover {
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+}
+
+.nav-link[aria-current='page'] {
+  color: var(--color-text);
+  background: var(--color-selected);
+  border-color: var(--color-border-selected);
+}
+
+.nav-link .line-icon,
+.nav-icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.nav-icon {
+  width: 1.75rem;
+  height: 1.75rem;
+  object-fit: contain;
+}
+
+.nav-account {
+  margin-top: auto;
+  min-height: 3.25rem;
+  padding: 0 0.5rem;
+}
+
+.nav-link.nav-account:not([aria-current]) {
+  background: var(--color-surface-raised);
+  border-color: var(--color-border);
+}
+
+.nav-account .profile-avatar {
+  width: 2rem;
+  height: 2rem;
+  font-size: 0.95rem;
+  border-radius: var(--radius-sm);
+}
+
+.nav-account .line-icon {
+  margin: 0 0.4rem;
+}
+
+.nav-account .nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Castelo no pe da lateral e do trilho, so quando ha altura sobrando. */
+.nav-art {
+  display: none;
+}
+
+@media (min-width: 901px) and (min-height: 700px) {
+  .nav .nav-art {
+    display: block;
+    flex: none;
+    height: 17rem;
+    margin: auto -0.5rem 0;
+    background: url('../../assets/castle.jpg') center 62% / cover no-repeat;
+    mask-image: linear-gradient(transparent, black 30%, black 85%, transparent);
+  }
+
+  .nav .nav-art + .nav-account {
+    margin-top: 0;
+  }
+}
+
+/* No trilho o nome some da tela, mas continua para o leitor de tela. */
+.nav-rail:not(.nav-open) .nav-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Teste do menu aberto: reserva uma coluna so ao lado do tabuleiro, para ele
+   nao pagar pela largura do menu. */
+@media (min-width: 901px) {
+  .game-view {
+    --side-reserve: 276px;
+    --side-width: clamp(260px, 100% - var(--board-width) - 1rem, 420px);
+  }
+}
+
+/* Celular: a barra de baixo, igual em todas as telas. */
+@media (max-width: 900px) {
+  :root {
+    --nav-height: 3.5rem;
+  }
+
+  .app-shell {
+    flex-direction: column;
+    padding-bottom: var(--nav-height);
+  }
+
+  .nav,
+  .nav-rail {
+    width: auto;
+  }
+
+  .nav-panel,
+  .nav-open .nav-panel {
+    position: fixed;
+    inset: auto 0 0;
+    width: auto;
+    height: var(--nav-height);
+    padding: 0.25rem;
+    overflow: visible;
+    border-top: 1px solid var(--color-border);
+    border-right: none;
+    box-shadow: none;
+  }
+
+  .nav-brand,
+  .nav-toggle,
+  .nav-account {
+    display: none;
+  }
+
+  .nav-items {
+    flex-direction: row;
+  }
+
+  .nav-items li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .nav-items .nav-link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.1rem;
+    min-height: 3rem;
+    padding: 0;
+    font-size: 0.7rem;
+  }
+
+  .nav-items .nav-label,
+  .nav-rail:not(.nav-open) .nav-items .nav-label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+}

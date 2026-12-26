@@ -20,8 +20,8 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import type { Color, Fen, GameOutcome, San, Uci } from '@chesslab/chess-core';
-import type { GameEndReason, GameStatus, OpponentType } from '@chesslab/game-domain';
+import type { Color, Fen, GameOutcome, San, Uci } from '@bechess/chess-core';
+import type { GameEndReason, GameStatus, OpponentType } from '@bechess/game-domain';
 import type { AnalysisAccuracy } from './repository.js';
 
 /**

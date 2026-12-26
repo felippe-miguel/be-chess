@@ -4,7 +4,7 @@
  * `useMoveSounds.ts` (ADR-008 — logica delicada de UI sai do React e vira
  * modulo puro testavel em Node).
  */
-import type { AppliedMove } from '@chesslab/chess-core';
+import type { AppliedMove } from '@bechess/chess-core';
 
 export type SoundId = 'move' | 'capture' | 'castle' | 'promote' | 'check' | 'game-end';
 

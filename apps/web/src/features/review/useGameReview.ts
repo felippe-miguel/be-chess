@@ -20,14 +20,14 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import type { AppliedMove, Fen } from '@chesslab/chess-core';
-import { createWasmChessEngine } from '@chesslab/chess-engine/wasm';
+import type { AppliedMove, Fen } from '@bechess/chess-core';
+import { createWasmChessEngine } from '@bechess/chess-engine/wasm';
 import {
   isCompleteIteration,
   type BestMoveResult,
   type ChessEngine,
   type StrengthLevel,
-} from '@chesslab/chess-engine';
+} from '@bechess/chess-engine';
 
 import { ENGINE_WORKER_URL } from '../engine/useEngine.js';
 import { buildCandidates, CANDIDATE_COUNT } from './candidates.js';

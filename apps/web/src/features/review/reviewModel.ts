@@ -5,8 +5,8 @@
  * Puro e testavel em Node (ADR-008). Quem executa a engine e
  * `useGameReview.ts`; este modulo so recebe o resultado pronto.
  */
-import { chessRules } from '@chesslab/chess-core';
-import type { AppliedMove, Color, Fen, San, Uci } from '@chesslab/chess-core';
+import { chessRules } from '@bechess/chess-core';
+import type { AppliedMove, Color, Fen, San, Uci } from '@bechess/chess-core';
 
 import {
   classifyMove,

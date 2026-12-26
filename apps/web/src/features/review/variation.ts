@@ -2,8 +2,8 @@
  * Linha alternativa do review (M11): um ramo linear que sai de uma posicao da
  * partida e vive so na aba (ADR-038). Puro e testavel em Node (ADR-008).
  */
-import { chessRules } from '@chesslab/chess-core';
-import type { AppliedMove, Fen, MoveInput } from '@chesslab/chess-core';
+import { chessRules } from '@bechess/chess-core';
+import type { AppliedMove, Fen, MoveInput } from '@bechess/chess-core';
 
 export interface Variation {
   readonly moves: readonly AppliedMove[];

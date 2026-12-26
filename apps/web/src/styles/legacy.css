@@ -1,61 +1,19 @@
 :root {
-  color-scheme: dark;
-
-  --color-bg: #11161c;
-  --color-surface: #1a2029;
-  --color-surface-raised: #212833;
-  --color-border: #2c3542;
-  --color-text: #e8ecf1;
-  --color-text-muted: #9aa5b3;
-  --color-accent: #60a5fa;
-  --color-accent-strong: #3b82f6;
-  --color-danger: #f87171;
-  --color-success: #4ade80;
-  --color-warning: #facc15;
-
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-
-  --font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
-
   /* Altura util para o tabuleiro: a viewport menos o padding vertical do
-     `.game-view` (1.5rem em cima e embaixo). `dvh` e nao `vh` porque no
+     `.game-view` (1rem em cima e embaixo). `dvh` e nao `vh` porque no
      celular a barra do navegador entra na conta de `vh` e o tabuleiro
      passava da tela. Mantenha em sincronia com aquele padding. */
   --player-bar-height: 2.75rem;
   /* As duas barras de jogador saem da altura que sobra para o tabuleiro. */
-  --nav-height: 2.75rem;
+  /* So o menu do celular toma altura; ver `navigation.css`. */
+  --nav-height: 0px;
   --board-max-size: calc(
-    100dvh - 3rem - var(--nav-height) - 2 * var(--player-bar-height)
+    100dvh - 2rem - var(--nav-height) - 2 * var(--player-bar-height)
   );
 }
 
 a {
   color: var(--color-accent);
-}
-
-.nav-menu {
-  display: flex;
-  justify-content: center;
-  height: var(--nav-height);
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.nav-menu a {
-  flex: 1 1 0;
-  max-width: 10rem;
-  display: grid;
-  place-items: center;
-  color: var(--color-text-muted);
-  text-decoration: none;
-  border-bottom: 2px solid transparent;
-}
-
-.nav-menu a[aria-current='page'] {
-  color: var(--color-text);
-  border-bottom-color: var(--color-accent);
 }
 
 * {
@@ -86,7 +44,7 @@ button {
   font-size: 0.95rem;
   color: var(--color-text);
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border-button);
   border-radius: var(--radius-sm);
   padding: 0.5rem 0.9rem;
   cursor: pointer;
@@ -97,8 +55,8 @@ button {
 }
 
 button:hover:not(:disabled) {
-  background: var(--color-accent-strong);
-  border-color: var(--color-accent-strong);
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-strong);
 }
 
 button:active:not(:disabled) {
@@ -111,16 +69,16 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
 textarea {
   font-family: ui-monospace, 'SF Mono', 'Cascadia Code', monospace;
   font-size: 0.85rem;
-  background: var(--color-surface);
+  background: var(--color-bg);
   color: var(--color-text);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   padding: 0.6rem;
   resize: vertical;
@@ -142,24 +100,31 @@ h3 {
    so existe na aba dele, mas o lugar e sempre reservado: abrir e fechar nao
    move nem redimensiona as outras duas (ADR-022). Por isso nenhuma largura
    aqui depende de quantas colunas estao na tela.
-   Teto: 950 (tabuleiro) + 420 + 420 (laterais) + 2 gaps + padding. */
+   Teto: 950 (tabuleiro) + 420 + 420 (laterais) + 2 gaps + padding. Os gaps e o
+   minimo das laterais sao o que paga o trilho do menu (ADR-056). */
 .game-view {
-  /* O que as laterais e os gaps tomam do tabuleiro: 2 x (300px + 1.5rem). */
-  --side-reserve: 648px;
+  /* O que as laterais e os gaps tomam do tabuleiro: 2 x (284px + 1rem). */
+  --side-reserve: 600px;
   /* 70px: barra de vantagem, icones e os dois gaps. O teto de 950px so manda
      em monitor muito alto; em tela normal decide a altura disponivel. */
+  --board-extra: 70px;
   --board-width: max(
     320px,
-    min(var(--board-max-size) + 70px, 950px, 100% - var(--side-reserve))
+    min(var(--board-max-size) + var(--board-extra), 950px, 100% - var(--side-reserve))
   );
-  --side-width: clamp(300px, (100% - var(--board-width) - 3rem) / 2, 420px);
+  --side-width: clamp(284px, (100% - var(--board-width) - 2rem) / 2, 420px);
   display: flex;
   flex-wrap: wrap;
-  gap: 1.5rem;
+  gap: 1rem;
   align-items: flex-start;
-  padding: 1.5rem;
-  max-width: 1886px;
+  padding: 1rem;
+  max-width: 1854px;
   margin: 0 auto;
+}
+
+/* Sem barra de vantagem: sobram os icones e um gap. */
+.game-view-no-eval {
+  --board-extra: 40px;
 }
 
 /* A largura mora na COLUNA (barra de vantagem + tabuleiro), nao no tabuleiro:
@@ -178,63 +143,7 @@ h3 {
   min-width: 0;
 }
 
-.player-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  height: var(--player-bar-height);
-}
-
-.player-bar-info {
-  min-width: 0;
-}
-
-.player-bar p {
-  margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.player-bar-name {
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-
-.player-bar-elo {
-  font-weight: 400;
-  color: var(--color-text-muted);
-}
-
-.player-bar-captured {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 1.2rem;
-  font-size: 1rem;
-  line-height: 1.2rem;
-  color: var(--color-text-muted);
-}
-
 /* Pecas iguais se sobrepoem, como no chess.com. */
-.captured-group {
-  letter-spacing: -0.3em;
-  padding-right: 0.3em;
-}
-
-.captured-w {
-  color: #f4f6f8;
-}
-
-.captured-b {
-  color: #6b7583;
-}
-
-.player-bar-advantage {
-  font-size: 0.8rem;
-}
-
 .board-tools {
   display: flex;
   flex-direction: column;
@@ -248,38 +157,6 @@ h3 {
   width: 2rem;
   height: 2rem;
   padding: 0;
-}
-
-.board-tools svg {
-  width: 1.1rem;
-  height: 1.1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.player-bar-clock {
-  padding: 0.2rem 0.6rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.player-bar-clock-running {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 1px var(--color-accent) inset;
-}
-
-.player-bar-clock-low {
-  color: var(--color-danger);
-}
-
-.player-bar-clock-running.player-bar-clock-low {
-  border-color: var(--color-danger);
-  box-shadow: 0 0 0 1px var(--color-danger) inset;
 }
 
 .board-container {
@@ -309,8 +186,8 @@ h3 {
   margin: var(--player-bar-height) 0;
   flex: 0 0 22px;
   /* O fundo e a fatia das pretas; a das brancas e desenhada por cima. */
-  background: #1d232c;
-  border: 1px solid var(--color-border);
+  background: var(--color-side-black);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-sm);
   overflow: hidden;
 }
@@ -330,7 +207,7 @@ h3 {
   right: 0;
   bottom: 0;
   left: 0;
-  background: #e8ecf1;
+  background: var(--color-side-white);
   transition: height 180ms ease;
 }
 
@@ -359,7 +236,7 @@ h3 {
 }
 
 .eval-bar-value-on-white {
-  color: #11161c;
+  color: var(--color-ink);
 }
 
 .eval-bar-value-on-black {
@@ -377,12 +254,8 @@ h3 {
 /* Nao cabem tres colunas: o review vai para baixo das outras duas. */
 @media (max-width: 1200px) {
   .game-view {
-    --side-reserve: 324px;
-    --side-width: clamp(300px, 100% - var(--board-width) - 1.5rem, 420px);
-  }
-
-  .side-panel-review {
-    width: 100%;
+    --side-reserve: 276px;
+    --side-width: clamp(260px, 100% - var(--board-width) - 1rem, 420px);
   }
 }
 
@@ -395,10 +268,6 @@ h3 {
     align-items: center;
     padding: 1rem;
   }
-
-  .side-panel-review {
-    width: var(--side-width);
-  }
 }
 
 /* Abas e blocos comprimiveis da barra lateral */
@@ -408,7 +277,7 @@ h3 {
   gap: 0.25rem;
   padding: 0.25rem;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
 
@@ -423,18 +292,18 @@ h3 {
 
 .side-tab-active {
   color: var(--color-text);
-  background: var(--color-surface-raised);
-  border-color: var(--color-border);
+  background: var(--color-selected);
+  border-color: var(--color-selected);
 }
 
 .side-tab-active:hover:not(:disabled) {
-  background: var(--color-surface-raised);
-  border-color: var(--color-border);
+  background: var(--color-selected);
+  border-color: var(--color-selected);
 }
 
 .panel-section {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
 
@@ -495,8 +364,7 @@ h3 {
    bloco for usado fora de uma secao. */
 .panel-section-body > .game-setup,
 .panel-section-body > .move-list,
-.panel-section-body > .pgn-panel,
-.panel-section-body > .review-panel {
+.panel-section-body > .pgn-panel {
   background: none;
   border: none;
   border-radius: 0;
@@ -512,134 +380,15 @@ h3 {
 
 /* Game status */
 
-.game-status {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 0.9rem 1rem;
-}
-
-.game-status-turn,
-.game-status-outcome {
-  margin: 0;
-  font-size: 1.05rem;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.game-status-outcome {
-  color: var(--color-warning);
-  font-weight: 600;
-}
-
-.check-badge {
-  background: var(--color-danger);
-  color: #1a0505;
-  font-size: 0.8rem;
-  font-weight: 700;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-}
-
-.history-banner {
-  margin-top: 0.75rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
-  border-top: 1px solid var(--color-border);
-  padding-top: 0.6rem;
-}
-
 /* Controls */
 
-.history-controls {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.history-actions,
-.game-controls-nav {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.game-controls-nav button {
-  min-width: 2.4rem;
-  font-weight: 700;
-}
-
 /* Move list */
-
-.move-list {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 0.9rem 1rem;
-  max-height: 260px;
-  overflow-y: auto;
-}
-
-.move-list-empty {
-  color: var(--color-text-muted);
-  text-align: center;
-}
-
-.move-row-initial {
-  display: block;
-  width: 100%;
-  text-align: left;
-  background: transparent;
-  border: none;
-  margin-bottom: 0.4rem;
-  color: var(--color-text-muted);
-}
-
-.move-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.move-table td {
-  padding: 0.15rem 0.3rem;
-}
-
-.move-number {
-  color: var(--color-text-muted);
-  width: 2rem;
-}
-
-.move-cell {
-  background: transparent;
-  border: none;
-  color: var(--color-text);
-  padding: 0.2rem 0.5rem;
-  border-radius: var(--radius-sm);
-  width: 100%;
-  text-align: left;
-}
-
-.move-cell:hover:not(:disabled) {
-  background: var(--color-surface-raised);
-}
-
-.move-cell-active {
-  background: var(--color-accent-strong);
-  color: #0a1220;
-  font-weight: 700;
-}
 
 /* PGN panel */
 
 .pgn-panel {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 0.9rem 1rem;
   display: flex;
@@ -679,7 +428,7 @@ h3 {
 
 .promotion-dialog {
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: 1.25rem;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
@@ -730,20 +479,6 @@ h3 {
 
 /* Conta */
 
-.history-view.account-view {
-  max-width: 420px;
-}
-
-.account-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
 .account-card p {
   margin: 0;
 }
@@ -758,318 +493,27 @@ h3 {
   font: inherit;
   color: inherit;
   background: transparent;
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border-strong);
   border-radius: var(--radius-md);
   padding: 0.5rem;
 }
 
-/* Inicio: dois blocos por linha quando cabem. */
-
-.home-view {
-  max-width: 1100px;
-}
-
-.home-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  gap: 1rem;
-  align-items: start;
-}
-
-/* A linha toda: a lista de partidas fica do tamanho da aba "Partidas". */
-.home-grid-wide {
-  grid-column: 1 / -1;
-}
-
-.button-link-primary {
-  background: var(--color-accent-strong);
-  border-color: var(--color-accent-strong);
+.button-link.button-link-primary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-ink);
   font-weight: 700;
 }
 
-.study-item.button-link small {
-  margin-top: 0.15rem;
-}
-
-/* Historico de partidas */
-
-.history-view {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.history-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.history-header h2 {
-  margin: 0;
-  font-size: 1.1rem;
-}
-
-.history-empty {
-  color: var(--color-text-muted);
-  text-align: center;
-  padding: 2rem 1rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.history-error {
-  background: var(--color-surface);
-  border: 1px solid var(--color-danger);
-  border-radius: var(--radius-md);
-  padding: 0.9rem 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.history-error p {
-  margin: 0;
-  color: var(--color-danger);
-}
-
-.history-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.history-row {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 0.75rem 1rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.history-row-active {
-  border-color: var(--color-accent);
-}
-
-/* Bloco de partida: tres linhas, cada elemento sempre no mesmo lugar. */
-.game-row {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: stretch;
-}
-
-/* Laterais iguais: o ritmo fica no centro do bloco, e nao no do que sobra. */
-.game-row-top {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.game-row-top > :last-child {
-  justify-self: end;
-}
-
-.game-row-speed {
-  font-size: 0.85rem;
-  text-align: center;
-  color: var(--color-text-muted);
-}
-
-.game-row-main {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.game-row-main time {
-  flex: none;
-}
-
-/* Largura fixa para os nomes: a coluna da precisao e a mesma em todo bloco. */
-.game-row-players {
-  flex: 1 1 0;
-  display: grid;
-  grid-template-columns: minmax(0, 20rem) auto;
-  align-items: center;
-  gap: 0.35rem 0.75rem;
-  min-width: 0;
-}
-
-.game-row-player {
-  grid-column: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-width: 0;
-}
-
-.game-row-player .profile-avatar {
-  width: 1.4rem;
-  height: 1.4rem;
-  font-size: 0.75rem;
-  border-radius: 4px;
-}
-
-.game-row-name {
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.game-row-accuracy {
-  grid-column: 2;
-  justify-self: end;
-  font-size: 0.85rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-warning);
-}
-
-.game-row-bottom {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--color-border);
-}
-
-.game-row-bottom .history-row-actions {
-  margin-left: auto;
-}
-
-.game-row-details {
-  flex: 1 1 10rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-}
-
-.game-row-opening {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-/* A cor com que se jogou. A borda separa o preto do fundo escuro. */
-.color-square {
-  flex: none;
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 1px solid var(--color-text-muted);
-  border-radius: 2px;
-}
-
-.color-square-w {
-  background: #f4f6f8;
-}
-
-.color-square-b {
-  background: #11161c;
-}
-
-.icon-button {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-}
-
-.line-icon {
-  width: 1.1rem;
-  height: 1.1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.history-row-info {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: center;
-  color: var(--color-text);
-}
-
-.history-row-date {
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-}
-
-.history-row-badge {
-  background: var(--color-accent);
-  color: #0a1220;
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-}
-
-.history-row-badge-win {
-  background: var(--color-success);
-}
-
-.history-row-badge-draw {
-  background: var(--color-text-muted);
-}
-
-.history-row-badge-loss {
-  background: var(--color-danger);
-}
-
-.history-row-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.history-row-danger {
-  color: var(--color-danger);
-  border-color: var(--color-danger);
-}
-
-.history-row-danger:hover:not(:disabled) {
-  background: var(--color-danger);
-  border-color: var(--color-danger);
-  color: var(--color-bg);
-}
-
-.history-row-confirm {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.history-row-error {
-  color: var(--color-danger);
-  font-size: 0.85rem;
+.button-link.button-link-primary:hover {
+  filter: brightness(1.1);
 }
 
 /* Game setup (modo / lado / dificuldade) */
 
 .game-setup {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 0.9rem 1rem;
   display: flex;
@@ -1091,7 +535,7 @@ h3 {
   font-size: 0.9rem;
   color: var(--color-text);
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   padding: 0.45rem 0.6rem;
 }
@@ -1102,9 +546,17 @@ h3 {
 
 .game-setup-start {
   flex: 1 1 100%;
-  background: var(--color-accent-strong);
-  border-color: var(--color-accent-strong);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-ink);
   font-weight: 700;
+}
+
+/* Sem repetir o fundo, o hover global escureceria o botao e o texto sumiria. */
+.game-setup-start:hover:not(:disabled) {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  filter: brightness(1.1);
 }
 
 /* Engine banner (carregando / pensando / falha) */
@@ -1114,7 +566,7 @@ h3 {
   font-size: 0.9rem;
   color: var(--color-text-muted);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 0.6rem 0.9rem;
 }
@@ -1132,19 +584,12 @@ h3 {
 
 .review-panel {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 0.9rem 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
-}
-
-.review-header {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.6rem;
 }
 
 .review-hint,
@@ -1171,14 +616,14 @@ h3 {
 .eval-graph {
   width: 100%;
   height: 80px;
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-sm);
   display: block;
 }
 
 /* A fatia das brancas tem a cor da barra de vantagem: e a mesma leitura. */
 .eval-graph-white {
-  fill: #e8ecf1;
+  fill: var(--color-side-white);
 }
 
 .eval-graph-black {
@@ -1229,7 +674,7 @@ h3 {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.25rem calc(0.25rem + 1px);
+  padding: 0.25rem calc(0.25rem + var(--border-width));
   font-size: 0.85rem;
   line-height: 1.4rem;
 }
@@ -1255,10 +700,8 @@ h3 {
 
 .review-verdict .class-badge {
   flex: none;
-  height: 1.5em;
-  min-width: 1.5em;
-  padding: 0 0.3em;
-  font-size: 0.8em;
+  width: 1.35rem;
+  height: 1.35rem;
 }
 
 /* A cor do selo vem da classe `class-badge-*` da propria linha. */
@@ -1277,7 +720,7 @@ h3 {
 .review-coach {
   margin: auto 0 0;
   min-height: 2.8rem;
-  padding: 0 calc(0.25rem + 1px);
+  padding: 0 calc(0.25rem + var(--border-width));
   font-size: 0.85rem;
   line-height: 1.4rem;
 }
@@ -1300,7 +743,7 @@ h3 {
   align-items: baseline;
   gap: 0.4rem;
   font-size: 0.8rem;
-  color: #9aa7b4;
+  color: var(--color-text-muted);
 }
 
 .review-opening-eco {
@@ -1362,7 +805,7 @@ h3 {
   align-items: flex-start;
   gap: 0.5rem;
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-sm);
   color: var(--color-text);
   padding: 0.3rem 0.5rem;
@@ -1372,16 +815,15 @@ h3 {
   cursor: pointer;
 }
 
-.review-moment:hover {
+.review-moment:hover:not(:disabled) {
+  background: var(--color-surface-raised);
   border-color: var(--color-accent);
 }
 
 .review-moment .class-badge {
   flex: none;
-  height: 1.5em;
-  min-width: 1.5em;
-  padding: 0 0.3em;
-  font-size: 0.8em;
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 /* Melhores lances da posicao exibida: mesma linguagem visual dos
@@ -1410,7 +852,7 @@ h3 {
   align-items: flex-start;
   gap: 0.5rem;
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-sm);
   color: var(--color-text);
   padding: 0.25rem;
@@ -1421,13 +863,15 @@ h3 {
   cursor: pointer;
 }
 
-.review-candidate:hover {
+.review-candidate:hover:not(:disabled) {
+  background: var(--color-surface-raised);
   border-color: var(--color-accent);
 }
 
-.review-candidate[aria-pressed='true'] {
+.review-candidate[aria-pressed='true'],
+.review-candidate[aria-pressed='true']:hover:not(:disabled) {
   border-color: var(--color-accent);
-  background: var(--color-surface);
+  background: var(--color-selected);
 }
 
 .review-candidate-row {
@@ -1456,6 +900,7 @@ h3 {
 }
 
 .variation-line button[aria-current='true'] {
+  background: var(--color-selected);
   border-color: var(--color-accent);
 }
 
@@ -1464,7 +909,7 @@ h3 {
 .review-candidate-placeholder {
   box-sizing: border-box;
   /* Uma linha + padding e borda. */
-  min-height: calc(1.4rem + 0.5rem + 2px);
+  min-height: calc(1.4rem + 0.5rem + 2 * var(--border-width));
   opacity: 0.4;
   cursor: default;
 }
@@ -1474,7 +919,7 @@ h3 {
 .review-candidate-eval {
   flex: 0 0 3.2rem;
   border-radius: 4px;
-  background: #11161c;
+  background: var(--color-side-black);
   color: var(--color-text);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -1482,8 +927,8 @@ h3 {
 }
 
 .review-candidate-eval-white {
-  background: #e8ecf1;
-  color: #11161c;
+  background: var(--color-side-white);
+  color: var(--color-ink);
 }
 
 /* Uma linha so, com reticencias: a sequencia muda varias vezes por segundo no
@@ -1501,55 +946,28 @@ h3 {
   white-space: normal;
 }
 
-/* Classificacao de lances (M7)
-
-   Uma cor por categoria, declarada aqui e nao no TS: o modulo
-   `classification.ts` e puro e testado em Node, e cor de tela nao e dado de
-   dominio. `--class-*` existe para que a lista de lances, o rotulo do lance
-   atual e a tabela por categoria usem exatamente o mesmo tom. */
-
-:root {
-  /* Fundo do selo, nao mais a cor do texto: o glifo e sempre branco (ver
-     `.class-badge`). Tons dessaturados de proposito — o selo aparece sobre a
-     casa do tabuleiro e ao lado do SAN, e cor berrante nesse tamanho vira
-     ruido. */
-  --class-great: #6ba8dd;
-  --class-best: #86b06a;
-  --class-excellent: #86b06a;
-  --class-good: #86b06a;
-  --class-book: #c2a77d;
-  --class-forced: #8a93a0;
-  --class-inaccuracy: #d7b24c;
-  --class-mistake: #e29370;
-  --class-miss: #d4807c;
-  --class-tricky: #8a6fc4;
-  --class-blunder: #c2504b;
-
-  --class-brilliant: #35b8e0;
-}
-
 /* Selo de categoria: mesmo desenho nos quatro lugares em que aparece (casa do
    tabuleiro, lista de lances, rotulo do lance exibido e contagem por
    categoria). O que muda entre eles e so o tamanho, definido por
    `.board-mark`, `.move-mark` e companhia. */
+/* O tamanho padrao vale onde o contexto nao pede outro: sem ele o selo sai no
+   tamanho do arquivo. */
 .class-badge {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  color: #fff;
-  background: var(--class-badge-bg, var(--color-text-muted));
-  border-radius: 999px;
-  font-weight: 700;
-  line-height: 1;
+  width: 1.4rem;
+  height: 1.4rem;
+  vertical-align: middle;
 }
 
 /* Os desenhos (livro, joinha) ocupam quase todo o selo: a 10px de diametro,
    icone pequeno demais vira mancha. Os glifos de texto ja se ajustam sozinhos
    pelo `font-size` do selo. */
 .class-icon {
-  width: 1em;
-  height: 1em;
-  fill: currentColor;
+  width: 100%;
+  height: 100%;
 }
 
 .class-badge-brilliant {
@@ -1604,20 +1022,18 @@ h3 {
 /* O selo acompanha o SAN na lista de lances sem empurrar a coluna.
    `min-width` em vez de `width` porque "??" e "?!" ocupam duas letras. */
 .move-mark {
-  margin-left: 0.3rem;
-  font-size: 0.7em;
-  height: 1.45em;
-  min-width: 1.45em;
-  padding: 0 0.3em;
-  vertical-align: 0.1em;
+  display: inline-block;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-right: 0.35rem;
+  vertical-align: middle;
 }
 
 /* Selo das linhas da contagem por categoria. */
 .review-breakdown .class-badge {
-  height: 1.5em;
-  min-width: 1.5em;
-  padding: 0 0.3em;
-  font-size: 0.8em;
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
 }
 
 .review-breakdown table {
@@ -1665,22 +1081,11 @@ h3 {
   z-index: 3;
   pointer-events: none;
 
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 0.15em;
-
   /* Proporcional a casa (12.5cqw), com piso e teto em `rem` para o selo nao
-     sumir no celular nem virar um balao no monitor grande. ~5.2cqw dao pouco
-     mais de 40% da casa: visivel a distancia e ainda deixa a peca a mostra.
-     `min-width` em vez de `width` porque "??" e "?!" ocupam duas letras. */
-  height: clamp(1.1rem, 5.2cqw, 2rem);
-  min-width: clamp(1.1rem, 5.2cqw, 2rem);
-  font-size: clamp(0.7rem, 2.9cqw, 1.2rem);
-
-  /* Cor de fundo, raio e peso vem de `.class-badge`. O anel branco separa o
-     selo da casa, clara ou escura, no lugar da borda colorida de antes. */
-  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 85%);
+     sumir no celular nem virar um balao no monitor grande. */
+  width: clamp(1.25rem, 5.6cqw, 2.4rem);
+  height: clamp(1.25rem, 5.6cqw, 2.4rem);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 50%));
 }
 
 .review-toggle {
@@ -1694,68 +1099,13 @@ h3 {
 
 /* Perfil */
 
-.profile-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.profile-card h3 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.profile-card .history-row {
-  background: var(--color-surface-raised);
-}
-
-.profile-user {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.profile-user .button-link {
-  margin-left: auto;
-}
-
 .button-link {
   padding: 0.5rem 0.9rem;
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border-button);
   border-radius: var(--radius-sm);
   background: var(--color-surface-raised);
   color: var(--color-text);
   text-decoration: none;
-}
-
-.profile-bio {
-  margin: 0.25rem 0 0;
-  color: var(--color-text-muted);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.profile-card summary {
-  cursor: pointer;
-}
-
-.profile-form {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.6rem;
-}
-
-.profile-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  width: 100%;
-  max-width: 24rem;
 }
 
 .profile-form input,
@@ -1765,18 +1115,11 @@ h3 {
   font: inherit;
   color: var(--color-text);
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   padding: 0.45rem 0.6rem;
   min-width: 0;
   max-width: 100%;
-}
-
-.stats-filter {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .choice-row {
@@ -1792,252 +1135,13 @@ h3 {
 }
 
 .choice-row button[aria-pressed='true'] {
+  background: var(--color-selected);
   border-color: var(--color-accent);
   box-shadow: 0 0 0 1px var(--color-accent) inset;
 }
 
-.board-swatch {
-  width: 1rem;
-  height: 1rem;
-  border-radius: 3px;
-}
-
-.appearance-preview {
-  display: flex;
-}
-
-.appearance-preview span {
-  width: 3rem;
-  height: 3rem;
-}
-
-.player-link {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.pager {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.versus-score {
-  margin: 0;
-  text-align: center;
-  font-size: 2rem;
-  font-weight: 700;
-}
-
-.compare-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-size: 0.85rem;
-  overflow-wrap: anywhere;
-}
-
-.compare-table th,
-.compare-table td {
-  padding: 0.3rem;
-  text-align: left;
-  border-top: 1px solid var(--color-border);
-  font-weight: 400;
-}
-
-.compare-table thead th {
-  font-weight: 700;
-}
-
 .player-bar-name a {
   color: inherit;
-}
-
-.profile-avatar {
-  width: 3rem;
-  height: 3rem;
-  flex: none;
-  object-fit: cover;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: #0a1220;
-  background: linear-gradient(135deg, var(--color-accent), #c084fc);
-}
-
-.stat-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 0.75rem;
-  margin: 0;
-}
-
-.stat-tile {
-  --tone: var(--color-accent);
-  background: color-mix(in srgb, var(--tone) 12%, var(--color-surface));
-  border: 1px solid var(--color-border);
-  border-top: 3px solid var(--tone);
-  border-radius: var(--radius-md);
-  padding: 0.75rem 1rem;
-}
-
-.stat-tile-green {
-  --tone: var(--color-success);
-}
-
-.stat-tile-yellow {
-  --tone: var(--color-warning);
-}
-
-.stat-tile-purple {
-  --tone: #c084fc;
-}
-
-.stat-tile dt {
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-}
-
-.stat-tile dd {
-  margin: 0;
-  font-size: 2.4rem;
-  font-weight: 700;
-}
-
-.outcome-bars,
-.outcome-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.outcome-group + .outcome-group {
-  border-top: 1px solid var(--color-border);
-  padding-top: 0.5rem;
-}
-
-.outcome-legend {
-  display: flex;
-  gap: 1rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-}
-
-.outcome-legend li {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.outcome-swatch {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 3px;
-}
-
-.outcome-row {
-  display: grid;
-  grid-template-columns: 6rem 1fr 7rem;
-  align-items: center;
-  gap: 0.75rem;
-  font-size: 0.85rem;
-}
-
-.quality-row {
-  grid-template-columns: 10rem 1fr 7rem;
-}
-
-@media (max-width: 600px) {
-  .history-view {
-    padding: 1rem 0.75rem;
-  }
-
-  .outcome-row,
-  .quality-row {
-    grid-template-columns: 7rem 1fr 5.5rem;
-    gap: 0.4rem;
-  }
-}
-
-.outcome-track {
-  display: flex;
-  gap: 2px;
-  height: 0.9rem;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.outcome-count {
-  text-align: right;
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.outcome-wins {
-  background: var(--color-success);
-}
-
-.outcome-draws {
-  background: var(--color-text-muted);
-}
-
-.outcome-losses {
-  background: var(--color-danger);
-}
-
-.trend-chart {
-  width: 100%;
-  height: auto;
-}
-
-.trend-chart line {
-  stroke: var(--color-border);
-}
-
-.trend-chart text {
-  fill: var(--color-text-muted);
-  font-size: 12px;
-}
-
-.trend-chart polyline {
-  fill: none;
-  stroke: var(--color-accent);
-  stroke-width: 2;
-}
-
-.trend-chart circle {
-  fill: var(--color-accent);
-  stroke: var(--color-surface);
-  stroke-width: 2;
-  cursor: pointer;
-}
-
-.origin-badge {
-  --tone: var(--color-accent);
-  font-size: 0.75rem;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  border: 1px solid var(--tone);
-  background: color-mix(in srgb, var(--tone) 15%, transparent);
-}
-
-.origin-nativa {
-  --tone: var(--color-text-muted);
-}
-
-.origin-chesscom {
-  --tone: var(--color-success);
-}
-
-.origin-lichess {
-  --tone: #c084fc;
 }
 
 /* Partida online e analise por jogador */
@@ -2052,7 +1156,7 @@ h3 {
 .online-card {
   padding: 0.9rem 1rem;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
 
@@ -2078,14 +1182,15 @@ h3 {
   padding: 0.5rem;
   color: var(--color-text);
   background: var(--color-bg);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border-strong);
   border-radius: var(--radius-sm);
 }
 
 /* Oferecer empate, abortar, desistir: quebram linha no celular. */
-.history-controls .history-actions,
 .online-card .history-actions {
+  display: flex;
   flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .game-setup-field input {
@@ -2094,80 +1199,12 @@ h3 {
   font: inherit;
   color: var(--color-text);
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border-strong);
   border-radius: var(--radius-sm);
 }
 
 /* Estudos */
 
-.study-view p {
-  margin: 0;
-}
-
-/* O exercicio ja traz o proprio respiro. */
-.study-view .game-view {
-  --side-reserve: 324px;
-  width: 100%;
-  padding: 0;
-}
-
-.study-panel {
-  flex: 1 1 16rem;
-  max-width: 24rem;
-}
-
-.study-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  text-align: left;
-}
-
-.study-item small {
-  display: block;
-  color: var(--color-text-muted);
-}
-
-.mistake-move {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.mistake-move .class-badge {
-  flex: none;
-  height: 1.5em;
-  min-width: 1.5em;
-  padding: 0 0.3em;
-}
-
 .study-mistake {
   color: var(--color-text-muted);
-}
-
-.study-lesson {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.study-example {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  width: 100%;
-  max-width: 22rem;
-  margin: 0 auto;
-}
-
-.study-example .board-container {
-  flex: none;
-}
-
-@media (max-width: 900px) {
-  .study-panel {
-    flex: none;
-    width: 100%;
-  }
 }

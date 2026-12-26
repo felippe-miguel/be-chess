@@ -3,7 +3,7 @@
  * final. So fatos visiveis no tabuleiro; o coach decide quando cita-los
  * (ADR-041). Puro e testavel em Node (ADR-008).
  */
-import type { AppliedMove, Color, Square } from '@chesslab/chess-core';
+import type { AppliedMove, Color, Square } from '@bechess/chess-core';
 
 import { pieceAt, type Board } from './attacks.js';
 import { ALL_SQUARES, boardOf, PIECE_NAME, valueOf } from './tactics.js';

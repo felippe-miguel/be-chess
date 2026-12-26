@@ -5,14 +5,14 @@
  * puro. Toda a parte "dificil" de traduzir dados do chess-core para algo que
  * a interface consiga exibir mora aqui, longe de hooks e componentes.
  */
-import { chessRules } from '@chesslab/chess-core';
+import { chessRules } from '@bechess/chess-core';
 import type {
   AppliedMove,
   Fen,
   GameStateSnapshot,
   LegalMove,
   Square,
-} from '@chesslab/chess-core';
+} from '@bechess/chess-core';
 
 /** Movimentos legais que vao exatamente de `from` para `to`. */
 function matchingMoves(legalMoves: LegalMove[], from: Square, to: Square): LegalMove[] {

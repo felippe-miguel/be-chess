@@ -11,6 +11,7 @@ import {
   gameDetails,
   gameSide,
   moveCount,
+  appendGames,
   removeGameRow,
 } from './historyRows.js';
 
@@ -350,5 +351,16 @@ describe('partida online', () => {
     expect(canDeleteGame(online({ status: 'finished' }))).toBe(false);
     expect(canDeleteGame(online({ status: 'waiting' }))).toBe(true);
     expect(canDeleteGame(makeGame())).toBe(true);
+  });
+});
+
+describe('appendGames', () => {
+  it('adds the next page without repeating a game', () => {
+    const of = (...ids: string[]) => ids.map((id) => ({ id }) as GameDto);
+    expect(appendGames(of('a', 'b'), of('b', 'c')).map((game) => game.id)).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
   });
 });

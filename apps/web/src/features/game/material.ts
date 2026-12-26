@@ -1,6 +1,6 @@
 /** Pecas capturadas, vantagem material e relogio de cada lado (puro, ADR-008). */
-import { chessRules } from '@chesslab/chess-core';
-import type { AppliedMove, Color, Fen, PieceType } from '@chesslab/chess-core';
+import { chessRules } from '@bechess/chess-core';
+import type { AppliedMove, Color, Fen, PieceType } from '@bechess/chess-core';
 
 export type CapturablePiece = Exclude<PieceType, 'k'>;
 

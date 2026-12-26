@@ -1,7 +1,7 @@
 /** Cadastro por convite, troca de senha e limites por IP (ADR-051). */
 import { randomUUID } from 'node:crypto';
 
-import { InMemoryGameRepository } from '@chesslab/database';
+import { InMemoryGameRepository } from '@bechess/database';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

@@ -1,5 +1,5 @@
 /** Rating Elo por ritmo, recalculado por replay das partidas: nada e persistido. */
-import { STARTING_FEN, type Fen, type GameOutcome } from '@chesslab/chess-core';
+import { STARTING_FEN, type Fen, type GameOutcome } from '@bechess/chess-core';
 
 import { speedOf, type TimeControl, type TimeControlPreset } from './clock.js';
 import type { GameId, PlayerId } from './types.js';

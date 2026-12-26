@@ -1,10 +1,22 @@
 /**
- * Conjuntos de pecas: o da react-chessboard, o mesmo com outras cores e um
- * simples desenhado aqui. Nada de terceiros sem licenca.
+ * Conjuntos de pecas: o da react-chessboard, o mesmo com outras cores, um
+ * simples desenhado aqui e o de pixel art. Nada de terceiros sem licenca.
  */
 import type { CSSProperties, ReactNode } from 'react';
 import { defaultPieces, type PieceRenderObject } from 'react-chessboard';
 
+import wK from '../../assets/pieces/wK.png';
+import wQ from '../../assets/pieces/wQ.png';
+import wR from '../../assets/pieces/wR.png';
+import wB from '../../assets/pieces/wB.png';
+import wN from '../../assets/pieces/wN.png';
+import wP from '../../assets/pieces/wP.png';
+import bK from '../../assets/pieces/bK.png';
+import bQ from '../../assets/pieces/bQ.png';
+import bR from '../../assets/pieces/bR.png';
+import bB from '../../assets/pieces/bB.png';
+import bN from '../../assets/pieces/bN.png';
+import bP from '../../assets/pieces/bP.png';
 import type { PieceSetId } from './themes.js';
 
 const SEPIA = { w: '#f6e3bd', b: '#6b3f26' } as const;
@@ -61,8 +73,23 @@ const simplePieces: PieceRenderObject = Object.fromEntries(
   ]),
 );
 
+/** O SVG em volta deixa o `svgStyle` do tabuleiro valer como nos outros. */
+const pixelPieces: PieceRenderObject = Object.fromEntries(
+  Object.entries({ wK, wQ, wR, wB, wN, wP, bK, bQ, bR, bB, bN, bP }).map(
+    ([key, image]) => [
+      key,
+      (props?: { svgStyle?: CSSProperties }) => (
+        <svg viewBox="0 0 128 128" width="100%" height="100%" style={props?.svgStyle}>
+          <image href={image} width="128" height="128" />
+        </svg>
+      ),
+    ],
+  ),
+);
+
 export const PIECES: Readonly<Record<PieceSetId, PieceRenderObject>> = {
   standard: defaultPieces,
   sepia: sepiaPieces,
   simple: simplePieces,
+  pixel: pixelPieces,
 };

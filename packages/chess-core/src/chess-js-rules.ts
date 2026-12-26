@@ -214,7 +214,7 @@ function exportHeaders(info: PgnExport): Record<string, string | null> {
   const pad = (value: number): string => String(value).padStart(2, '0');
   return {
     Event: 'Partida casual',
-    Site: 'ChessLab',
+    Site: 'BeChess',
     Date:
       date === undefined
         ? null

@@ -15,8 +15,8 @@
  * A excecao e o `previewMove`, um lance que o usuario apontou no painel: o
  * resumo do lance usa isso para mostrar o jogado e o que era melhor (ADR-035).
  */
-import { parseUci } from '@chesslab/chess-core';
-import type { Square, Uci } from '@chesslab/chess-core';
+import { parseUci } from '@bechess/chess-core';
+import type { Square, Uci } from '@bechess/chess-core';
 
 import type { MoveClassification } from './classification.js';
 import type { MoveReview, PositionAnalysis } from './reviewModel.js';

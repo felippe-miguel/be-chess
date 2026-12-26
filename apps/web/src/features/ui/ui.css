@@ -1,0 +1,250 @@
+/* O que mais de uma tela usa. A camada `ui` vence a `legacy` sem depender de
+   especificidade: uma regra daqui passa por cima ate de uma variacao de la. */
+
+/* Paineis */
+
+.profile-card,
+.account-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.15rem;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.profile-card h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--color-text);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.profile-card .history-row {
+  background: var(--color-surface-raised);
+}
+
+/* Numeros em destaque */
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.stat-tile {
+  padding: 0.75rem 1rem;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.stat-tile dt {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.stat-tile dd {
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Avisos */
+
+.history-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.history-error {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-danger);
+  border-radius: var(--radius-lg);
+}
+
+.history-error p {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.history-row-error {
+  font-size: 0.85rem;
+  color: var(--color-danger);
+}
+
+/* Icones */
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+}
+
+.line-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Titulo de painel */
+
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.panel-head .line-icon {
+  color: var(--color-accent);
+}
+
+.panel-head a {
+  margin-left: auto;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.progress-bar {
+  display: block;
+  height: 0.5rem;
+  overflow: hidden;
+  background: var(--color-surface-hover);
+  border-radius: 999px;
+}
+
+.progress-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--color-progress);
+}
+
+/* Blocos de uma tela de painel, em duas colunas quando cabem. */
+
+.panel-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+@media (min-width: 1100px) {
+  .panel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.panel-grid:empty {
+  display: none;
+}
+
+/* Titulo de tela */
+
+.page-title {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.page-title > .line-icon {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--color-accent);
+}
+
+.page-title h2 {
+  margin: 0;
+  font-size: 1.8rem;
+}
+
+.page-title p,
+.panel-head p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.stat-tile:has(img) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  column-gap: 0.9rem;
+}
+
+.stat-tile img {
+  grid-row: span 2;
+  align-self: center;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+/* Caminho no alto da tela */
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.05rem;
+}
+
+.crumbs .icon-button {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: 0.5rem;
+}
+
+.crumbs > .line-icon {
+  color: var(--color-accent);
+}
+
+.crumbs a {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+/* Foto do jogador: a mesma moldura em todo lugar; cada tela muda o tamanho. */
+
+.profile-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  object-fit: cover;
+  border: var(--border-width) solid var(--color-accent);
+  border-radius: var(--radius-md);
+}
+
+/* O degrade e so da inicial: por tras da foto ele apareceria no transparente. */
+span.profile-avatar {
+  background: linear-gradient(135deg, var(--color-accent), var(--color-progress));
+}
+
+.panel-art {
+  width: 1.6rem;
+  height: 1.6rem;
+  object-fit: contain;
+}

@@ -8,12 +8,12 @@
  * ladder) — `readPreferences` valida campo por campo e devolve `null` em
  * qualquer duvida, nunca lanca.
  */
-import { findLevel } from '@chesslab/chess-engine';
+import { findLevel } from '@bechess/chess-engine';
 
 import type { GameMode, HumanSide } from '../features/game/gameMode.js';
 import { defaultStorage, type KeyValueStorage } from './storage.js';
 
-export const PREFERENCES_KEY = 'chesslab.preferences';
+export const PREFERENCES_KEY = 'bechess.preferences';
 
 export interface GamePreferences {
   mode: GameMode;
@@ -26,7 +26,7 @@ export interface GamePreferences {
 /** Regras da partida em andamento, separadas do que esta escolhido para a proxima. */
 export type GameRules = Pick<GamePreferences, 'liveReview' | 'allowUndo'>;
 
-export const GAME_RULES_KEY = 'chesslab.gameRules';
+export const GAME_RULES_KEY = 'bechess.gameRules';
 
 export const DEFAULT_GAME_RULES: GameRules = { liveReview: false, allowUndo: true };
 

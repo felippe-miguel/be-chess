@@ -1,6 +1,6 @@
 /**
  * Som ligado ou desligado, persistido no storage do navegador. Mora numa
- * chave propria, separada de `chesslab.preferences`: aquela guarda a
+ * chave propria, separada de `bechess.preferences`: aquela guarda a
  * configuracao da PARTIDA (modo, lado, nivel) e e reescrita inteira a cada
  * partida nova, enquanto o som e preferencia do usuario e atravessa partidas.
  *
@@ -9,7 +9,7 @@
  */
 import { defaultStorage, type KeyValueStorage } from './storage.js';
 
-export const SOUND_KEY = 'chesslab.sound';
+export const SOUND_KEY = 'bechess.sound';
 
 export function readSoundEnabled(storage: KeyValueStorage = defaultStorage()): boolean {
   return storage.getItem(SOUND_KEY) !== 'off';

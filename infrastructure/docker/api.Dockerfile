@@ -33,14 +33,14 @@ COPY packages/chess-core/package.json packages/chess-core/package.json
 COPY packages/chess-engine/package.json packages/chess-engine/package.json
 COPY packages/game-domain/package.json packages/game-domain/package.json
 COPY packages/database/package.json packages/database/package.json
-RUN corepack pnpm install --frozen-lockfile --filter @chesslab/api...
+RUN corepack pnpm install --frozen-lockfile --filter @bechess/api...
 
 FROM deps AS build
 COPY apps/api apps/api
 COPY packages/chess-core packages/chess-core
 COPY packages/game-domain packages/game-domain
 COPY packages/database packages/database
-RUN corepack pnpm --filter @chesslab/api build
+RUN corepack pnpm --filter @bechess/api build
 
 # Runtime em slim (Debian). O bundle e JavaScript puro e a API nao roda engine
 # (ADR-049), entao trocar por Alpine e uma economia possivel.

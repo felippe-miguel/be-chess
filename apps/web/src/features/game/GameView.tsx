@@ -1,6 +1,6 @@
 /**
  * Composicao da tela unica do jogo: tabuleiro a esquerda, painel lateral a
- * direita. Em telas estreitas as colunas colapsam via CSS (ver `styles.css`).
+ * direita. Em telas estreitas as colunas colapsam via CSS (ver `styles/legacy.css`).
  *
  * A barra lateral e organizada em abas (`sideTabsModel.ts`) e cada bloco e um
  * acordeao (`SidePanelSection`). Fora das abas ficam o status da partida, o
@@ -14,10 +14,10 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { chessRules } from '@chesslab/chess-core';
-import type { Color, Fen, Uci } from '@chesslab/chess-core';
-import { findLevel, STRENGTH_LEVELS } from '@chesslab/chess-engine';
-import type { StrengthLevel } from '@chesslab/chess-engine';
+import { chessRules } from '@bechess/chess-core';
+import type { Color, Fen, Uci } from '@bechess/chess-core';
+import { findLevel, STRENGTH_LEVELS } from '@bechess/chess-engine';
+import type { StrengthLevel } from '@bechess/chess-engine';
 
 import {
   ApiError,
@@ -47,6 +47,9 @@ import { describeEnd, endedOffBoard } from './gameResult.js';
 import { choiceForTimeControl, resolveTimeControl } from './timeControl.js';
 import { opensInOnlineView } from '../online/onlineSync.js';
 import { routeToHash } from '../navigation/route.js';
+import { describeGameSpeed, playedAt } from '../history/gameOrigin.js';
+import { formatPlayedOn } from '../history/historyRows.js';
+import { describeOutcome } from './moveResolution.js';
 import { watchOrientation } from './watch.js';
 import { GameStatus } from './GameStatus.js';
 import type { GameMode, HumanSide } from './gameMode.js';
@@ -57,7 +60,6 @@ import { useGameClock } from './useGameClock.js';
 import { PlayerBar } from './PlayerBar.js';
 import { clockAtPly } from './material.js';
 import { boardOverlay } from '../review/boardOverlay.js';
-import { ClassificationBreakdown } from '../review/ClassificationBreakdown.js';
 import { EvalBar } from '../review/EvalBar.js';
 import { ReviewPanel, type MoveAtPly } from '../review/ReviewPanel.js';
 import { evalBarReading } from '../review/reviewModel.js';
@@ -76,6 +78,7 @@ import { soundForMove } from '../sound/moveSound.js';
 import { playSound } from '../sound/soundPlayer.js';
 import { useMoveSounds } from '../sound/useMoveSounds.js';
 import { SidePanelSection } from '../layout/SidePanelSection.js';
+import { Icon } from '../ui/Icon.js';
 import { SideTabs } from '../layout/SideTabs.js';
 import { BoardTools } from '../layout/BoardTools.js';
 import { DEFAULT_SIDE_TAB, visibleSideTabs } from '../layout/sideTabsModel.js';
@@ -851,6 +854,7 @@ export function GameView({
       <PlayerBar
         color={color}
         href={player ? routeToHash({ name: 'player', id: player.id }) : undefined}
+        avatarUrl={player?.avatarUrl}
         name={name ?? (isEngine ? 'Computador' : color === 'w' ? 'Brancas' : 'Pretas')}
         elo={color === 'w' ? pgnInfo.whiteElo : pgnInfo.blackElo}
         clockMs={clockMsFor(color)}
@@ -873,10 +877,92 @@ export function GameView({
         ? { cpWhitePov: trunkBar.cpWhitePov, isStale: true }
         : { cpWhitePov: branchAnalysis.cpWhitePov, isStale: false };
 
-  // O review tem coluna propria, a direita das de sempre: no mesmo bloco ele
-  // empurraria a navegacao para baixo da dobra (ADR-022). O lugar dela fica
-  // reservado no CSS, para nada se mover quando ela aparece.
-  const hasReviewColumn = activeTab === 'review';
+  // A analise toma o lugar das duas colunas da direita; o tabuleiro nao muda de
+  // tamanho nem de lugar (ADR-022).
+  const isAnalysis = activeTab === 'review';
+
+  const humanCanMove = game.isLive && !isFinished && canHumanMove(game.snapshot.turn);
+  const banners = (mascot: boolean) => (
+    <>
+      <GameStatus
+        move={
+          branch === null && humanCanMove
+            ? {
+                title: effectiveMode === 'vs-engine' ? 'Sua vez' : null,
+                hint: 'Jogue seu lance.',
+              }
+            : null
+        }
+        mascot={mascot ? (thinking ? 'thinking' : 'calm') : null}
+        snapshot={branch === null ? game.snapshot : variation.board.snapshot}
+        onExitVariation={branch === null ? null : variation.exit}
+        remoteOutcome={branch !== null ? null : (serverOutcome ?? resignOutcome)}
+      />
+      {engineEnabled ? (
+        <EngineBanner
+          status={engineStatus}
+          thinking={thinking}
+          errorMessage={engineError}
+        />
+      ) : null}
+
+      {wantsClock && remoteClock === null ? (
+        <p className="engine-banner">
+          {describeMissingClock(apiStatus === 'online', signedIn)}
+        </p>
+      ) : null}
+
+      {watching ? (
+        <p className="engine-banner">
+          {watchError ?? 'Você está assistindo. A sua análise fica só nesta aba.'}
+        </p>
+      ) : null}
+    </>
+  );
+
+  const moveList = (
+    <MoveList
+      history={game.history}
+      viewPly={game.viewPly}
+      goToPly={goToPly}
+      {...(reviewUnlocked ? { classifications: review.classificationByPly } : {})}
+    />
+  );
+
+  const footer = (
+    <footer className="api-status">
+      <span>
+        {[apiStatusText(apiStatus), persistenceStatusText(persistence.status)]
+          .filter((text): text is string => text !== null)
+          .join(' · ')}
+      </span>
+    </footer>
+  );
+
+  function onPreviewMoveChange(uci: Uci | null): void {
+    setPreview(uci === null ? null : { fen: variation.board.displayedFen, uci });
+  }
+
+  function analysisHeader() {
+    return {
+      onBack: () => {
+        variation.exit();
+        setSideTab('game');
+      },
+      outcome: serverOutcome ?? resignOutcome ?? describeOutcome(game.snapshot),
+      details:
+        remoteGame === null
+          ? []
+          : [describeGameSpeed(remoteGame), formatPlayedOn(playedAt(remoteGame))].filter(
+              (text): text is string => Boolean(text),
+            ),
+      pgn: pgnText,
+      shareUrl:
+        remoteGame?.status === 'finished'
+          ? `${window.location.origin}${window.location.pathname}${routeToHash({ name: 'watch', id: remoteGame.id, from: null })}`
+          : null,
+    };
+  }
 
   return (
     <div className="game-view">
@@ -901,170 +987,118 @@ export function GameView({
           onSoundEnabledChange={handleSoundEnabledChange}
         />
       </div>
-      <div className="side-panel">
-        <GameStatus
-          snapshot={branch === null ? game.snapshot : variation.board.snapshot}
-          viewPly={game.viewPly}
-          historyLength={game.history.length}
-          isLive={game.isLive}
-          goToLive={game.last}
-          canExplore={canExplore}
-          onExitVariation={branch === null ? null : variation.exit}
-          remoteOutcome={branch !== null ? null : (serverOutcome ?? resignOutcome)}
-        />
-        {engineEnabled ? (
-          <EngineBanner
-            status={engineStatus}
-            thinking={thinking}
-            errorMessage={engineError}
+      {isAnalysis ? (
+        <div className="analysis">
+          <ReviewPanel
+            header={analysisHeader()}
+            banners={banners(false)}
+            source={<AnalysisSource saved={saved} busy={review.status === 'running'} />}
+            navigation={<MoveNavigation {...nav} />}
+            moveList={moveList}
+            variation={
+              branch === null ? null : (
+                <VariationPanel
+                  variation={branch}
+                  analysis={branchAnalysis}
+                  failed={explored.failed}
+                  showBestMove={showBestMove}
+                  onShowBestMoveChange={setShowBestMove}
+                  previewMove={previewMove}
+                  onPreviewMoveChange={onPreviewMoveChange}
+                  onPlayMove={variation.playUci}
+                  goTo={variation.goTo}
+                />
+              )
+            }
+            status={review.status}
+            analyses={review.analyses}
+            bestAnalyses={review.bestAnalyses}
+            reviews={review.reviews}
+            openings={review.openings}
+            summary={review.summary}
+            progress={review.progress}
+            errorMessage={review.errorMessage}
+            historyLength={game.history.length}
+            viewPly={game.viewPly}
+            goToPly={goToPly}
+            start={viewingOther ? saved.runOwn : review.start}
+            cancel={review.cancel}
+            isLive={review.isLive}
+            onLiveChange={(live) => {
+              if (live && viewingOther) {
+                saved.runOwn();
+              }
+              review.setLive(live);
+            }}
+            showBestMove={showBestMove}
+            onShowBestMoveChange={setShowBestMove}
+            previewMove={previewMove}
+            onPreviewMoveChange={onPreviewMoveChange}
+            onHoverMoveChange={setHover}
+            onPlayMove={variation.playUci}
           />
-        ) : null}
-
-        {wantsClock && remoteClock === null ? (
-          <p className="engine-banner">
-            {describeMissingClock(apiStatus === 'online', signedIn)}
-          </p>
-        ) : null}
-
-        {watching ? (
-          <p className="engine-banner">
-            {watchError ?? 'Você está assistindo. A sua análise fica só nesta aba.'}
-          </p>
-        ) : null}
-
-        <SideTabs
-          tabs={visibleSideTabs(reviewUnlocked, watching)}
-          active={activeTab}
-          onSelect={(tab) => {
-            variation.exit();
-            setSideTab(tab);
-          }}
-        />
-
-        {activeTab !== 'new-game' ? (
-          <>
-            <MoveList
-              history={game.history}
-              viewPly={game.viewPly}
-              goToPly={goToPly}
-              {...(reviewUnlocked ? { classifications: review.classificationByPly } : {})}
-            />
-            <div className="history-controls">
-              <MoveNavigation {...nav} />
-              {activeTab === 'game' ? (
-                <div className="history-actions">
-                  {rules.allowUndo && !isOnline && !watching ? (
-                    <button
-                      type="button"
-                      onClick={handleUndo}
-                      disabled={!game.isLive || game.history.length === 0 || offBoard}
-                      aria-label="Desfazer o último lance"
-                    >
-                      Desfazer
-                    </button>
-                  ) : null}
-                  {!isFinished && !resuming && game.history.length > 0 ? (
-                    <ResignButton onResign={handleResign} />
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          </>
-        ) : null}
-
-        {/* Resumo da lista de lances logo acima: nao muda com a posicao exibida, e
-            na coluna do review ficaria abaixo da dobra (ADR-022). */}
-        {hasReviewColumn ? (
-          <SidePanelSection title="Lances por categoria">
-            <ClassificationBreakdown summary={review.summary} />
-          </SidePanelSection>
-        ) : null}
-
-        {activeTab === 'game' ? (
-          <SidePanelSection title="PGN" defaultOpen={false}>
-            <PgnPanel pgn={pgnText} importPgn={watching ? undefined : handleImportPgn} />
-          </SidePanelSection>
-        ) : null}
-
-        {activeTab === 'new-game' ? (
-          <SidePanelSection title="Configuração da partida">
-            <GameSetupPanel
-              value={setup}
-              onChange={setSetup}
-              onStart={startNewGame}
-              signedIn={signedIn}
-              onSignIn={onSignIn}
-              inviting={inviting}
-              inviteError={inviteError}
-            />
-          </SidePanelSection>
-        ) : null}
-
-        <footer className="api-status">
-          <span>
-            {[apiStatusText(apiStatus), persistenceStatusText(persistence.status)]
-              .filter((text): text is string => text !== null)
-              .join(' · ')}
-          </span>
-        </footer>
-      </div>
-      {hasReviewColumn ? (
-        <div className="side-panel side-panel-review">
-          <SidePanelSection title="Review da partida">
-            <AnalysisSource saved={saved} busy={review.status === 'running'} />
-            {branch !== null ? (
-              <VariationPanel
-                variation={branch}
-                analysis={branchAnalysis}
-                failed={explored.failed}
-                showBestMove={showBestMove}
-                onShowBestMoveChange={setShowBestMove}
-                previewMove={previewMove}
-                onPreviewMoveChange={(uci) => {
-                  setPreview(
-                    uci === null ? null : { fen: variation.board.displayedFen, uci },
-                  );
-                }}
-                onPlayMove={variation.playUci}
-                goTo={variation.goTo}
-              />
-            ) : (
-              <ReviewPanel
-                status={review.status}
-                analyses={review.analyses}
-                bestAnalyses={review.bestAnalyses}
-                reviews={review.reviews}
-                openings={review.openings}
-                summary={review.summary}
-                progress={review.progress}
-                errorMessage={review.errorMessage}
-                historyLength={game.history.length}
-                viewPly={game.viewPly}
-                goToPly={goToPly}
-                start={viewingOther ? saved.runOwn : review.start}
-                cancel={review.cancel}
-                isLive={review.isLive}
-                onLiveChange={(live) => {
-                  if (live && viewingOther) {
-                    saved.runOwn();
-                  }
-                  review.setLive(live);
-                }}
-                showBestMove={showBestMove}
-                onShowBestMoveChange={setShowBestMove}
-                previewMove={previewMove}
-                onPreviewMoveChange={(uci) => {
-                  setPreview(
-                    uci === null ? null : { fen: variation.board.displayedFen, uci },
-                  );
-                }}
-                onHoverMoveChange={setHover}
-                onPlayMove={variation.playUci}
-              />
-            )}
-          </SidePanelSection>
+          {footer}
         </div>
-      ) : null}
+      ) : (
+        <div className="side-panel">
+          {banners(true)}
+
+          <SideTabs
+            tabs={visibleSideTabs(reviewUnlocked, watching)}
+            active={activeTab}
+            onSelect={(tab) => {
+              variation.exit();
+              setSideTab(tab);
+            }}
+          />
+
+          {activeTab === 'game' ? (
+            <>
+              {moveList}
+              <MoveNavigation {...nav} />
+              <div className="game-actions">
+                {rules.allowUndo && !isOnline && !watching ? (
+                  <button
+                    type="button"
+                    onClick={handleUndo}
+                    disabled={!game.isLive || game.history.length === 0 || offBoard}
+                    aria-label="Desfazer o último lance"
+                  >
+                    <Icon name="undo" />
+                    Desfazer
+                  </button>
+                ) : null}
+                {!isFinished && !resuming && game.history.length > 0 ? (
+                  <ResignButton onResign={handleResign} />
+                ) : null}
+              </div>
+
+              <SidePanelSection title="PGN" defaultOpen={false}>
+                <PgnPanel
+                  pgn={pgnText}
+                  importPgn={watching ? undefined : handleImportPgn}
+                />
+              </SidePanelSection>
+            </>
+          ) : null}
+
+          {activeTab === 'new-game' ? (
+            <SidePanelSection title="Configuração da partida">
+              <GameSetupPanel
+                value={setup}
+                onChange={setSetup}
+                onStart={startNewGame}
+                signedIn={signedIn}
+                onSignIn={onSignIn}
+                inviting={inviting}
+                inviteError={inviteError}
+              />
+            </SidePanelSection>
+          ) : null}
+
+          {footer}
+        </div>
+      )}
       {promotion.pendingPromotion !== null ? (
         <PromotionDialog
           color={board.snapshot.turn}

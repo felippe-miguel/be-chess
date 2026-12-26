@@ -1,11 +1,17 @@
 import { STATS_FILTER_GROUPS, type StatsFilter } from './statsFilter.js';
 
-interface FilterSelectProps {
-  value: StatsFilter;
-  onChange(value: StatsFilter): void;
+interface FilterSelectProps<Extra extends string> {
+  value: StatsFilter | NoInfer<Extra>;
+  onChange(value: StatsFilter | NoInfer<Extra>): void;
+  /** Opcao que so uma tela tem. */
+  extra?: { id: Extra; label: string };
 }
 
-export function FilterSelect({ value, onChange }: FilterSelectProps) {
+export function FilterSelect<Extra extends string = never>({
+  value,
+  onChange,
+  extra,
+}: FilterSelectProps<Extra>) {
   return (
     <label className="stats-filter">
       Partidas consideradas
@@ -13,9 +19,10 @@ export function FilterSelect({ value, onChange }: FilterSelectProps) {
         value={value}
         onChange={(event) => {
           // As opcoes saem da propria lista.
-          onChange(event.target.value as StatsFilter);
+          onChange(event.target.value as StatsFilter | Extra);
         }}
       >
+        {extra === undefined ? null : <option value={extra.id}>{extra.label}</option>}
         {STATS_FILTER_GROUPS.map((group) => {
           const options = group.options.map((option) => (
             <option key={option.id} value={option.id}>

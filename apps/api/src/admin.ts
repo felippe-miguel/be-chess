@@ -1,5 +1,5 @@
 /** Entrypoint da CLI de administracao no bundle: `node dist/admin.mjs ...`. */
-import { closeDb, createDb, DrizzleGameRepository } from '@chesslab/database';
+import { closeDb, createDb, DrizzleGameRepository } from '@bechess/database';
 
 import { runAdmin } from './admin-commands.js';
 import { loadConfig } from './config.js';

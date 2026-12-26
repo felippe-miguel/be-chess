@@ -5,9 +5,9 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import type { Color } from '@chesslab/chess-core';
-import type { ChessEngine, StrengthLevel } from '@chesslab/chess-engine';
-import { searchRequestFor } from '@chesslab/chess-engine';
+import type { Color } from '@bechess/chess-core';
+import type { ChessEngine, StrengthLevel } from '@bechess/chess-engine';
+import { searchRequestFor } from '@bechess/chess-engine';
 
 import type { GameMode } from '../game/gameMode.js';
 import { isEngineTurn } from '../game/gameMode.js';

@@ -22,7 +22,7 @@ query() {
 }
 migrations="$(query 'select count(*) from drizzle.__drizzle_migrations')"
 if [ "$migrations" -lt 1 ]; then
-  echo "Backup sem migrations: nao e um banco do ChessLab." >&2
+  echo "Backup sem migrations: nao e um banco do BeChess." >&2
   exit 1
 fi
 counts="$(query "select (select count(*) from players) || ' jogadores, ' || (select count(*) from games) || ' partidas'")"

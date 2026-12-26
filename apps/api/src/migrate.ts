@@ -4,10 +4,10 @@
  * Existe porque a imagem da API nao carrega mais `node_modules` (ADR-023): sem
  * pnpm e sem `drizzle-kit` dentro do container, o comando de migration
  * documentado no Dockerfile deixaria de existir. O trabalho em si vive em
- * `@chesslab/database` (`runMigrations`); aqui so montamos o processo —
+ * `@bechess/database` (`runMigrations`); aqui so montamos o processo —
  * configuracao, conexao, codigo de saida.
  */
-import { closeDb, createDb, runMigrations } from '@chesslab/database';
+import { closeDb, createDb, runMigrations } from '@bechess/database';
 import { loadConfig } from './config.js';
 
 async function main(): Promise<void> {

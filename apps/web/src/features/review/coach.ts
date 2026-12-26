@@ -8,7 +8,7 @@
  *
  * Puro e testavel em Node (ADR-008).
  */
-import { chessRules } from '@chesslab/chess-core';
+import { chessRules } from '@bechess/chess-core';
 import type {
   AppliedMove,
   Color,
@@ -16,7 +16,7 @@ import type {
   PieceType,
   San,
   Square,
-} from '@chesslab/chess-core';
+} from '@bechess/chess-core';
 
 import { pieceAt, type Board } from './attacks.js';
 import { positionalNotes, type Note } from './positional.js';

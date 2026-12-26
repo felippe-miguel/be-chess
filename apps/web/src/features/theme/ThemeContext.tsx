@@ -1,14 +1,14 @@
 /** A aparencia escolhida, lida por todos os tabuleiros. */
 import { createContext, useContext } from 'react';
 
-import type { Appearance } from './themes.js';
+import { BOARD_THEMES, type Appearance } from './themes.js';
 
 export interface ThemeState extends Appearance {
   change(patch: Partial<Appearance>): void;
 }
 
 export const ThemeContext = createContext<ThemeState>({
-  boardTheme: 'classic',
+  boardTheme: BOARD_THEMES[0].id,
   pieceSet: 'standard',
   change: () => undefined,
 });

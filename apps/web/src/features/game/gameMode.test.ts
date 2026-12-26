@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { GameStateSnapshot } from '@chesslab/chess-core';
+import type { GameStateSnapshot } from '@bechess/chess-core';
 
 import { isEngineTurn, isHumanColor, resolveHumanColor } from './gameMode.js';
 

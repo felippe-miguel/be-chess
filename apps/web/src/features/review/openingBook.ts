@@ -17,8 +17,8 @@
  * `public/openings.json` por `scripts/generate-openings.mjs` — ver ADR-024 e o
  * cabecalho do script para o porque dela e nao de um livro Polyglot.
  */
-import { STARTING_FEN } from '@chesslab/chess-core';
-import type { AppliedMove, Fen } from '@chesslab/chess-core';
+import { STARTING_FEN } from '@bechess/chess-core';
+import type { AppliedMove, Fen } from '@bechess/chess-core';
 
 /** Uma linha de abertura nomeada. */
 export interface OpeningEntry {
