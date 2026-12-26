@@ -44,6 +44,8 @@ interface BoardPanelProps {
    * ou vazio, o tabuleiro fica exatamente como era antes da analise.
    */
   overlay?: BoardOverlay;
+  /** Cor da seta; a do review quando ausente. */
+  arrowColor?: string;
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
@@ -100,6 +102,7 @@ export function BoardPanel({
   game,
   canHumanMove = ALWAYS_ALLOWED,
   overlay = NO_OVERLAY,
+  arrowColor = REVIEW_ARROW_COLOR,
 }: BoardPanelProps) {
   const {
     displayedFen,
@@ -195,10 +198,10 @@ export function BoardPanel({
             {
               startSquare: arrow.from,
               endSquare: arrow.to,
-              color: REVIEW_ARROW_COLOR,
+              color: arrowColor,
             },
           ],
-    [arrow],
+    [arrow, arrowColor],
   );
 
   return (
