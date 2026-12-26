@@ -21,8 +21,8 @@ redesign. Cada etapa é um PR reversível; há revisão visual após as etapas 1
 
 - [ ] 5. Conferir na tela a análise em quatro abas
 - [ ] 6. Conferir na tela o jogo, o online e o novo jogo
-- [ ] 7. Conferir na tela partidas, perfil (refeito pela referência), jogadores e
-      comparação
+- [ ] 7. Conferir na tela partidas e perfil (refeitos pelas referências), jogadores
+      e comparação
 - [ ] 8. Conferir Estudos, lição, exercício e lista de erros. Faltam conta e convite
       (pedem referência). O tabuleiro do
       exercício ainda reserva largura de uma barra de vantagem que não tem

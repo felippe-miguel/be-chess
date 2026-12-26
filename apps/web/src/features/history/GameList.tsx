@@ -29,7 +29,7 @@ export function GameList({ games, viewerId, owner, onOpenGame }: GameListProps) 
       <ul className="history-list history-cards">
         {games.slice(current * PAGE, (current + 1) * PAGE).map((game) => (
           <GameRow key={game.id} game={game} viewerId={viewerId} owner={owner}>
-            <IconButton icon="eye" label="Abrir" onClick={() => onOpenGame(game.id)} />
+            <IconButton icon="open" label="Abrir" onClick={() => onOpenGame(game.id)} />
           </GameRow>
         ))}
       </ul>

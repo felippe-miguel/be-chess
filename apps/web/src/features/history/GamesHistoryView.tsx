@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { readActiveGameId } from '../../services/activeGame.js';
 import type { AccountDto, ApiClient, GameDto } from '../../services/api.js';
 import { GameRow } from './GameRow.js';
-import { IconButton } from '../ui/Icon.js';
+import { Icon, IconButton } from '../ui/Icon.js';
 import { appendGames, canDeleteGame, removeGameRow } from './historyRows.js';
 
 const PAGE_SIZE = 50;
@@ -160,8 +160,12 @@ export function GamesHistoryView({
 
   return (
     <div className="history-view history-view-wide">
-      <header className="history-header">
-        <h2>Partidas salvas</h2>
+      <header className="page-title">
+        <Icon name="layers" />
+        <div>
+          <h2>Partidas salvas</h2>
+          <p>Suas partidas importadas e salvas no BeChess.</p>
+        </div>
       </header>
 
       {state.status === 'loading' ? <p className="history-empty">Carregando...</p> : null}
@@ -229,7 +233,7 @@ export function GamesHistoryView({
                     />
                   ) : null}
                   <IconButton
-                    icon="eye"
+                    icon="open"
                     label="Abrir"
                     disabled={deletingId === game.id}
                     onClick={() => onOpenGame(game.id)}
