@@ -67,6 +67,8 @@ const MAX_EVENT_PLIES = 6;
 const SLIGHT_CP = 100;
 const CLEAR_CP = 300;
 
+const STALEMATE_SAVES = 'Força o afogamento e garante o empate.';
+
 /** O lance de uma linha em que um dos lados ganha material de vez. */
 interface MaterialGain {
   /** Primeiro lance desse lado na linha. */
@@ -120,6 +122,44 @@ export function explainMove(
     return { reason, detail };
   }
   return explainGood(review, before, after, previousFen);
+}
+
+/**
+ * Por que o lance que corrige um erro e bom. `ply` e o do lance errado, no lugar
+ * do qual `move` foi jogado. A linha vem dos candidatos da posicao de antes: nao
+ * ha analise da posicao que o lance deixou.
+ */
+export function explainCorrection(
+  move: AppliedMove,
+  ply: number,
+  analyses: readonly PositionAnalysis[],
+): string | null {
+  if (move.isCheckmate) {
+    return 'Dá xeque-mate.';
+  }
+  const before = analysisAtPly(analyses, ply - 1);
+  const candidate = before?.candidates.find(({ uci }) => uci === move.uci);
+  if (before === undefined || candidate === undefined) {
+    return null;
+  }
+  if (isStalemate(move.fenAfter)) {
+    return STALEMATE_SAVES;
+  }
+  const { cpWhitePov, continuationSan } = candidate;
+  const merit = describeMerit(
+    replay(before.fen, continuationSan),
+    cpWhitePov,
+    move.color,
+    analysisAtPly(analyses, ply - 2)?.fen,
+  );
+  if (merit !== null) {
+    return merit;
+  }
+  const own = move.color === 'w' ? cpWhitePov : -cpWhitePov;
+  const result = standing(cpWhitePov, move.color);
+  return own > -SLIGHT_CP
+    ? `Mantém ${result}.`
+    : `É a melhor defesa, mas ainda fica com ${result}.`;
 }
 
 /** O tipo do motivo de um lance ruim; `null` para lance bom ou sem analise. */
@@ -297,7 +337,7 @@ function explainGood(
     );
   }
   if (isStalemate(after.fen)) {
-    return only('Força o afogamento e garante o empate.');
+    return only(STALEMATE_SAVES);
   }
 
   const line = replay(before.fen, [

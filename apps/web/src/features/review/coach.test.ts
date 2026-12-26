@@ -4,7 +4,7 @@ import { chessRules } from '@chesslab/chess-core';
 
 import type { CandidateMove } from './candidates.js';
 import type { MoveClassification } from './classification.js';
-import { explainMove, keyMoments, type Explanation } from './coach.js';
+import { explainCorrection, explainMove, keyMoments, type Explanation } from './coach.js';
 import { MATE_SCORE_CP } from './evaluation.js';
 import type { MoveReview, PositionAnalysis } from './reviewModel.js';
 
@@ -452,6 +452,42 @@ describe('explainMove: taticas e posicao', () => {
         best: 'Kf1 Kd7',
       }),
     ).toBe('Deixa peões dobrados na coluna d.');
+  });
+});
+
+describe('explainCorrection', () => {
+  /** `line` e a do candidato; `played`, o lance dado no treino. */
+  function correct(fen: string, line: string, cpWhitePov: number, played?: string) {
+    const move = chessRules.createGame({ fen }).move(played ?? line.split(' ')[0] ?? '')!;
+    const candidates = candidatesOf(fen, line).map((candidate) => ({
+      ...candidate,
+      cpWhitePov,
+    }));
+    const before = { ply: 4, fen, cpWhitePov, bestMove: null, candidates, depth: 12 };
+    return explainCorrection(move, 5, [before]);
+  }
+  const QUIET = '4k3/8/8/8/8/8/3P4/4K3 w - - 0 1';
+  const MATE = '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1';
+
+  it('explains the corrected move by its own line', () => {
+    expect(correct('3qk3/8/8/8/8/8/8/3QK3 w - - 0 1', 'Qxd8+ Kxd8', 0)).not.toContain(
+      'Ganha',
+    );
+    expect(correct('3q3k/8/8/6B1/8/8/8/4K3 w - - 0 1', 'Bxd8 Kg7', 0)).toBe(
+      'Ganha a dama de d8.',
+    );
+  });
+
+  it('describes the position it keeps, never the one the mistake left', () => {
+    expect(correct(QUIET, 'Kd1 Kd8', 400)).toBe('Mantém uma vantagem decisiva.');
+    expect(correct(QUIET, 'Kd1 Kd8', -400)).toBe(
+      'É a melhor defesa, mas ainda fica com uma posição perdida.',
+    );
+  });
+
+  it('accepts a mate the engine did not list, and nothing else', () => {
+    expect(correct(MATE, 'Kf2', 500, 'Ra8#')).toBe('Dá xeque-mate.');
+    expect(correct(MATE, 'Kf2', 500, 'Ra7')).toBeNull();
   });
 });
 

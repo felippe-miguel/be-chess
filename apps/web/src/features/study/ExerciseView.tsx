@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { parseUci } from '@chesslab/chess-core';
+import { parseUci, type AppliedMove } from '@chesslab/chess-core';
 
 import { readSoundEnabled } from '../../services/soundPreference.js';
 import { BoardPanel } from '../game/BoardPanel.js';
@@ -30,8 +30,8 @@ interface ExerciseViewProps {
   /** Chamado uma vez: `true` so se acertar de primeira e sem dica. */
   onResult(solved: boolean): void;
   onNext(): void;
-  /** Aparece depois de resolver ou desistir. */
-  explanation?: ReactNode;
+  /** Aparece depois de resolver ou desistir; recebe o ultimo lance do tabuleiro. */
+  explain?(move: AppliedMove): ReactNode;
   children?: ReactNode;
 }
 
@@ -40,7 +40,7 @@ export function ExerciseView({
   title,
   onResult,
   onNext,
-  explanation,
+  explain,
   children,
 }: ExerciseViewProps) {
   const game = useChessGame();
@@ -133,6 +133,7 @@ export function ExerciseView({
   }
 
   const done = phase === 'solved' || phase === 'revealed';
+  const lastMove = game.history.at(-1);
 
   return (
     <div className="game-view">
@@ -177,7 +178,7 @@ export function ExerciseView({
             Próximo
           </button>
         </div>
-        {done ? explanation : null}
+        {done && lastMove !== undefined ? explain?.(lastMove) : null}
       </div>
       {game.pendingPromotion !== null ? (
         <PromotionDialog
