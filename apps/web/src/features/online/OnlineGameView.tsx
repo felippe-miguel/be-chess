@@ -275,7 +275,7 @@ export function OnlineGameView({
   const topColor: Color = game.orientation === 'white' ? 'b' : 'w';
 
   return (
-    <div className="game-view">
+    <div className="game-view game-view-no-eval">
       <div className="board-column">
         <div className="board-stack">
           {playerBar(topColor)}

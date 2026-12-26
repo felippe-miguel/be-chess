@@ -269,7 +269,7 @@ be-chess/
 │       ├── src/
 │       │   ├── App.tsx
 │       │   ├── main.tsx
-│       │   ├── styles.css
+│       │   ├── styles/
 │       │   └── features/
 │       │       ├── engine/   # useEngine, useEngineOpponent
 │       │       ├── game/     # BoardPanel, GameControls, MoveList, PgnPanel, etc.
