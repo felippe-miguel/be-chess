@@ -20,12 +20,12 @@ import {
   computeStats,
   scorePercent,
 } from '../stats/stats.js';
-import { LESSONS, MISTAKES_ITEM, TRACK_LABELS } from '../study/lessons.js';
+import { LESSONS, MISTAKES_ITEM, TRACK_LABELS, type Track } from '../study/lessons.js';
 import { toProgress, type StudyProgress } from '../study/progress.js';
 import { fetchPuzzles, type PuzzleSet } from '../study/puzzles.js';
 import { recommendLessons } from '../study/recommend.js';
 import { Avatar } from '../ui/Avatar.js';
-import { Icon, IconButton } from '../ui/Icon.js';
+import { Icon, IconButton, type IconName } from '../ui/Icon.js';
 import { Panel } from '../ui/Panel.js';
 import { ProgressBar } from '../ui/ProgressBar.js';
 import { StatTiles, type Stat } from '../ui/StatTiles.js';
@@ -53,6 +53,11 @@ const LESSON_COUNT = 2;
 const STUDY_GAMES = 30;
 /** O maximo que a busca de jogadores devolve. */
 const PLAYER_POOL = 50;
+const TRACK_ICONS: Readonly<Record<Track, IconName>> = {
+  mates: 'crown',
+  tactics: 'target',
+  endgames: 'book',
+};
 
 interface HomeViewProps {
   client: ApiClient;
@@ -101,35 +106,46 @@ export function HomeView({ client, account, onOpenGame }: HomeViewProps) {
 
   return (
     <div className="history-view home-view">
-      <header className="home-hero">
-        <Avatar name={account.name} avatarUrl={account.avatarUrl} />
-        <div className="home-hello">
-          <h2>Olá, {account.name}!</h2>
-          <p>{account.bio ?? 'Continue sua jornada no xadrez.'}</p>
-          <a href={routeToHash({ name: 'profile' })}>Ver perfil</a>
-        </div>
-        {data === null ? null : <Highlights data={data} />}
-      </header>
+      {/* No celular o menu nao tem marca: ela fica aqui. */}
+      <div className="home-brand">
+        <img src="/favicon.svg" alt="" />
+        ChessLab
+      </div>
 
-      <div className="home-actions">
-        <a
-          className="button-link button-link-primary"
-          href={routeToHash({ name: 'newGame', invite: false })}
-        >
-          <Icon name="play" />
-          Nova partida
-        </a>
-        <a className="button-link" href={routeToHash({ name: 'newGame', invite: true })}>
-          <Icon name="users" />
-          Convidar jogador
-        </a>
-        <a
-          className="button-link"
-          href={routeToHash({ name: 'study', item: MISTAKES_ITEM })}
-        >
-          <Icon name="target" />
-          Treinar com meus erros
-        </a>
+      <div className="home-top">
+        <header className="home-hero">
+          <Avatar name={account.name} avatarUrl={account.avatarUrl} />
+          <div className="home-hello">
+            <h2>Olá, {account.name}!</h2>
+            <p>{account.bio ?? 'Continue sua jornada no xadrez.'}</p>
+            <a href={routeToHash({ name: 'profile' })}>Ver perfil</a>
+          </div>
+        </header>
+        {data === null ? null : <Highlights data={data} />}
+
+        <div className="home-actions">
+          <a
+            className="button-link button-link-primary"
+            href={routeToHash({ name: 'newGame', invite: false })}
+          >
+            <Icon name="play" />
+            Nova partida
+          </a>
+          <a
+            className="button-link"
+            href={routeToHash({ name: 'newGame', invite: true })}
+          >
+            <Icon name="users" />
+            Convidar jogador
+          </a>
+          <a
+            className="button-link"
+            href={routeToHash({ name: 'study', item: MISTAKES_ITEM })}
+          >
+            <Icon name="target" />
+            Treinar com meus erros
+          </a>
+        </div>
       </div>
 
       {failed ? (
@@ -156,6 +172,7 @@ function Highlights({ data }: { data: HomeData }) {
   return (
     <dl className="home-highlights">
       <div>
+        <Icon name="bolt" />
         <dt>{speed === undefined ? 'Rating' : `Rating ${speed.label}`}</dt>
         <dd>{main?.rating ?? '—'}</dd>
         <dd
@@ -171,6 +188,7 @@ function Highlights({ data }: { data: HomeData }) {
         </dd>
       </div>
       <div>
+        <Icon name="target" />
         <dt>Exercícios resolvidos</dt>
         <dd>{progress === null ? '—' : solvedCount(progress)}</dd>
       </div>
@@ -269,8 +287,14 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
                 className="home-lesson"
                 href={routeToHash({ name: 'study', item: lesson.id })}
               >
-                <strong>{lesson.title}</strong>
-                {reason === null ? null : <small>{reason}</small>}
+                <span className="home-badge">
+                  <Icon name={TRACK_ICONS[lesson.track]} />
+                </span>
+                <span>
+                  <strong>{lesson.title}</strong>
+                  {reason === null ? null : <small>{reason}</small>}
+                </span>
+                <Icon name="chevron" />
                 {done === null ? null : (
                   <>
                     <ProgressBar
@@ -303,13 +327,22 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
           ) : (
             trackProgress(LESSONS, study.puzzles, study.progress).map(
               ({ track, solved, total }) => (
-                <div key={track} className="home-track">
-                  <span>{TRACK_LABELS[track]}</span>
-                  <span className="home-note">
-                    {solved} de {total}
+                <a
+                  key={track}
+                  className="home-track"
+                  href={routeToHash({ name: 'study', item: null })}
+                  title={`${String(solved)} de ${String(total)} exercícios`}
+                >
+                  <span className="home-badge">
+                    <Icon name={TRACK_ICONS[track]} />
                   </span>
+                  <span>{TRACK_LABELS[track]}</span>
                   <ProgressBar value={solved} max={total} label={TRACK_LABELS[track]} />
-                </div>
+                  <span className="home-percent">
+                    {total === 0 ? 0 : Math.round((100 * solved) / total)}%
+                  </span>
+                  <Icon name="chevron" />
+                </a>
               ),
             )
           )}

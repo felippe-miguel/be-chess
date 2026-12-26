@@ -126,6 +126,26 @@
   text-overflow: ellipsis;
 }
 
+/* Castelo no pe da lateral, so quando ha altura sobrando. */
+.nav-art {
+  display: none;
+}
+
+@media (min-width: 901px) and (min-height: 700px) {
+  .nav-full .nav-art {
+    display: block;
+    flex: none;
+    height: 17rem;
+    margin: auto -0.5rem 0;
+    background: url('../../assets/castle.jpg') center 62% / cover no-repeat;
+    mask-image: linear-gradient(transparent, black 30%, black 85%, transparent);
+  }
+
+  .nav-full .nav-art + .nav-account {
+    margin-top: 0;
+  }
+}
+
 /* No trilho o nome some da tela, mas continua para o leitor de tela. */
 .nav-rail:not(.nav-open) .nav-label {
   position: absolute;
