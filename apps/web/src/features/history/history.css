@@ -36,7 +36,7 @@
 
 .history-row {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 0.75rem 1rem;
   display: flex;

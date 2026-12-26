@@ -3,17 +3,19 @@
 :root {
   color-scheme: dark;
 
-  --night-950: #0b0d1f;
-  --night-900: #15162e;
-  --night-800: #1f2042;
-  --night-700: #2b2c5a;
-  --night-500: #3a3c70;
-  --slate-400: #6a6ea8;
-  --slate-200: #a3a5cc;
-  --slate-50: #ecebff;
-  --violet-900: #36286c;
-  --violet-400: #a965ef;
-  --violet-300: #bf9bff;
+  --night-950: #0a0826;
+  --night-900: #161236;
+  --night-800: #201a4a;
+  --night-700: #2e2566;
+  --night-600: #3a2e70;
+  --night-500: #4c3c8e;
+  --slate-400: #7d68c4;
+  --slate-200: #b7b0e8;
+  --slate-50: #f1eeff;
+  --violet-900: #41207a;
+  --violet-600: #7a45c4;
+  --violet-400: #a453f5;
+  --violet-300: #c193ff;
   --cyan-300: #38e1ff;
   --blue-600: #3c6ae6;
   --green-400: #57e884;
@@ -25,7 +27,7 @@
   --color-surface-raised: var(--night-800);
   --color-surface-hover: var(--night-700);
   /* Separa blocos; e decorativa. */
-  --color-border: var(--night-700);
+  --color-border: var(--night-600);
   --color-border-button: var(--night-500);
   /* Campo de formulario e hover: precisa ser visto (contraste 3:1). */
   --color-border-strong: var(--slate-400);
@@ -35,6 +37,7 @@
   --color-ink: var(--night-950);
   --color-accent: var(--violet-300);
   --color-selected: var(--violet-900);
+  --color-border-selected: var(--violet-600);
   --color-progress: var(--violet-400);
   --color-current: var(--blue-600);
   --color-focus: var(--cyan-300);
@@ -69,6 +72,8 @@
   --board-capture: rgba(248, 113, 113, 0.65);
   --board-last-move: rgba(250, 204, 21, 0.35);
   --board-check: rgba(239, 68, 68, 0.8);
+
+  --border-width: 2px;
 
   --radius-sm: 6px;
   --radius-md: 10px;

@@ -80,12 +80,13 @@ button.study-suggestion {
   padding: 0.6rem 0.75rem;
   text-align: left;
   background: var(--color-surface-raised);
-  border-color: transparent;
+  border-color: var(--color-border);
   border-radius: var(--radius-md);
 }
 
 button.study-suggestion:hover:not(:disabled) {
   background: var(--color-surface-hover);
+  border-color: var(--color-border-selected);
 }
 
 .study-suggestion .progress-bar > span,
@@ -99,6 +100,7 @@ button.study-suggestion:hover:not(:disabled) {
   width: 2.75rem;
   height: 2.75rem;
   background: var(--color-selected);
+  border: var(--border-width) solid var(--color-border-selected);
   border-radius: var(--radius-md);
 }
 
@@ -147,6 +149,7 @@ button.study-suggestion:hover:not(:disabled) {
   padding: 0 0.5rem;
   list-style: none;
   background: var(--color-surface-raised);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
 
