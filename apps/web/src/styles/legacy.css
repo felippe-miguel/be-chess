@@ -1223,18 +1223,6 @@ span.profile-avatar {
 
 /* Estudos */
 
-.mistake-move {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.mistake-move .class-badge {
-  flex: none;
-  width: 1.6rem;
-  height: 1.6rem;
-}
-
 .study-mistake {
   color: var(--color-text-muted);
 }

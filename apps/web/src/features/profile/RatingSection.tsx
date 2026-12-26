@@ -1,8 +1,10 @@
 /** Ratings por ritmo, a variacao recente e a evolucao dos tres. */
+import boltIcon from '../../assets/stats/bolt.png';
+import flameIcon from '../../assets/stats/flame.png';
+import timerIcon from '../../assets/stats/timer.png';
 import type { PlayerDetailsDto, Speed } from '../../services/api.js';
 import { formatPlayedAt } from '../history/historyRows.js';
 import { ratingChange } from '../home/home.js';
-import { Icon, type IconName } from '../ui/Icon.js';
 import { Panel } from '../ui/Panel.js';
 import { gridValues, ratingDomain, shortDate, timeFraction } from './chart.js';
 import { LineChart, type Series } from './LineChart.js';
@@ -13,10 +15,10 @@ export const SPEEDS: readonly { id: Speed; label: string }[] = [
   { id: 'rapid', label: 'Rapid' },
 ];
 
-const SPEED_ICONS: Readonly<Record<Speed, IconName>> = {
-  bullet: 'bolt',
-  blitz: 'flame',
-  rapid: 'timer',
+const SPEED_ICONS: Readonly<Record<Speed, string>> = {
+  bullet: boltIcon,
+  blitz: flameIcon,
+  rapid: timerIcon,
 };
 
 const X_LABELS = [0, 0.25, 0.5, 0.75, 1];
@@ -61,7 +63,7 @@ export function RatingSection({ details, onOpenGame }: RatingSectionProps) {
             const change = ratingChange(ratingHistory, id, now);
             return (
               <li key={id} className={`rating-${id}`}>
-                <Icon name={SPEED_ICONS[id]} />
+                <img src={SPEED_ICONS[id]} alt="" />
                 <span>
                   {label}
                   {rating === null ? null : (

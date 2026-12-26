@@ -9,7 +9,7 @@ import { parseUci, type AppliedMove } from '@bechess/chess-core';
 import bookIcon from '../../assets/nav/book.png';
 import happyCat from '../../assets/study/athena-happy.png';
 import bulb from '../../assets/study/bulb.png';
-import thinkingCat from '../../assets/athena-question.png';
+import thinkingCat from '../../assets/study/athena-thinking.png';
 import { readSoundEnabled } from '../../services/soundPreference.js';
 import { BoardPanel } from '../game/BoardPanel.js';
 import { PromotionDialog } from '../game/PromotionDialog.js';

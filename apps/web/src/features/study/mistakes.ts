@@ -23,7 +23,11 @@ import { ownColor } from '../stats/stats.js';
 import type { Exercise } from './exercise.js';
 import { isSolved, type StudyProgress } from './progress.js';
 
-const TRAINED: ReadonlySet<MoveClassification> = new Set(['mistake', 'blunder', 'miss']);
+/** As categorias que viram exercicio, da mais grave a menos. */
+export const MISTAKE_CATEGORIES = ['blunder', 'mistake', 'miss'] as const;
+export type MistakeCategory = (typeof MISTAKE_CATEGORIES)[number];
+
+const TRAINED: ReadonlySet<MoveClassification> = new Set(MISTAKE_CATEGORIES);
 
 export interface MistakeExercise extends Exercise {
   readonly gameId: string;
@@ -39,9 +43,12 @@ export function listMistakes(
   mistakes: readonly MistakeExercise[],
   progress: StudyProgress,
   filter: MistakeFilter,
+  /** `null` mostra todas as categorias. */
+  category: MistakeCategory | null = null,
 ): MistakeExercise[] {
   return mistakes
     .filter(({ itemId }) => filter === 'all' || !isSolved(progress, itemId))
+    .filter(({ review }) => category === null || review.classification === category)
     .sort((a, b) => Date.parse(b.playedAt) - Date.parse(a.playedAt));
 }
 
