@@ -5,7 +5,8 @@ import { toProgress } from '../study/progress.js';
 import type { PuzzleSet } from '../study/puzzles.js';
 import {
   describeChange,
-  describeSuggestion,
+  bestRating,
+  describePlayed,
   finishedGames,
   mainRating,
   ongoingGames,
@@ -113,12 +114,15 @@ describe('suggestOpponents', () => {
       'far',
       'unrated',
     ]);
-    expect(found.map(describeSuggestion)).toEqual([
-      'Rating 1900 · 1 partida entre vocês',
-      'Rating 1350',
-      'Rating 1700',
-      'Sem rating',
+    expect(found.map((entry) => bestRating(entry.player))).toEqual([
+      1900,
+      1350,
+      1700,
+      null,
     ]);
+    expect(found.map((entry) => describePlayed(entry.played))[0]).toBe(
+      '1 partida entre vocês',
+    );
   });
 });
 

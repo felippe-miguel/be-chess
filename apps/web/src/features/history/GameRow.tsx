@@ -168,32 +168,30 @@ export function GameLine({ game, viewerId, owner, children }: GameRowProps) {
   const accuracy = known === 'b' ? game.accuracy?.black : game.accuracy?.white;
   const date = playedAt(game);
   const speed = describeGameSpeed(game);
+  const icon = speedIcon(speed);
 
   return (
     <li className="history-row game-line">
-      <span>
-        {badge === null ? null : (
-          <span className={`game-result game-result-${badge.tone}`}>
-            {RESULT_ICONS[badge.tone] === undefined ? null : (
-              <img src={RESULT_ICONS[badge.tone]} alt="" />
-            )}
-            {badge.label}
-          </span>
-        )}
-      </span>
-      <span className="game-line-main">
+      {badge === null ? (
+        // Sem lado conhecido nao ha vitoria nem derrota: vai o placar.
+        <span className="game-result" title={describeResult(game)}>
+          {game.result === '1/2-1/2' ? '½-½' : (game.result ?? '—')}
+        </span>
+      ) : (
+        <span className={`game-result game-result-${badge.tone}`}>{badge.label}</span>
+      )}
+      <span className="game-line-name">
+        {icon === undefined ? null : <img src={icon} alt="" title={speed ?? ''} />}
         <span className="game-row-name">{opponent}</span>
-        <small title={formatPlayedAt(date)}>
-          {speedIcon(speed) === undefined ? null : <img src={speedIcon(speed)} alt="" />}
-          {speed} · {formatPlayedOn(date)}
-          {badge === null ? ` · ${describeResult(game)}` : ''}
-        </small>
       </span>
       <span className="game-row-accuracy" title="Sua precisão na partida">
         {known === null || accuracy === undefined
           ? ''
           : `${String(Math.round(accuracy))}%`}
       </span>
+      <time dateTime={date} title={formatPlayedAt(date)}>
+        {formatPlayedOn(date)}
+      </time>
       {children}
     </li>
   );

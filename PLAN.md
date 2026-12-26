@@ -29,7 +29,8 @@ redesign. Cada etapa é um PR reversível; há revisão visual após as etapas 1
 - [ ] 9. Conferir as peças pixel no tabuleiro (Perfil, "Aparência")
 - [ ] 10. Refinamento, acessibilidade e fim do `legacy.css`. Decidir se o menu fica
       sempre aberto e então apagar o trilho
-- [ ] Depois: conquistas calculadas dos dados existentes
+- [ ] Conferir o Início: proporções, conquistas e mapa de atividade (calculados no
+      navegador, sem gravar nada)
 
 # 3. Próximos passos
 

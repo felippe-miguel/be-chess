@@ -123,14 +123,17 @@ export function suggestOpponents(
     );
 }
 
-export function describeSuggestion({ player, played }: OpponentSuggestion): string {
+/** O maior rating entre os ritmos; `null` para quem nao tem nenhum. */
+export function bestRating(player: PlayerDto): number | null {
   const ratings = SPEED_IDS.flatMap((speed) => player.ratings[speed]?.rating ?? []);
-  const best =
-    ratings.length === 0 ? 'Sem rating' : `Rating ${String(Math.max(...ratings))}`;
+  return ratings.length === 0 ? null : Math.max(...ratings);
+}
+
+export function describePlayed(played: number): string {
   if (played === 0) {
-    return best;
+    return 'Ainda não jogaram';
   }
-  return `${best} · ${String(played)} ${played === 1 ? 'partida' : 'partidas'} entre vocês`;
+  return `${String(played)} ${played === 1 ? 'partida' : 'partidas'} entre vocês`;
 }
 
 export interface MainRating {

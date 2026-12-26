@@ -231,8 +231,7 @@
 }
 
 .game-row-accuracy {
-  grid-column: 2;
-  justify-self: end;
+  text-align: right;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--color-warning);
