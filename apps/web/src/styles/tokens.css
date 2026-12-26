@@ -57,11 +57,11 @@
   --class-excellent: #6cc43a;
   --class-good: #6cc43a;
   --class-book: #b46ee8;
-  --class-forced: #a05ae0;
-  --class-inaccuracy: #f98a1c;
-  --class-mistake: #f0602f;
-  --class-miss: #ee4aa8;
-  --class-tricky: #5b7cf0;
+  --class-forced: #9a979f;
+  --class-inaccuracy: #fbbd0e;
+  --class-mistake: #f57a12;
+  --class-miss: #f57a12;
+  --class-tricky: #a45ae0;
   --class-blunder: #e8404f;
 
   --board-selected: rgba(96, 165, 250, 0.55);
