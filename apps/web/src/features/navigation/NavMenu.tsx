@@ -81,6 +81,8 @@ export function NavMenu({ route, account }: NavMenuProps) {
           ))}
         </ul>
 
+        <div className="nav-art" aria-hidden="true" />
+
         <a
           className="nav-link nav-account"
           href={routeToHash({ name: 'profile' })}

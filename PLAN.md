@@ -19,10 +19,6 @@ Identidade pixel art e dark fantasy, sem tocar em backend, regras ou contratos, 
 sem exibir dado que não existe. O tabuleiro nunca fica menor que o anterior ao
 redesign. Cada etapa é um PR reversível; há revisão visual após as etapas 1, 4 e 5.
 
-- [ ] 3. Conferir o menu na tela (lateral, trilho e barra do celular). Falta a
-      ilustração do castelo no pé da lateral
-- [ ] 4. Conferir o Início na tela. Falta a cena pixel art do topo e conferir o
-      celular contra uma referência
 - [ ] 5. Análise da partida em quatro abas (revisa o ADR-022)
 - [ ] 6. Jogo, online e novo jogo. Pede referência de partida em andamento
 - [ ] 7. Partidas (com paginação além das 50), perfil, jogadores e comparação
