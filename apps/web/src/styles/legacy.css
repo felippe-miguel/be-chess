@@ -932,8 +932,8 @@ h3 {
 
 .review-verdict .class-badge {
   flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.35rem;
+  height: 1.35rem;
 }
 
 /* A cor do selo vem da classe `class-badge-*` da propria linha. */
@@ -1182,10 +1182,16 @@ h3 {
    tabuleiro, lista de lances, rotulo do lance exibido e contagem por
    categoria). O que muda entre eles e so o tamanho, definido por
    `.board-mark`, `.move-mark` e companhia. */
+/* O tamanho padrao vale onde o contexto nao pede outro: sem ele o selo sai no
+   tamanho do arquivo. */
 .class-badge {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  vertical-align: middle;
 }
 
 /* Os desenhos (livro, joinha) ocupam quase todo o selo: a 10px de diametro,
