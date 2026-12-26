@@ -19,7 +19,7 @@ Identidade pixel art e dark fantasy, sem tocar em backend, regras ou contratos, 
 sem exibir dado que não existe. O tabuleiro nunca fica menor que o anterior ao
 redesign. Cada etapa é um PR reversível; há revisão visual após as etapas 1, 4 e 5.
 
-- [ ] 1. Tokens e paleta; Verde como tabuleiro padrão
+- [ ] 1. Conferir na tela a paleta nova e o Verde como padrão
 - [ ] 2. Componentes compartilhados em `ui/`
 - [ ] 3. Navegação: lateral, trilho de 64px no jogo, barra inferior no celular. Pede
       referência do dashboard no celular

@@ -1,24 +1,4 @@
 :root {
-  color-scheme: dark;
-
-  --color-bg: #11161c;
-  --color-surface: #1a2029;
-  --color-surface-raised: #212833;
-  --color-border: #2c3542;
-  --color-text: #e8ecf1;
-  --color-text-muted: #9aa5b3;
-  --color-accent: #60a5fa;
-  --color-accent-strong: #3b82f6;
-  --color-danger: #f87171;
-  --color-success: #4ade80;
-  --color-warning: #facc15;
-
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-
-  --font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
-
   /* Altura util para o tabuleiro: a viewport menos o padding vertical do
      `.game-view` (1.5rem em cima e embaixo). `dvh` e nao `vh` porque no
      celular a barra do navegador entra na conta de `vh` e o tabuleiro
@@ -86,7 +66,7 @@ button {
   font-size: 0.95rem;
   color: var(--color-text);
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-button);
   border-radius: var(--radius-sm);
   padding: 0.5rem 0.9rem;
   cursor: pointer;
@@ -97,8 +77,8 @@ button {
 }
 
 button:hover:not(:disabled) {
-  background: var(--color-accent-strong);
-  border-color: var(--color-accent-strong);
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-strong);
 }
 
 button:active:not(:disabled) {
@@ -111,16 +91,16 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
 textarea {
   font-family: ui-monospace, 'SF Mono', 'Cascadia Code', monospace;
   font-size: 0.85rem;
-  background: var(--color-surface);
+  background: var(--color-bg);
   color: var(--color-text);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   padding: 0.6rem;
   resize: vertical;
@@ -230,11 +210,11 @@ h3 {
 }
 
 .captured-w {
-  color: #f4f6f8;
+  color: var(--color-side-white);
 }
 
 .captured-b {
-  color: #6b7583;
+  color: var(--color-captured-black);
 }
 
 .player-bar-advantage {
@@ -315,7 +295,7 @@ h3 {
   margin: var(--player-bar-height) 0;
   flex: 0 0 22px;
   /* O fundo e a fatia das pretas; a das brancas e desenhada por cima. */
-  background: #1d232c;
+  background: var(--color-side-black);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -336,7 +316,7 @@ h3 {
   right: 0;
   bottom: 0;
   left: 0;
-  background: #e8ecf1;
+  background: var(--color-side-white);
   transition: height 180ms ease;
 }
 
@@ -365,7 +345,7 @@ h3 {
 }
 
 .eval-bar-value-on-white {
-  color: #11161c;
+  color: var(--color-ink);
 }
 
 .eval-bar-value-on-black {
@@ -429,13 +409,13 @@ h3 {
 
 .side-tab-active {
   color: var(--color-text);
-  background: var(--color-surface-raised);
-  border-color: var(--color-border);
+  background: var(--color-selected);
+  border-color: var(--color-selected);
 }
 
 .side-tab-active:hover:not(:disabled) {
-  background: var(--color-surface-raised);
-  border-color: var(--color-border);
+  background: var(--color-selected);
+  border-color: var(--color-selected);
 }
 
 .panel-section {
@@ -541,7 +521,7 @@ h3 {
 
 .check-badge {
   background: var(--color-danger);
-  color: #1a0505;
+  color: var(--color-ink);
   font-size: 0.8rem;
   font-weight: 700;
   padding: 0.15rem 0.5rem;
@@ -635,9 +615,10 @@ h3 {
   background: var(--color-surface-raised);
 }
 
-.move-cell-active {
-  background: var(--color-accent-strong);
-  color: #0a1220;
+.move-cell-active,
+.move-cell-active:hover:not(:disabled) {
+  background: var(--color-current);
+  color: #fff;
   font-weight: 700;
 }
 
@@ -764,7 +745,7 @@ h3 {
   font: inherit;
   color: inherit;
   background: transparent;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   padding: 0.5rem;
 }
@@ -787,10 +768,15 @@ h3 {
   grid-column: 1 / -1;
 }
 
-.button-link-primary {
-  background: var(--color-accent-strong);
-  border-color: var(--color-accent-strong);
+.button-link.button-link-primary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-ink);
   font-weight: 700;
+}
+
+.button-link.button-link-primary:hover {
+  filter: brightness(1.1);
 }
 
 .study-item.button-link small {
@@ -984,11 +970,11 @@ h3 {
 }
 
 .color-square-w {
-  background: #f4f6f8;
+  background: var(--color-side-white);
 }
 
 .color-square-b {
-  background: #11161c;
+  background: var(--color-side-black);
 }
 
 .icon-button {
@@ -1024,7 +1010,7 @@ h3 {
 
 .history-row-badge {
   background: var(--color-accent);
-  color: #0a1220;
+  color: var(--color-ink);
   font-size: 0.75rem;
   font-weight: 700;
   padding: 0.15rem 0.5rem;
@@ -1097,7 +1083,7 @@ h3 {
   font-size: 0.9rem;
   color: var(--color-text);
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   padding: 0.45rem 0.6rem;
 }
@@ -1108,14 +1094,17 @@ h3 {
 
 .game-setup-start {
   flex: 1 1 100%;
-  background: var(--color-accent-strong);
-  border-color: var(--color-accent-strong);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-ink);
   font-weight: 700;
 }
 
-/* Ja tem a cor do hover global: reage clareando. */
+/* Sem repetir o fundo, o hover global escureceria o botao e o texto sumiria. */
 .game-setup-start:hover:not(:disabled) {
-  filter: brightness(1.15);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  filter: brightness(1.1);
 }
 
 /* Engine banner (carregando / pensando / falha) */
@@ -1189,7 +1178,7 @@ h3 {
 
 /* A fatia das brancas tem a cor da barra de vantagem: e a mesma leitura. */
 .eval-graph-white {
-  fill: #e8ecf1;
+  fill: var(--color-side-white);
 }
 
 .eval-graph-black {
@@ -1311,7 +1300,7 @@ h3 {
   align-items: baseline;
   gap: 0.4rem;
   font-size: 0.8rem;
-  color: #9aa7b4;
+  color: var(--color-text-muted);
 }
 
 .review-opening-eco {
@@ -1441,7 +1430,7 @@ h3 {
 .review-candidate[aria-pressed='true'],
 .review-candidate[aria-pressed='true']:hover:not(:disabled) {
   border-color: var(--color-accent);
-  background: var(--color-surface);
+  background: var(--color-selected);
 }
 
 .review-candidate-row {
@@ -1470,6 +1459,7 @@ h3 {
 }
 
 .variation-line button[aria-current='true'] {
+  background: var(--color-selected);
   border-color: var(--color-accent);
 }
 
@@ -1488,7 +1478,7 @@ h3 {
 .review-candidate-eval {
   flex: 0 0 3.2rem;
   border-radius: 4px;
-  background: #11161c;
+  background: var(--color-side-black);
   color: var(--color-text);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -1496,8 +1486,8 @@ h3 {
 }
 
 .review-candidate-eval-white {
-  background: #e8ecf1;
-  color: #11161c;
+  background: var(--color-side-white);
+  color: var(--color-ink);
 }
 
 /* Uma linha so, com reticencias: a sequencia muda varias vezes por segundo no
@@ -1515,33 +1505,6 @@ h3 {
   white-space: normal;
 }
 
-/* Classificacao de lances (M7)
-
-   Uma cor por categoria, declarada aqui e nao no TS: o modulo
-   `classification.ts` e puro e testado em Node, e cor de tela nao e dado de
-   dominio. `--class-*` existe para que a lista de lances, o rotulo do lance
-   atual e a tabela por categoria usem exatamente o mesmo tom. */
-
-:root {
-  /* Fundo do selo, nao mais a cor do texto: o glifo e sempre branco (ver
-     `.class-badge`). Tons dessaturados de proposito — o selo aparece sobre a
-     casa do tabuleiro e ao lado do SAN, e cor berrante nesse tamanho vira
-     ruido. */
-  --class-great: #6ba8dd;
-  --class-best: #86b06a;
-  --class-excellent: #86b06a;
-  --class-good: #86b06a;
-  --class-book: #c2a77d;
-  --class-forced: #8a93a0;
-  --class-inaccuracy: #d7b24c;
-  --class-mistake: #e29370;
-  --class-miss: #d4807c;
-  --class-tricky: #8a6fc4;
-  --class-blunder: #c2504b;
-
-  --class-brilliant: #35b8e0;
-}
-
 /* Selo de categoria: mesmo desenho nos quatro lugares em que aparece (casa do
    tabuleiro, lista de lances, rotulo do lance exibido e contagem por
    categoria). O que muda entre eles e so o tamanho, definido por
@@ -1550,7 +1513,7 @@ h3 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
+  color: var(--color-ink);
   background: var(--class-badge-bg, var(--color-text-muted));
   border-radius: 999px;
   font-weight: 700;
@@ -1739,7 +1702,7 @@ h3 {
 
 .button-link {
   padding: 0.5rem 0.9rem;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-button);
   border-radius: var(--radius-sm);
   background: var(--color-surface-raised);
   color: var(--color-text);
@@ -1779,7 +1742,7 @@ h3 {
   font: inherit;
   color: var(--color-text);
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   padding: 0.45rem 0.6rem;
   min-width: 0;
@@ -1806,6 +1769,7 @@ h3 {
 }
 
 .choice-row button[aria-pressed='true'] {
+  background: var(--color-selected);
   border-color: var(--color-accent);
   box-shadow: 0 0 0 1px var(--color-accent) inset;
 }
@@ -1879,8 +1843,8 @@ h3 {
   place-items: center;
   font-size: 1.4rem;
   font-weight: 700;
-  color: #0a1220;
-  background: linear-gradient(135deg, var(--color-accent), #c084fc);
+  color: var(--color-ink);
+  background: linear-gradient(135deg, var(--color-accent), var(--color-progress));
 }
 
 .stat-tiles {
@@ -1908,7 +1872,7 @@ h3 {
 }
 
 .stat-tile-purple {
-  --tone: #c084fc;
+  --tone: var(--color-progress);
 }
 
 .stat-tile dt {
@@ -2051,7 +2015,7 @@ h3 {
 }
 
 .origin-lichess {
-  --tone: #c084fc;
+  --tone: var(--color-progress);
 }
 
 /* Partida online e analise por jogador */
@@ -2092,7 +2056,7 @@ h3 {
   padding: 0.5rem;
   color: var(--color-text);
   background: var(--color-bg);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
 }
 
@@ -2108,7 +2072,7 @@ h3 {
   font: inherit;
   color: var(--color-text);
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
 }
 

@@ -28,10 +28,18 @@ describe('aparencia', () => {
   });
 
   it('id desconhecido ou conteudo invalido cai no padrao', () => {
-    const fallback = { boardTheme: 'classic', pieceSet: 'standard' };
+    const fallback = { boardTheme: 'green', pieceSet: 'standard' };
     expect(readAppearance(memory({ [APPEARANCE_KEY]: '{' }))).toEqual(fallback);
     expect(resolveAppearance({ boardTheme: 'neon', pieceSet: 'x' }, fallback)).toEqual(
       fallback,
+    );
+  });
+
+  it('quem nunca escolheu ve o Verde; a escolha antiga continua', () => {
+    expect(readAppearance(memory()).boardTheme).toBe('green');
+    const chosen = JSON.stringify({ boardTheme: 'classic', pieceSet: 'standard' });
+    expect(readAppearance(memory({ [APPEARANCE_KEY]: chosen })).boardTheme).toBe(
+      'classic',
     );
   });
 

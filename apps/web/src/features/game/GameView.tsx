@@ -1,6 +1,6 @@
 /**
  * Composicao da tela unica do jogo: tabuleiro a esquerda, painel lateral a
- * direita. Em telas estreitas as colunas colapsam via CSS (ver `styles.css`).
+ * direita. Em telas estreitas as colunas colapsam via CSS (ver `styles/legacy.css`).
  *
  * A barra lateral e organizada em abas (`sideTabsModel.ts`) e cada bloco e um
  * acordeao (`SidePanelSection`). Fora das abas ficam o status da partida, o

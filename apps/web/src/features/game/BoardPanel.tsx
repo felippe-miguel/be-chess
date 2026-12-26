@@ -48,15 +48,15 @@ interface BoardPanelProps {
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 
-const SELECTED_STYLE: CSSProperties = { backgroundColor: 'rgba(96, 165, 250, 0.55)' };
+const SELECTED_STYLE: CSSProperties = { backgroundColor: 'var(--board-selected)' };
 const DEST_EMPTY_STYLE: CSSProperties = {
-  background: 'radial-gradient(circle, rgba(74, 222, 128, 0.65) 22%, transparent 24%)',
+  background: 'radial-gradient(circle, var(--board-destination) 22%, transparent 24%)',
 };
 const DEST_CAPTURE_STYLE: CSSProperties = {
-  background: 'radial-gradient(circle, transparent 58%, rgba(248, 113, 113, 0.65) 60%)',
+  background: 'radial-gradient(circle, transparent 58%, var(--board-capture) 60%)',
 };
-const LAST_MOVE_STYLE: CSSProperties = { backgroundColor: 'rgba(250, 204, 21, 0.35)' };
-const CHECK_STYLE: CSSProperties = { backgroundColor: 'rgba(239, 68, 68, 0.8)' };
+const LAST_MOVE_STYLE: CSSProperties = { backgroundColor: 'var(--board-last-move)' };
+const CHECK_STYLE: CSSProperties = { backgroundColor: 'var(--board-check)' };
 
 /**
  * Cor da seta do review. E uma so, e nao uma por categoria: ha no maximo uma

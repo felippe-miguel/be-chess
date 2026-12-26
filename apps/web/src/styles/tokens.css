@@ -1,0 +1,80 @@
+/* Dois niveis: a paleta, que so este arquivo usa, e o papel de cada cor, que e
+   o que o resto do CSS pede (ADR-055). */
+:root {
+  color-scheme: dark;
+
+  --night-950: #0b0d1f;
+  --night-900: #15162e;
+  --night-800: #1f2042;
+  --night-700: #2b2c5a;
+  --night-500: #3a3c70;
+  --slate-400: #6a6ea8;
+  --slate-200: #a3a5cc;
+  --slate-50: #ecebff;
+  --violet-900: #36286c;
+  --violet-400: #a965ef;
+  --violet-300: #bf9bff;
+  --cyan-300: #38e1ff;
+  --blue-600: #3c6ae6;
+  --green-400: #57e884;
+  --amber-300: #ffc857;
+  --red-400: #ff6b81;
+
+  --color-bg: var(--night-950);
+  --color-surface: var(--night-900);
+  --color-surface-raised: var(--night-800);
+  --color-surface-hover: var(--night-700);
+  /* Separa blocos; e decorativa. */
+  --color-border: var(--night-700);
+  --color-border-button: var(--night-500);
+  /* Campo de formulario e hover: precisa ser visto (contraste 3:1). */
+  --color-border-strong: var(--slate-400);
+  --color-text: var(--slate-50);
+  --color-text-muted: var(--slate-200);
+  /* Texto sobre preenchimento claro. */
+  --color-ink: var(--night-950);
+  --color-accent: var(--violet-300);
+  --color-selected: var(--violet-900);
+  --color-progress: var(--violet-400);
+  --color-current: var(--blue-600);
+  --color-focus: var(--cyan-300);
+  /* Jogar, comecar e continuar. */
+  --color-primary: var(--green-400);
+  --color-success: var(--green-400);
+  --color-warning: var(--amber-300);
+  --color-danger: var(--red-400);
+  /* Brancas e pretas na barra, no grafico e nas capturas: nao seguem o tema. */
+  --color-side-white: #ecebf5;
+  --color-side-black: #191a22;
+  /* Peca preta capturada: tem de aparecer sobre o fundo escuro. */
+  --color-captured-black: var(--slate-400);
+
+  /* Uma cor por categoria de lance. Ficam aqui e nao no TS: o
+     `classification.ts` e puro, e cor de tela nao e dado de dominio. */
+  --class-brilliant: #35b8e0;
+  --class-great: #6ba8dd;
+  --class-best: #86b06a;
+  --class-excellent: #86b06a;
+  --class-good: #86b06a;
+  --class-book: #c2a77d;
+  --class-forced: #8a93a0;
+  --class-inaccuracy: #d7b24c;
+  --class-mistake: #e29370;
+  --class-miss: #d4807c;
+  --class-tricky: #8a6fc4;
+  --class-blunder: #c2504b;
+
+  --board-selected: rgba(96, 165, 250, 0.55);
+  --board-destination: rgba(74, 222, 128, 0.65);
+  --board-capture: rgba(248, 113, 113, 0.65);
+  --board-last-move: rgba(250, 204, 21, 0.35);
+  --board-check: rgba(239, 68, 68, 0.8);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+
+  accent-color: var(--color-accent);
+}
