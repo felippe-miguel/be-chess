@@ -237,6 +237,12 @@ export function removeGameRow(games: GameDto[], id: string): GameDto[] {
   return games.filter((game) => game.id !== id);
 }
 
+/** A pagina seguinte no fim da lista, sem repetir o que ja esta nela. */
+export function appendGames(games: GameDto[], page: GameDto[]): GameDto[] {
+  const known = new Set(games.map((game) => game.id));
+  return [...games, ...page.filter((game) => !known.has(game.id))];
+}
+
 /** Data e hora em pt-BR a partir de um ISO 8601. Entrada invalida devolve `''`. */
 export function formatPlayedAt(iso: string): string {
   const date = new Date(iso);

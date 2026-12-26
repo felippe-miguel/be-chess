@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import type { PlayerDetailsDto, Speed } from '../../services/api.js';
 import { formatPlayedAt } from '../history/historyRows.js';
+import { Panel } from '../ui/Panel.js';
 import { TrendChart } from './TrendChart.js';
 
 export const SPEEDS: readonly { id: Speed; label: string }[] = [
@@ -29,8 +30,7 @@ export function RatingSection({ details, onOpenGame }: RatingSectionProps) {
   const values = points.map((point) => point.value);
 
   return (
-    <section className="profile-card">
-      <h3>Rating</h3>
+    <Panel title="Rating" icon="bolt">
       <div className="choice-row">
         {SPEEDS.map(({ id, label }) => {
           const rating = player.ratings[id];
@@ -64,6 +64,6 @@ export function RatingSection({ details, onOpenGame }: RatingSectionProps) {
           O gráfico aparece depois de duas partidas online com relógio neste ritmo.
         </p>
       )}
-    </section>
+    </Panel>
   );
 }

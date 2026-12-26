@@ -1,4 +1,5 @@
 /** Escolha do tabuleiro e das pecas, com previa. */
+import { Panel } from '../ui/Panel.js';
 import { PIECES } from './pieces.js';
 import { useTheme } from './ThemeContext.js';
 import { BOARD_THEMES, boardThemeOf, PIECE_SETS, pieceSetOf } from './themes.js';
@@ -11,8 +12,7 @@ export function AppearancePicker() {
   const pieces = PIECES[pieceSetOf(pieceSet)];
 
   return (
-    <section className="profile-card">
-      <h3>Aparência</h3>
+    <Panel title="Aparência" icon="crown">
       <div className="appearance-preview" aria-hidden="true">
         {PREVIEW.map((key, index) => {
           const Piece = pieces[key];
@@ -57,6 +57,6 @@ export function AppearancePicker() {
           </button>
         ))}
       </div>
-    </section>
+    </Panel>
   );
 }

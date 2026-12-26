@@ -1,0 +1,28 @@
+/* Busca e ranking de jogadores. */
+
+.player-link {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.player-row .player-link {
+  flex: 1;
+  min-width: 0;
+}
+
+.player-rank {
+  flex: none;
+  width: 1.75rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.player-rating {
+  padding: 0.2rem 0.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--color-selected);
+  border-radius: 999px;
+}

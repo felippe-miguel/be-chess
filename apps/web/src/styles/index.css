@@ -5,6 +5,9 @@
 @import './tokens.css' layer(tokens);
 @import './legacy.css' layer(legacy);
 @import '../features/ui/ui.css' layer(ui);
+@import '../features/history/history.css' layer(ui);
+@import '../features/players/players.css' layer(ui);
+@import '../features/profile/profile.css' layer(ui);
 @import '../features/navigation/navigation.css' layer(ui);
 @import '../features/home/home.css' layer(ui);
 @import '../features/game/game.css' layer(ui);
