@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 
 import type { AccountDto, ApiClient, GameDto } from '../../services/api.js';
 import { LessonView } from './LessonView.js';
-import { Icon, IconButton } from '../ui/Icon.js';
-import { LESSONS, MISTAKES_ITEM, TRACK_LABELS, type Lesson } from './lessons.js';
+import { Crumbs } from './Crumbs.js';
+import { LESSONS, MISTAKES_ITEM, type Lesson } from './lessons.js';
 import { MistakesView } from './MistakesView.js';
 import {
   percentSolved,
@@ -79,24 +79,10 @@ export function StudyView({ client, account, open, onOpen }: StudyViewProps) {
   }
 
   return (
-    <div
-      className={
-        open === MISTAKES_ITEM
-          ? 'history-view study-view'
-          : 'history-view history-view-wide study-view'
-      }
-    >
-      {open === null ? null : (
-        <header className="study-crumbs">
-          <IconButton icon="back" label="Todos os estudos" onClick={() => onOpen(null)} />
-          <Icon name="book" />
-          <span>Estudos</span>
-          <Icon name="chevron" />
-          <strong>
-            {lesson === undefined ? 'Seus erros' : TRACK_LABELS[lesson.track]}
-          </strong>
-        </header>
-      )}
+    <div className="history-view history-view-wide study-view">
+      {open === MISTAKES_ITEM ? (
+        <Crumbs path={['Seus erros']} onBack={() => onOpen(null)} />
+      ) : null}
 
       {warning !== null ? <p className="history-row-error">{warning}</p> : null}
 
@@ -114,6 +100,7 @@ export function StudyView({ client, account, open, onOpen }: StudyViewProps) {
           exercises={exercisesOf(lesson)}
           progress={progress}
           onResult={record}
+          onExit={() => onOpen(null)}
         />
       ) : (
         <>

@@ -6,42 +6,46 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { parseUci, type AppliedMove } from '@bechess/chess-core';
 
+import bookIcon from '../../assets/nav/book.png';
+import happyCat from '../../assets/study/athena-happy.png';
+import bulb from '../../assets/study/bulb.png';
+import thinkingCat from '../../assets/athena-question.png';
 import { readSoundEnabled } from '../../services/soundPreference.js';
 import { BoardPanel } from '../game/BoardPanel.js';
 import { PromotionDialog } from '../game/PromotionDialog.js';
 import { useChessGame } from '../game/useChessGame.js';
 import { useMoveSounds } from '../sound/useMoveSounds.js';
+import { Icon } from '../ui/Icon.js';
 import { judgeMove, solverColor, type Exercise } from './exercise.js';
-
-type Phase = 'solving' | 'wrong' | 'reply' | 'revealing' | 'solved' | 'revealed';
-
-const STATUS: Readonly<Record<Phase, string>> = {
-  solving: 'Encontre o melhor lance.',
-  wrong: 'Não foi esse.',
-  reply: 'Certo! Continue.',
-  revealing: 'Veja a solução.',
-  solved: 'Resolvido!',
-  revealed: 'Essa era a solução.',
-};
+import { exerciseFeedback, type Phase } from './exerciseFeedback.js';
 
 interface ExerciseViewProps {
   exercise: Exercise;
   title: string;
+  /** Desenho no quadro ao lado do titulo. */
+  badge: string;
+  back: { label: string; onClick(): void };
+  /** Acima da resposta. So o que nao muda durante o exercicio. */
+  context?: ReactNode;
+  /** Abaixo dos botoes. */
+  footer?: ReactNode;
   /** Chamado uma vez: `true` so se acertar de primeira e sem dica. */
   onResult(solved: boolean): void;
   onNext(): void;
   /** Aparece depois de resolver ou desistir; recebe o ultimo lance do tabuleiro. */
   explain?(move: AppliedMove): ReactNode;
-  children?: ReactNode;
 }
 
 export function ExerciseView({
   exercise,
   title,
+  badge,
+  back,
+  context,
+  footer,
   onResult,
   onNext,
   explain,
-  children,
 }: ExerciseViewProps) {
   const game = useChessGame();
   const [step, setStep] = useState(0);
@@ -134,51 +138,67 @@ export function ExerciseView({
 
   const done = phase === 'solved' || phase === 'revealed';
   const lastMove = game.history.at(-1);
+  const feedback = exerciseFeedback(phase, failed, hinted);
 
   return (
-    <div className="game-view">
-      <div className="board-column">
+    <div className="exercise">
+      <div className="profile-card exercise-board">
         <BoardPanel
           game={game}
           canHumanMove={(side) => phase === 'solving' && side === color}
         />
       </div>
-      <div className="profile-card study-panel">
-        <h3>{title}</h3>
-        <p>Você joga de {color === 'w' ? 'brancas' : 'pretas'}.</p>
-        {children}
-        <p role="status">
-          <strong>
-            {phase === 'solving' && failed
-              ? 'Não foi esse. Tente de novo.'
-              : phase === 'solved' && (failed || hinted)
-                ? 'Certo! Só conta como resolvido se acertar de primeira, sem dica.'
-                : STATUS[phase]}
-          </strong>
-        </p>
-        <div className="choice-row">
-          {done ? null : (
-            <>
-              <button type="button" disabled={phase !== 'solving'} onClick={hint}>
-                Dica
-              </button>
-              <button
-                type="button"
-                disabled={phase !== 'solving'}
-                onClick={() => {
-                  record(false);
-                  setPhase('revealing');
-                }}
-              >
-                Ver solução
-              </button>
-            </>
-          )}
-          <button type="button" onClick={onNext}>
+      <div className="profile-card exercise-panel">
+        <header>
+          <span className="study-badge">
+            <img src={badge} alt="" />
+          </span>
+          <div>
+            <h3>{title}</h3>
+            <p>Você joga de {color === 'w' ? 'brancas' : 'pretas'}.</p>
+          </div>
+        </header>
+        {context}
+
+        <div className={`exercise-feedback exercise-${feedback.tone}`} role="status">
+          <img src={feedback.tone === 'good' ? happyCat : thinkingCat} alt="" />
+          <div>
+            <strong>{feedback.title}</strong>
+            <p>{feedback.text}</p>
+          </div>
+        </div>
+
+        {/* Os tres ficam sempre no lugar: botao que some move os outros. */}
+        <div className="exercise-actions">
+          <button type="button" disabled={done || phase !== 'solving'} onClick={hint}>
+            <img src={bulb} alt="" />
+            Dica
+          </button>
+          <button
+            type="button"
+            disabled={done || phase !== 'solving'}
+            onClick={() => {
+              record(false);
+              setPhase('revealing');
+            }}
+          >
+            <img src={bookIcon} alt="" />
+            Ver solução
+          </button>
+          <button type="button" className="study-primary" onClick={onNext}>
+            <Icon name="play" />
             Próximo
           </button>
         </div>
         {done && lastMove !== undefined ? explain?.(lastMove) : null}
+
+        <footer>
+          <button type="button" className="exercise-back" onClick={back.onClick}>
+            <Icon name="back" />
+            {back.label}
+          </button>
+          {footer}
+        </footer>
       </div>
       {game.pendingPromotion !== null ? (
         <PromotionDialog
