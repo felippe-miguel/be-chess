@@ -179,7 +179,7 @@ button.study-suggestion:hover:not(:disabled) {
   height: 1.25rem;
 }
 
-/* Licao, exercicio e erros: o que ainda nao tem referencia. */
+/* Vale em todas as telas de estudo. */
 
 .study-view p {
   margin: 0;
@@ -230,8 +230,13 @@ button.study-suggestion:hover:not(:disabled) {
   margin-right: 0.5rem;
 }
 
-.study-crumbs .line-icon {
+.study-crumbs > .line-icon {
   color: var(--color-accent);
+}
+
+.study-crumbs a {
+  color: var(--color-text);
+  text-decoration: none;
 }
 
 .study-lesson {
@@ -331,5 +336,141 @@ button.study-suggestion:hover:not(:disabled) {
 
   .study-example-board {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Exercicio: o tabuleiro e o maior que a altura deixa; o painel fica ao lado. */
+
+.exercise {
+  --exercise-board: max(20rem, min(100dvh - 11rem, 44rem));
+  display: grid;
+  grid-template-columns: minmax(0, var(--exercise-board)) minmax(18rem, 1fr);
+  align-items: stretch;
+  gap: 1rem;
+}
+
+.exercise-board {
+  justify-content: center;
+}
+
+.exercise-board .board-container {
+  flex: none;
+  width: 100%;
+}
+
+.exercise-panel header {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.exercise-panel .study-badge {
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+}
+
+.exercise-panel .study-badge img {
+  width: 3.25rem;
+  height: 3.25rem;
+}
+
+.exercise-panel h3 {
+  font-size: 1.5rem;
+}
+
+.exercise-feedback {
+  --tone: var(--color-border-selected);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  /* Altura reservada: o texto muda e os botoes nao podem sair do lugar. */
+  min-height: 11rem;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--tone) 12%, var(--color-surface));
+  border: var(--border-width) solid color-mix(in srgb, var(--tone) 60%, transparent);
+  border-radius: var(--radius-lg);
+}
+
+.exercise-good {
+  --tone: var(--color-success);
+}
+
+.exercise-bad {
+  --tone: var(--color-danger);
+}
+
+.exercise-feedback img {
+  flex: none;
+  width: min(9rem, 40%);
+  max-height: 9rem;
+  object-fit: contain;
+}
+
+.exercise-feedback strong {
+  display: block;
+  font-size: 1.4rem;
+}
+
+.exercise-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.exercise-actions button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.25rem;
+  padding: 0.4rem;
+  font-weight: 600;
+}
+
+.exercise-actions img {
+  width: 1.5rem;
+  height: 1.5rem;
+  object-fit: contain;
+}
+
+.exercise-actions .study-primary .line-icon {
+  margin: 0;
+}
+
+.exercise-panel footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+button.exercise-back {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  color: var(--color-accent);
+  text-decoration: underline;
+  background: transparent;
+  border-color: transparent;
+}
+
+button.exercise-back:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+}
+
+@media (max-width: 900px) {
+  .exercise {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .exercise-board {
+    padding: 0.5rem;
   }
 }

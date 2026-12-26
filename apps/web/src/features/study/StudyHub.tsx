@@ -1,37 +1,18 @@
 /** O indice da ala de estudos: os proprios erros, o recomendado e as trilhas. */
 import athena from '../../assets/study/athena-books.png';
-import crown from '../../assets/study/crown.png';
 import done from '../../assets/study/done.png';
-import endgamesArt from '../../assets/study/endgames.png';
-import matesArt from '../../assets/study/mates.png';
 import mistakesArt from '../../assets/study/mistakes.png';
-import tacticsArt from '../../assets/study/tactics.png';
 import todo from '../../assets/study/todo.png';
-import knight from '../../assets/pieces/wN.png';
-import rook from '../../assets/pieces/wR.png';
 import { Icon } from '../ui/Icon.js';
 import { ProgressBar } from '../ui/ProgressBar.js';
 import { LESSONS, TRACK_LABELS, type Lesson, type Track } from './lessons.js';
 import type { Recommendation } from './recommend.js';
+import { TRACK_ART, TRACK_BADGES } from './trackArt.js';
 
-const TRACKS: Readonly<
-  Record<Track, { art: string; badge: string; description: string }>
-> = {
-  mates: {
-    art: matesArt,
-    badge: crown,
-    description: 'Aprenda os padrões essenciais de mate.',
-  },
-  tactics: {
-    art: tacticsArt,
-    badge: knight,
-    description: 'Reconheça ideias táticas e ganhe material.',
-  },
-  endgames: {
-    art: endgamesArt,
-    badge: rook,
-    description: 'Técnica e planos para converter vantagens.',
-  },
+const DESCRIPTIONS: Readonly<Record<Track, string>> = {
+  mates: 'Aprenda os padrões essenciais de mate.',
+  tactics: 'Reconheça ideias táticas e ganhe material.',
+  endgames: 'Técnica e planos para converter vantagens.',
 };
 
 interface StudyHubProps {
@@ -90,7 +71,7 @@ export function StudyHub({
                 onClick={() => onOpen(lesson.id)}
               >
                 <span className="study-badge">
-                  <img src={TRACKS[lesson.track].badge} alt="" />
+                  <img src={TRACK_BADGES[lesson.track]} alt="" />
                 </span>
                 <span className="study-name">
                   <strong>{lesson.title}</strong>
@@ -114,10 +95,10 @@ export function StudyHub({
           return (
             <section key={track} className="profile-card study-track">
               <header>
-                <img src={TRACKS[track].art} alt="" />
+                <img src={TRACK_ART[track]} alt="" />
                 <div>
                   <h3>{TRACK_LABELS[track]}</h3>
-                  <p>{TRACKS[track].description}</p>
+                  <p>{DESCRIPTIONS[track]}</p>
                 </div>
               </header>
               <p>

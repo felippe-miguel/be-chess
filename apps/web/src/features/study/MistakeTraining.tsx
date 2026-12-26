@@ -1,6 +1,7 @@
 /** O treino com os proprios erros, um depois do outro, a partir da lista. */
 import { useState } from 'react';
 
+import mistakesArt from '../../assets/study/mistakes.png';
 import { withFigurines } from '../review/candidates.js';
 import { CLASSIFICATION_DISPLAY } from '../review/classification.js';
 import { explainCorrection, explainMove } from '../review/coach.js';
@@ -41,6 +42,23 @@ export function MistakeTraining({
       key={current.itemId}
       exercise={current}
       title={`Seus erros · ${index + 1} de ${queue.length}`}
+      badge={mistakesArt}
+      back={{ label: 'Voltar à lista', onClick: onExit }}
+      context={
+        <p>
+          Partida de {new Date(current.playedAt).toLocaleDateString('pt-BR')}: você jogou{' '}
+          <strong>
+            {number} {withFigurines(review.san, review.color)}
+          </strong>
+          , que {CLASSIFICATION_DISPLAY[review.classification].phrase}. Ache um lance
+          melhor.
+        </p>
+      }
+      footer={
+        isSolved(progress, current.itemId) ? (
+          <p className="panel-section-note">Já resolvido.</p>
+        ) : null
+      }
       onResult={(solved) => onResult(current.itemId, solved)}
       onNext={() => {
         if (index + 1 < queue.length) {
@@ -74,19 +92,6 @@ export function MistakeTraining({
           </a>
         </>
       )}
-    >
-      <p>
-        Partida de {new Date(current.playedAt).toLocaleDateString('pt-BR')}: você jogou{' '}
-        <strong>
-          {number} {withFigurines(review.san, review.color)}
-        </strong>
-        , que {CLASSIFICATION_DISPLAY[review.classification].phrase}. Ache um lance
-        melhor.
-      </p>
-      {isSolved(progress, current.itemId) ? <p>Já resolvido.</p> : null}
-      <button type="button" className="history-link" onClick={onExit}>
-        Voltar à lista
-      </button>
-    </ExerciseView>
+    />
   );
 }

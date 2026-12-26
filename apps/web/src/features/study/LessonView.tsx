@@ -3,23 +3,16 @@ import { useEffect, useState } from 'react';
 
 import { parseUci } from '@bechess/chess-core';
 
-import endgamesArt from '../../assets/study/endgames.png';
 import forkArt from '../../assets/study/fork.png';
-import matesArt from '../../assets/study/mates.png';
-import tacticsArt from '../../assets/study/tactics.png';
 import { BoardPanel } from '../game/BoardPanel.js';
 import { useChessGame } from '../game/useChessGame.js';
 import { Icon } from '../ui/Icon.js';
+import { Crumbs } from './Crumbs.js';
 import type { Exercise } from './exercise.js';
 import { ExerciseView } from './ExerciseView.js';
-import type { Lesson, LessonExample, Track } from './lessons.js';
+import { TRACK_LABELS, type Lesson, type LessonExample } from './lessons.js';
 import { isSolved, unresolvedFirst, type StudyProgress } from './progress.js';
-
-const TRACK_ART: Readonly<Record<Track, string>> = {
-  mates: matesArt,
-  tactics: tacticsArt,
-  endgames: endgamesArt,
-};
+import { TRACK_ART, TRACK_BADGES } from './trackArt.js';
 
 /** Licoes com desenho proprio; as outras usam o da trilha. */
 const LESSON_ART: Readonly<Record<string, string>> = { garfo: forkArt };
@@ -77,33 +70,48 @@ interface LessonViewProps {
   exercises: readonly Exercise[];
   progress: StudyProgress;
   onResult(itemId: string, solved: boolean): void;
+  /** Volta ao indice dos estudos. */
+  onExit(): void;
 }
 
-export function LessonView({ lesson, exercises, progress, onResult }: LessonViewProps) {
+export function LessonView({
+  lesson,
+  exercises,
+  progress,
+  onResult,
+  onExit,
+}: LessonViewProps) {
   // Ordem fixada na entrada: resolver nao embaralha a fila.
   const [queue] = useState(() => unresolvedFirst(exercises, progress));
   const [index, setIndex] = useState<number | null>(null);
   const current = index === null ? undefined : queue[index];
 
   if (index !== null && current !== undefined) {
+    const explanation = () => setIndex(null);
     return (
-      <ExerciseView
-        key={current.itemId}
-        exercise={current}
-        title={`${lesson.title} · ${index + 1} de ${queue.length}`}
-        onResult={(solved) => onResult(current.itemId, solved)}
-        onNext={() => setIndex((index + 1) % queue.length)}
-      >
-        {isSolved(progress, current.itemId) ? <p>Já resolvido antes.</p> : null}
-        <button type="button" className="history-link" onClick={() => setIndex(null)}>
-          Voltar à explicação
-        </button>
-      </ExerciseView>
+      <>
+        <Crumbs path={[TRACK_LABELS[lesson.track], lesson.title]} onBack={explanation} />
+        <ExerciseView
+          key={current.itemId}
+          exercise={current}
+          title={`${lesson.title} · ${index + 1} de ${queue.length}`}
+          badge={TRACK_BADGES[lesson.track]}
+          back={{ label: 'Voltar à explicação', onClick: explanation }}
+          footer={
+            isSolved(progress, current.itemId) ? (
+              <p className="panel-section-note">Já resolvido.</p>
+            ) : null
+          }
+          onResult={(solved) => onResult(current.itemId, solved)}
+          onNext={() => setIndex((index + 1) % queue.length)}
+        />
+      </>
     );
   }
 
   return (
     <div className="study-lesson">
+      <Crumbs path={[TRACK_LABELS[lesson.track]]} onBack={onExit} />
       <section className="profile-card study-lesson-intro">
         <img src={LESSON_ART[lesson.id] ?? TRACK_ART[lesson.track]} alt="" />
         <div>
