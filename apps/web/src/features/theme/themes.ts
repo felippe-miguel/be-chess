@@ -15,6 +15,7 @@ export const PIECE_SETS = [
   { id: 'standard', label: 'Padrão' },
   { id: 'sepia', label: 'Sépia' },
   { id: 'simple', label: 'Simples' },
+  { id: 'pixel', label: 'Pixel' },
 ] as const;
 
 export type BoardTheme = (typeof BOARD_THEMES)[number];
