@@ -2,11 +2,30 @@
 import { useEffect, useRef, useState } from 'react';
 
 import logo from '../../assets/logo.png';
+import bookIcon from '../../assets/nav/book.png';
+import homeIcon from '../../assets/nav/home.png';
+import listIcon from '../../assets/nav/list.png';
+import playIcon from '../../assets/nav/play.png';
+import usersIcon from '../../assets/nav/users.png';
 import type { AccountDto } from '../../services/api.js';
 import { Avatar } from '../ui/Avatar.js';
 import { Icon } from '../ui/Icon.js';
 import { routeToHash, type Route } from './route.js';
-import { ACCOUNT_ROUTES, KEEP_OPEN, NAV_ITEMS, sidebarMode } from './sidebar.js';
+import {
+  ACCOUNT_ROUTES,
+  KEEP_OPEN,
+  NAV_ITEMS,
+  sidebarMode,
+  type NavIcon,
+} from './sidebar.js';
+
+const ICONS: Readonly<Record<NavIcon, string>> = {
+  home: homeIcon,
+  play: playIcon,
+  list: listIcon,
+  book: bookIcon,
+  users: usersIcon,
+};
 
 interface NavMenuProps {
   route: Route;
@@ -75,7 +94,7 @@ export function NavMenu({ route, account }: NavMenuProps) {
                 title={tooltip(item.label)}
                 onClick={close}
               >
-                <Icon name={item.icon} />
+                <img className="nav-icon" src={ICONS[item.icon]} alt="" />
                 <span className="nav-label">{item.label}</span>
               </a>
             </li>

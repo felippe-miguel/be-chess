@@ -3,13 +3,7 @@ import { useEffect, useState } from 'react';
 
 import type { AccountDto, ApiClient, GameDto } from '../../services/api.js';
 import { LessonView } from './LessonView.js';
-import {
-  LESSONS,
-  MISTAKES_ITEM,
-  TRACK_LABELS,
-  type Lesson,
-  type Track,
-} from './lessons.js';
+import { LESSONS, MISTAKES_ITEM, type Lesson } from './lessons.js';
 import { MistakesView } from './MistakesView.js';
 import {
   percentSolved,
@@ -19,6 +13,7 @@ import {
 } from './progress.js';
 import { fetchPuzzles, type PuzzleSet } from './puzzles.js';
 import { recommendLessons } from './recommend.js';
+import { StudyHub } from './StudyHub.js';
 
 const RECENT_GAMES = 30;
 const RECOMMENDED = 3;
@@ -75,37 +70,29 @@ export function StudyView({ client, account, open, onOpen }: StudyViewProps) {
     RECOMMENDED,
   );
 
-  function lessonButton(entry: Lesson, reason: string | null = null) {
-    const percent = percentSolved(
+  function percentOf(lessons: readonly Lesson[]): number {
+    return percentSolved(
       progress ?? new Map(),
-      exercisesOf(entry).map((exercise) => exercise.itemId),
-    );
-    return (
-      <button
-        key={entry.id}
-        type="button"
-        className="study-item"
-        onClick={() => onOpen(entry.id)}
-      >
-        <span>
-          {entry.title}
-          {reason === null ? null : <small>{reason}</small>}
-        </span>
-        <span>{percent}%</span>
-      </button>
+      lessons.flatMap((entry) => exercisesOf(entry).map((exercise) => exercise.itemId)),
     );
   }
 
   return (
-    <div className="history-view study-view">
-      <header className="history-header">
-        <h2>Estudos</h2>
-        {open === null ? null : (
+    <div
+      className={
+        open === null
+          ? 'history-view history-view-wide study-view'
+          : 'history-view study-view'
+      }
+    >
+      {open === null ? null : (
+        <header className="history-header">
+          <h2>Estudos</h2>
           <button type="button" onClick={() => onOpen(null)}>
             Todos os estudos
           </button>
-        )}
-      </header>
+        </header>
+      )}
 
       {warning !== null ? <p className="history-row-error">{warning}</p> : null}
 
@@ -126,41 +113,22 @@ export function StudyView({ client, account, open, onOpen }: StudyViewProps) {
         />
       ) : (
         <>
-          <div className="profile-card">
-            <h3>Seus erros</h3>
-            <p>
-              As posições das suas partidas analisadas em que havia algo melhor, para
-              treinar até resolver.
-            </p>
-            <button type="button" onClick={() => onOpen(MISTAKES_ITEM)}>
-              Ver erros
-            </button>
-          </div>
-
-          <div className="profile-card">
-            <h3>Recomendado para você</h3>
-            {withReason.length > 0 ? null : (
-              <p>
-                {recommended.personalized
-                  ? 'Seus erros recentes não apontam para uma lição específica. Os mates básicos são sempre um bom começo.'
-                  : 'Comece pelos mates básicos. Analise suas partidas para a trilha se ajustar aos seus erros.'}
-              </p>
-            )}
-            {suggestions.map((entry) => lessonButton(entry.lesson, entry.reason))}
-          </div>
-
           {puzzles === null ? (
             <p className="history-row-error">Não foi possível carregar os exercícios.</p>
           ) : null}
-
-          {(Object.keys(TRACK_LABELS) as Track[]).map((track) => (
-            <div key={track} className="profile-card">
-              <h3>{TRACK_LABELS[track]}</h3>
-              {LESSONS.filter((entry) => entry.track === track).map((entry) =>
-                lessonButton(entry),
-              )}
-            </div>
-          ))}
+          <StudyHub
+            suggestions={suggestions}
+            note={
+              withReason.length > 0
+                ? null
+                : recommended.personalized
+                  ? 'Seus erros recentes não apontam para uma lição específica. Os mates básicos são sempre um bom começo.'
+                  : 'Comece pelos mates básicos. Analise suas partidas para a trilha se ajustar aos seus erros.'
+            }
+            percentOf={percentOf}
+            onOpen={onOpen}
+            onOpenMistakes={() => onOpen(MISTAKES_ITEM)}
+          />
         </>
       )}
     </div>

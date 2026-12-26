@@ -1223,10 +1223,6 @@ span.profile-avatar {
 
 /* Estudos */
 
-.study-view p {
-  margin: 0;
-}
-
 /* O exercicio ja traz o proprio respiro. */
 .study-view .game-view {
   --side-reserve: 324px;
@@ -1237,19 +1233,6 @@ span.profile-avatar {
 .study-panel {
   flex: 1 1 16rem;
   max-width: 24rem;
-}
-
-.study-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  text-align: left;
-}
-
-.study-item small {
-  display: block;
-  color: var(--color-text-muted);
 }
 
 .mistake-move {
