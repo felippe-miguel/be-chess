@@ -140,6 +140,7 @@
   width: 2rem;
   height: 2rem;
   font-size: 0.95rem;
+  border-radius: var(--radius-sm);
 }
 
 .nav-account .line-icon {

@@ -221,3 +221,24 @@
   color: var(--color-text);
   text-decoration: none;
 }
+
+/* Foto do jogador: a mesma moldura em todo lugar; cada tela muda o tamanho. */
+
+.profile-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  object-fit: cover;
+  border: var(--border-width) solid var(--color-accent);
+  border-radius: var(--radius-md);
+}
+
+/* O degrade e so da inicial: por tras da foto ele apareceria no transparente. */
+span.profile-avatar {
+  background: linear-gradient(135deg, var(--color-accent), var(--color-progress));
+}

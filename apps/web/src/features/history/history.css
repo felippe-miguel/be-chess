@@ -230,8 +230,6 @@
 .game-row-side > .profile-avatar {
   width: 3.5rem;
   height: 3.5rem;
-  border: var(--border-width) solid var(--color-border-selected);
-  border-radius: var(--radius-md);
 }
 
 .game-row-player {
