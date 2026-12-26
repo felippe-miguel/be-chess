@@ -474,3 +474,143 @@ button.exercise-back:hover:not(:disabled) {
     padding: 0.5rem;
   }
 }
+
+/* Seus erros */
+
+.mistakes-hero {
+  flex-direction: row;
+  align-items: center;
+  gap: 1.5rem;
+  min-height: 10rem;
+}
+
+.mistakes-art {
+  flex: none;
+  width: 9rem;
+}
+
+.mistakes-hero > div {
+  flex: 1;
+  min-width: 0;
+  padding-left: 1.5rem;
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.mistakes-hero h2 {
+  margin: 0 0 0.25rem;
+  font-size: 2rem;
+}
+
+.mistakes-hero p {
+  max-width: 34rem;
+  color: var(--color-text-muted);
+}
+
+.mistakes-cat {
+  align-self: flex-end;
+  width: min(17rem, 28%);
+  margin-bottom: -1rem;
+}
+
+.mistakes-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.mistakes-filters .class-badge {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+button.mistakes-train {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.mistakes-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.mistakes-table th,
+.mistakes-table td {
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+}
+
+.mistakes-table th {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.mistakes-table tbody tr {
+  border-top: 1px solid var(--color-border);
+}
+
+.mistakes-table .class-badge {
+  width: 2rem;
+  height: 2rem;
+}
+
+.mistakes-table td img {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-right: 0.4rem;
+  vertical-align: middle;
+}
+
+.mistakes-table td .class-badge img {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+.mistakes-solved {
+  color: var(--color-success);
+}
+
+.mistakes-unsolved {
+  color: var(--color-danger);
+}
+
+.mistakes-table td button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.mistakes-more {
+  align-self: center;
+  padding-inline: 2.5rem;
+}
+
+@media (max-width: 700px) {
+  .mistakes-art,
+  .mistakes-cat,
+  .mistakes-wide {
+    display: none;
+  }
+
+  .mistakes-hero {
+    min-height: 0;
+  }
+
+  .mistakes-hero > div {
+    padding-left: 0;
+    border-left: none;
+  }
+
+  button.mistakes-train {
+    margin-left: 0;
+  }
+
+  .mistakes-table th,
+  .mistakes-table td {
+    padding: 0.4rem 0.25rem;
+  }
+}

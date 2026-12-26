@@ -341,16 +341,10 @@ button.appearance-option[aria-pressed='true']::after {
   font-variant-numeric: tabular-nums;
 }
 
-.rating-bullet .line-icon {
-  color: var(--color-warning);
-}
-
-.rating-blitz .line-icon {
-  color: #ff8a3d;
-}
-
-.rating-rapid .line-icon {
-  color: var(--color-accent);
+.rating-list img {
+  width: 1.75rem;
+  height: 1.75rem;
+  object-fit: contain;
 }
 
 .rating-change {

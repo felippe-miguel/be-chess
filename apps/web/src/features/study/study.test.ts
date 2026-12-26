@@ -230,6 +230,13 @@ describe('listMistakes', () => {
     expect(ids('all')).toEqual(['new', 'mid', 'old']);
   });
 
+  it('filtra por categoria', () => {
+    const category = mistakes[0]!.review.classification as 'blunder' | 'mistake' | 'miss';
+    expect(listMistakes(mistakes, progress, 'all', category)).toHaveLength(3);
+    const other = category === 'miss' ? 'blunder' : 'miss';
+    expect(listMistakes(mistakes, progress, 'all', other)).toEqual([]);
+  });
+
   it('numera o lance de cada lado', () => {
     const { review } = mistakes[0]!;
     expect(moveNumberLabel(review)).toBe('2.');

@@ -1,7 +1,7 @@
 /** Numeros, graficos e historico de um jogador, valendo o filtro de origem. */
 import { useState } from 'react';
 
-import shield from '../../assets/stats/shield.png';
+import target from '../../assets/stats/target.png';
 import scroll from '../../assets/stats/scroll.png';
 import swords from '../../assets/stats/swords.png';
 import trophy from '../../assets/stats/trophy.png';
@@ -80,7 +80,7 @@ export function PlayerStats({ games, viewerId, owner, onOpenGame }: PlayerStatsP
   const tiles: Stat[] = [
     { label: 'Partidas', value: String(shown.length), icon: swords },
     { label: 'Aproveitamento', value: percent(score), icon: trophy },
-    { label: 'Precisão média', value: percent(average), icon: shield },
+    { label: 'Precisão média', value: percent(average), icon: target },
     {
       label: 'Analisadas',
       value: String(shown.filter((game) => game.accuracy).length),
