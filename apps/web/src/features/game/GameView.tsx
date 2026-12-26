@@ -895,11 +895,6 @@ export function GameView({
         }
         mascot={mascot ? (thinking ? 'thinking' : 'calm') : null}
         snapshot={branch === null ? game.snapshot : variation.board.snapshot}
-        viewPly={game.viewPly}
-        historyLength={game.history.length}
-        isLive={game.isLive}
-        goToLive={game.last}
-        canExplore={canExplore}
         onExitVariation={branch === null ? null : variation.exit}
         remoteOutcome={branch !== null ? null : (serverOutcome ?? resignOutcome)}
       />

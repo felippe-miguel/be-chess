@@ -295,10 +295,6 @@ export function OnlineGameView({
       <div className="side-panel">
         <GameStatus
           snapshot={game.snapshot}
-          viewPly={game.viewPly}
-          historyLength={game.history.length}
-          isLive={game.isLive}
-          goToLive={game.last}
           remoteOutcome={outcome()}
           move={
             inProgress && turn === myColor && game.isLive
