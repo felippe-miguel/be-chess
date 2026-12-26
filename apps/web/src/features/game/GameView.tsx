@@ -78,6 +78,7 @@ import { soundForMove } from '../sound/moveSound.js';
 import { playSound } from '../sound/soundPlayer.js';
 import { useMoveSounds } from '../sound/useMoveSounds.js';
 import { SidePanelSection } from '../layout/SidePanelSection.js';
+import { Icon } from '../ui/Icon.js';
 import { SideTabs } from '../layout/SideTabs.js';
 import { BoardTools } from '../layout/BoardTools.js';
 import { DEFAULT_SIDE_TAB, visibleSideTabs } from '../layout/sideTabsModel.js';
@@ -853,6 +854,7 @@ export function GameView({
       <PlayerBar
         color={color}
         href={player ? routeToHash({ name: 'player', id: player.id }) : undefined}
+        avatarUrl={player?.avatarUrl}
         name={name ?? (isEngine ? 'Computador' : color === 'w' ? 'Brancas' : 'Pretas')}
         elo={color === 'w' ? pgnInfo.whiteElo : pgnInfo.blackElo}
         clockMs={clockMsFor(color)}
@@ -879,9 +881,19 @@ export function GameView({
   // tamanho nem de lugar (ADR-022).
   const isAnalysis = activeTab === 'review';
 
-  const banners = (
+  const humanCanMove = game.isLive && !isFinished && canHumanMove(game.snapshot.turn);
+  const banners = (mascot: boolean) => (
     <>
       <GameStatus
+        move={
+          branch === null && humanCanMove
+            ? {
+                title: effectiveMode === 'vs-engine' ? 'Sua vez' : null,
+                hint: 'Jogue seu lance.',
+              }
+            : null
+        }
+        mascot={mascot ? (thinking ? 'thinking' : 'calm') : null}
         snapshot={branch === null ? game.snapshot : variation.board.snapshot}
         viewPly={game.viewPly}
         historyLength={game.history.length}
@@ -984,7 +996,7 @@ export function GameView({
         <div className="analysis">
           <ReviewPanel
             header={analysisHeader()}
-            banners={banners}
+            banners={banners(false)}
             source={<AnalysisSource saved={saved} busy={review.status === 'running'} />}
             navigation={<MoveNavigation {...nav} />}
             moveList={moveList}
@@ -1034,7 +1046,7 @@ export function GameView({
         </div>
       ) : (
         <div className="side-panel">
-          {banners}
+          {banners(true)}
 
           <SideTabs
             tabs={visibleSideTabs(reviewUnlocked, watching)}
@@ -1048,23 +1060,22 @@ export function GameView({
           {activeTab === 'game' ? (
             <>
               {moveList}
-              <div className="history-controls">
-                <MoveNavigation {...nav} />
-                <div className="history-actions">
-                  {rules.allowUndo && !isOnline && !watching ? (
-                    <button
-                      type="button"
-                      onClick={handleUndo}
-                      disabled={!game.isLive || game.history.length === 0 || offBoard}
-                      aria-label="Desfazer o último lance"
-                    >
-                      Desfazer
-                    </button>
-                  ) : null}
-                  {!isFinished && !resuming && game.history.length > 0 ? (
-                    <ResignButton onResign={handleResign} />
-                  ) : null}
-                </div>
+              <MoveNavigation {...nav} />
+              <div className="game-actions">
+                {rules.allowUndo && !isOnline && !watching ? (
+                  <button
+                    type="button"
+                    onClick={handleUndo}
+                    disabled={!game.isLive || game.history.length === 0 || offBoard}
+                    aria-label="Desfazer o último lance"
+                  >
+                    <Icon name="undo" />
+                    Desfazer
+                  </button>
+                ) : null}
+                {!isFinished && !resuming && game.history.length > 0 ? (
+                  <ResignButton onResign={handleResign} />
+                ) : null}
               </div>
 
               <SidePanelSection title="PGN" defaultOpen={false}>

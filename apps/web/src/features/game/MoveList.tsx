@@ -10,6 +10,7 @@ import { useEffect, useRef } from 'react';
 
 import type { AppliedMove } from '@bechess/chess-core';
 
+import { withFigurines } from '../review/candidates.js';
 import {
   CLASSIFICATION_DISPLAY,
   type MoveClassification,
@@ -56,7 +57,7 @@ export function MoveList({ history, viewPly, goToPly, classifications }: MoveLis
           goToPly(move.ply);
         }}
       >
-        {move.san}
+        {withFigurines(move.san, move.color)}
         {display !== null && classification !== undefined ? (
           <span
             className={`move-mark class-badge class-badge-${classification}`}

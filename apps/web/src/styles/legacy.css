@@ -143,63 +143,7 @@ h3 {
   min-width: 0;
 }
 
-.player-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  height: var(--player-bar-height);
-}
-
-.player-bar-info {
-  min-width: 0;
-}
-
-.player-bar p {
-  margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.player-bar-name {
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-
-.player-bar-elo {
-  font-weight: 400;
-  color: var(--color-text-muted);
-}
-
-.player-bar-captured {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 1.2rem;
-  font-size: 1rem;
-  line-height: 1.2rem;
-  color: var(--color-text-muted);
-}
-
 /* Pecas iguais se sobrepoem, como no chess.com. */
-.captured-group {
-  letter-spacing: -0.3em;
-  padding-right: 0.3em;
-}
-
-.captured-w {
-  color: var(--color-side-white);
-}
-
-.captured-b {
-  color: var(--color-captured-black);
-}
-
-.player-bar-advantage {
-  font-size: 0.8rem;
-}
-
 .board-tools {
   display: flex;
   flex-direction: column;
@@ -213,28 +157,6 @@ h3 {
   width: 2rem;
   height: 2rem;
   padding: 0;
-}
-
-.player-bar-clock {
-  padding: 0.2rem 0.6rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.player-bar-clock-running {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 1px var(--color-accent) inset;
-}
-
-.player-bar-clock-low {
-  color: var(--color-danger);
-}
-
-.player-bar-clock-running.player-bar-clock-low {
-  border-color: var(--color-danger);
-  box-shadow: 0 0 0 1px var(--color-danger) inset;
 }
 
 .board-container {
@@ -458,129 +380,9 @@ h3 {
 
 /* Game status */
 
-.game-status {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 0.9rem 1rem;
-}
-
-.game-status-turn,
-.game-status-outcome {
-  margin: 0;
-  font-size: 1.05rem;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.game-status-outcome {
-  color: var(--color-warning);
-  font-weight: 600;
-}
-
-.check-badge {
-  background: var(--color-danger);
-  color: var(--color-ink);
-  font-size: 0.8rem;
-  font-weight: 700;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-}
-
-.history-banner {
-  margin-top: 0.75rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
-  border-top: 1px solid var(--color-border);
-  padding-top: 0.6rem;
-}
-
 /* Controls */
 
-.history-controls {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.history-actions,
-.game-controls-nav {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.game-controls-nav button {
-  min-width: 2.4rem;
-  font-weight: 700;
-}
-
 /* Move list */
-
-.move-list {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 0.9rem 1rem;
-  max-height: 260px;
-  overflow-y: auto;
-}
-
-.move-list-empty {
-  color: var(--color-text-muted);
-  text-align: center;
-}
-
-.move-row-initial {
-  display: block;
-  width: 100%;
-  text-align: left;
-  background: transparent;
-  border: none;
-  margin-bottom: 0.4rem;
-  color: var(--color-text-muted);
-}
-
-.move-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.move-table td {
-  padding: 0.15rem 0.3rem;
-}
-
-.move-number {
-  color: var(--color-text-muted);
-  width: 2rem;
-}
-
-.move-cell {
-  background: transparent;
-  border: none;
-  color: var(--color-text);
-  padding: 0.2rem 0.5rem;
-  border-radius: var(--radius-sm);
-  width: 100%;
-  text-align: left;
-}
-
-.move-cell:not(.move-cell-active):hover:not(:disabled) {
-  background: var(--color-surface-raised);
-}
-
-.move-cell-active,
-.move-cell-active:hover:not(:disabled) {
-  background: var(--color-current);
-  color: #fff;
-  font-weight: 700;
-}
 
 /* PGN panel */
 
@@ -1864,9 +1666,10 @@ h3 {
 }
 
 /* Oferecer empate, abortar, desistir: quebram linha no celular. */
-.history-controls .history-actions,
 .online-card .history-actions {
+  display: flex;
   flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .game-setup-field input {
