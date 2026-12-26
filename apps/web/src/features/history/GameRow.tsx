@@ -167,12 +167,16 @@ export function GameLine({ game, viewerId, owner, children }: GameRowProps) {
       : gameSide(game, known === 'w' ? 'b' : 'w', null).name;
   const accuracy = known === 'b' ? game.accuracy?.black : game.accuracy?.white;
   const date = playedAt(game);
+  const speed = describeGameSpeed(game);
 
   return (
     <li className="history-row game-line">
       <span>
         {badge === null ? null : (
-          <span className={`history-row-badge history-row-badge-${badge.tone}`}>
+          <span className={`game-result game-result-${badge.tone}`}>
+            {RESULT_ICONS[badge.tone] === undefined ? null : (
+              <img src={RESULT_ICONS[badge.tone]} alt="" />
+            )}
             {badge.label}
           </span>
         )}
@@ -180,7 +184,8 @@ export function GameLine({ game, viewerId, owner, children }: GameRowProps) {
       <span className="game-line-main">
         <span className="game-row-name">{opponent}</span>
         <small title={formatPlayedAt(date)}>
-          {describeGameSpeed(game)} · {formatPlayedOn(date)}
+          {speedIcon(speed) === undefined ? null : <img src={speedIcon(speed)} alt="" />}
+          {speed} · {formatPlayedOn(date)}
           {badge === null ? ` · ${describeResult(game)}` : ''}
         </small>
       </span>

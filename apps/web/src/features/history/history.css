@@ -63,27 +63,6 @@
   font-size: 0.85rem;
 }
 
-.history-row-badge {
-  background: var(--color-accent);
-  color: var(--color-ink);
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-}
-
-.history-row-badge-win {
-  background: var(--color-success);
-}
-
-.history-row-badge-draw {
-  background: var(--color-text-muted);
-}
-
-.history-row-badge-loss {
-  background: var(--color-danger);
-}
-
 .history-row-actions {
   display: flex;
   align-items: center;

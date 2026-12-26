@@ -242,3 +242,9 @@
 span.profile-avatar {
   background: linear-gradient(135deg, var(--color-accent), var(--color-progress));
 }
+
+.panel-art {
+  width: 1.6rem;
+  height: 1.6rem;
+  object-fit: contain;
+}

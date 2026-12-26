@@ -2,7 +2,19 @@
 import { useEffect, useState } from 'react';
 
 import sleeping from '../../assets/athena-sleeping.png';
+import knightIcon from '../../assets/games/knight.png';
 import logo from '../../assets/logo.png';
+import bookIcon from '../../assets/nav/book.png';
+import listIcon from '../../assets/nav/list.png';
+import playIcon from '../../assets/nav/play.png';
+import usersIcon from '../../assets/nav/users.png';
+import darkKnight from '../../assets/pieces/bN.png';
+import darkQueen from '../../assets/pieces/bQ.png';
+import pawnIcon from '../../assets/pieces/wP.png';
+import boltIcon from '../../assets/stats/bolt.png';
+import targetIcon from '../../assets/stats/target.png';
+import trophyIcon from '../../assets/stats/trophy.png';
+import bulbIcon from '../../assets/study/bulb.png';
 import type {
   AccountDto,
   ApiClient,
@@ -12,6 +24,7 @@ import type {
 } from '../../services/api.js';
 import { GameLine } from '../history/GameRow.js';
 import { describeOpponent, formatPlayedAt } from '../history/historyRows.js';
+import { speedIcon } from '../history/speedIcon.js';
 import { routeToHash } from '../navigation/route.js';
 import { loadAllPages } from '../profile/loadGames.js';
 import { percent } from '../profile/PlayerStats.js';
@@ -22,12 +35,13 @@ import {
   computeStats,
   scorePercent,
 } from '../stats/stats.js';
-import { LESSONS, MISTAKES_ITEM, TRACK_LABELS, type Track } from '../study/lessons.js';
+import { LESSONS, MISTAKES_ITEM, TRACK_LABELS } from '../study/lessons.js';
 import { toProgress, type StudyProgress } from '../study/progress.js';
 import { fetchPuzzles, type PuzzleSet } from '../study/puzzles.js';
 import { recommendLessons } from '../study/recommend.js';
+import { TRACK_ART, TRACK_BADGES } from '../study/trackArt.js';
 import { Avatar } from '../ui/Avatar.js';
-import { Icon, IconButton, type IconName } from '../ui/Icon.js';
+import { Icon, IconButton } from '../ui/Icon.js';
 import { Panel } from '../ui/Panel.js';
 import { ProgressBar } from '../ui/ProgressBar.js';
 import { StatTiles, type Stat } from '../ui/StatTiles.js';
@@ -55,11 +69,6 @@ const LESSON_COUNT = 2;
 const STUDY_GAMES = 30;
 /** O maximo que a busca de jogadores devolve. */
 const PLAYER_POOL = 50;
-const TRACK_ICONS: Readonly<Record<Track, IconName>> = {
-  mates: 'crown',
-  tactics: 'target',
-  endgames: 'book',
-};
 
 interface HomeViewProps {
   client: ApiClient;
@@ -129,21 +138,21 @@ export function HomeView({ client, account, onOpenGame }: HomeViewProps) {
             className="button-link button-link-primary"
             href={routeToHash({ name: 'newGame', invite: false })}
           >
-            <Icon name="play" />
+            <img src={playIcon} alt="" />
             Nova partida
           </a>
           <a
             className="button-link"
             href={routeToHash({ name: 'newGame', invite: true })}
           >
-            <Icon name="users" />
+            <img src={usersIcon} alt="" />
             Convidar jogador
           </a>
           <a
             className="button-link"
             href={routeToHash({ name: 'study', item: MISTAKES_ITEM })}
           >
-            <Icon name="target" />
+            <img src={targetIcon} alt="" />
             Treinar com meus erros
           </a>
         </div>
@@ -173,7 +182,7 @@ function Highlights({ data }: { data: HomeData }) {
   return (
     <dl className="home-highlights">
       <div>
-        <Icon name="bolt" />
+        <img src={speedIcon(speed?.label ?? null) ?? boltIcon} alt="" />
         <dt>{speed === undefined ? 'Rating' : `Rating ${speed.label}`}</dt>
         <dd>{main?.rating ?? '—'}</dd>
         <dd
@@ -189,7 +198,7 @@ function Highlights({ data }: { data: HomeData }) {
         </dd>
       </div>
       <div>
-        <Icon name="target" />
+        <img src={bulbIcon} alt="" />
         <dt>Exercícios resolvidos</dt>
         <dd>{progress === null ? '—' : solvedCount(progress)}</dd>
       </div>
@@ -225,17 +234,24 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
 
   // O ritmo principal ja esta no topo; os outros ratings ficam aqui.
   const stats: Stat[] = [
-    { label: 'Partidas', value: String(finished.length) },
+    { label: 'Partidas', value: String(finished.length), icon: pawnIcon },
     {
       label: 'Aproveitamento',
       value: percent(scorePercent(computeStats(finished, importNames).total)),
+      icon: trophyIcon,
     },
-    { label: 'Precisão média', value: percent(accuracy) },
+    { label: 'Precisão média', value: percent(accuracy), icon: targetIcon },
     ...SPEEDS.flatMap(({ id, label }) => {
       const rating = id === main?.speed ? null : (me?.player.ratings[id] ?? null);
       return rating === null
         ? []
-        : [{ label: `Rating ${label}`, value: String(rating.rating) }];
+        : [
+            {
+              label: `Rating ${label}`,
+              value: String(rating.rating),
+              icon: speedIcon(label) ?? boltIcon,
+            },
+          ];
     }),
   ];
 
@@ -244,7 +260,8 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
       <StatTiles stats={stats} />
 
       <div className="home-grid">
-        <Panel title="Em andamento" icon="play">
+        <Panel title="Em andamento" icon="play" art={knightIcon} className="home-ongoing">
+          <img className="home-deco" src={darkKnight} alt="" />
           {featured === undefined ? (
             <div className="home-empty">
               <img src={sleeping} alt="" />
@@ -275,11 +292,14 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
         <Panel
           title="Próximo treino"
           icon="target"
+          art={targetIcon}
+          className="home-training"
           action={{
             label: 'Todos os estudos',
             href: routeToHash({ name: 'study', item: null }),
           }}
         >
+          <img className="home-deco" src={darkQueen} alt="" />
           {lessons.map(({ lesson, reason }) => {
             const done =
               study === null
@@ -292,7 +312,7 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
                 href={routeToHash({ name: 'study', item: lesson.id })}
               >
                 <span className="home-badge">
-                  <Icon name={TRACK_ICONS[lesson.track]} />
+                  <img src={TRACK_BADGES[lesson.track]} alt="" />
                 </span>
                 <span>
                   <strong>{lesson.title}</strong>
@@ -319,6 +339,7 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
         <Panel
           title="Trilhas de estudo"
           icon="book"
+          art={bookIcon}
           action={{
             label: 'Ver trilhas',
             href: routeToHash({ name: 'study', item: null }),
@@ -337,9 +358,7 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
                   href={routeToHash({ name: 'study', item: null })}
                   title={`${String(solved)} de ${String(total)} exercícios`}
                 >
-                  <span className="home-badge">
-                    <Icon name={TRACK_ICONS[track]} />
-                  </span>
+                  <img className="home-track-art" src={TRACK_ART[track]} alt="" />
                   <span>{TRACK_LABELS[track]}</span>
                   <ProgressBar value={solved} max={total} label={TRACK_LABELS[track]} />
                   <span className="home-percent">
@@ -355,6 +374,7 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
         <Panel
           title="Últimas partidas"
           icon="list"
+          art={listIcon}
           className="home-grid-wide"
           action={{ label: 'Todas as partidas', href: routeToHash({ name: 'history' }) }}
         >
@@ -365,7 +385,7 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
               {finished.slice(0, RECENT).map((game) => (
                 <GameLine key={game.id} game={game} viewerId={account.id} owner={account}>
                   <IconButton
-                    icon="eye"
+                    icon="open"
                     label="Abrir"
                     onClick={() => onOpenGame(game.id)}
                   />
@@ -378,6 +398,7 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
         <Panel
           title="Com quem jogar"
           icon="users"
+          art={usersIcon}
           action={{
             label: 'Todos os jogadores',
             href: routeToHash({ name: 'players' }),
@@ -409,9 +430,10 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
                       </span>
                     </a>
                     <a
-                      className="button-link"
+                      className="button-link home-invite"
                       href={routeToHash({ name: 'newGame', invite: true })}
                     >
+                      <img src={playIcon} alt="" />
                       Convidar
                     </a>
                   </li>
@@ -449,6 +471,7 @@ function Featured({
           onClick={() => onOpenGame(game.id)}
         >
           Continuar
+          <Icon name="play" />
         </button>
       </div>
     </div>

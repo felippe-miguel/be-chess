@@ -6,6 +6,8 @@ import { Icon, type IconName } from './Icon.js';
 interface PanelProps {
   title: string;
   icon: IconName;
+  /** Icone em pixel art, no lugar do de traco. */
+  art?: string;
   subtitle?: string;
   action?: { label: string; href: string };
   className?: string;
@@ -15,6 +17,7 @@ interface PanelProps {
 export function Panel({
   title,
   icon,
+  art,
   subtitle,
   action,
   className = '',
@@ -23,7 +26,11 @@ export function Panel({
   return (
     <section className={`profile-card ${className}`.trim()}>
       <header className="panel-head">
-        <Icon name={icon} />
+        {art === undefined ? (
+          <Icon name={icon} />
+        ) : (
+          <img className="panel-art" src={art} alt="" />
+        )}
         {subtitle === undefined ? (
           <h3>{title}</h3>
         ) : (
