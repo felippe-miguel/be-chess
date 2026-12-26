@@ -29,6 +29,10 @@ const PATHS = {
   next: 'M9 5l8 7-8 7',
   last: 'M18 5v14M5 5l9 7-9 7z',
   pause: 'M8 5v14M16 5v14',
+  chart: 'M5 20V11M12 20V4M19 20v-6',
+  plus: 'M12 5v14M5 12h14',
+  undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3',
+  flag: 'M5 21V4h13l-3 4 3 4H5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

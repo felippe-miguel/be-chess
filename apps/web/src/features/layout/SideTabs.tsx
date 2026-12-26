@@ -2,8 +2,15 @@
  * Seletor de abas da barra lateral. Puramente apresentacional: a aba ativa
  * e estado do `GameView`, que decide quais blocos renderizar.
  */
+import { Icon, type IconName } from '../ui/Icon.js';
 import { SIDE_TAB_LABELS } from './sideTabsModel.js';
 import type { SideTabId } from './sideTabsModel.js';
+
+const TAB_ICONS: Record<SideTabId, IconName> = {
+  game: 'list',
+  review: 'chart',
+  'new-game': 'plus',
+};
 
 interface SideTabsProps {
   tabs: readonly SideTabId[];
@@ -25,6 +32,7 @@ export function SideTabs({ tabs, active, onSelect }: SideTabsProps) {
             onSelect(id);
           }}
         >
+          <Icon name={TAB_ICONS[id]} />
           {SIDE_TAB_LABELS[id]}
         </button>
       ))}

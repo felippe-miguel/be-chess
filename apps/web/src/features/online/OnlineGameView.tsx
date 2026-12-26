@@ -262,6 +262,7 @@ export function OnlineGameView({
     return (
       <PlayerBar
         color={color}
+        avatarUrl={player?.avatarUrl}
         name={player?.name ?? 'Aguardando...'}
         href={player ? routeToHash({ name: 'player', id: player.id }) : undefined}
         elo={null}
@@ -299,6 +300,12 @@ export function OnlineGameView({
           isLive={game.isLive}
           goToLive={game.last}
           remoteOutcome={outcome()}
+          move={
+            inProgress && turn === myColor && game.isLive
+              ? { title: 'Sua vez', hint: 'Jogue seu lance.' }
+              : null
+          }
+          mascot={inProgress && turn !== myColor ? 'thinking' : 'calm'}
         />
 
         {online.connection === 'reconnecting' ? (
@@ -354,58 +361,56 @@ export function OnlineGameView({
         ) : null}
 
         <MoveList history={game.history} viewPly={game.viewPly} goToPly={game.goToPly} />
-        <div className="history-controls">
-          <MoveNavigation
-            historyLength={game.history.length}
-            viewPly={game.viewPly}
-            first={game.first}
-            prev={game.prev}
-            next={game.next}
-            last={game.last}
-          />
-          {inProgress ? (
-            <div className="history-actions">
-              {remote.drawOfferedBy === null ? (
-                <button
-                  type="button"
-                  disabled={online.busy}
-                  onClick={() => {
-                    online.run(() => client.draw(gameId, 'offer'));
-                  }}
-                >
-                  Oferecer empate
-                </button>
-              ) : null}
-              {moveCount < 2 ? (
-                <button
-                  type="button"
-                  disabled={online.busy}
-                  onClick={() => {
-                    online.run(() => client.abort(gameId));
-                  }}
-                >
-                  Abortar
-                </button>
-              ) : null}
-              <ResignButton
-                onResign={() => {
-                  online.run(() => client.resign(gameId));
+        <MoveNavigation
+          historyLength={game.history.length}
+          viewPly={game.viewPly}
+          first={game.first}
+          prev={game.prev}
+          next={game.next}
+          last={game.last}
+        />
+        {inProgress ? (
+          <div className="game-actions">
+            {remote.drawOfferedBy === null ? (
+              <button
+                type="button"
+                disabled={online.busy}
+                onClick={() => {
+                  online.run(() => client.draw(gameId, 'offer'));
                 }}
-              />
-              {canClaimAbandonment(remote, turn, state.serverNow) ? (
-                <button
-                  type="button"
-                  disabled={online.busy}
-                  onClick={() => {
-                    online.run(() => client.claimAbandonment(gameId));
-                  }}
-                >
-                  Reivindicar abandono
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+              >
+                Oferecer empate
+              </button>
+            ) : null}
+            {moveCount < 2 ? (
+              <button
+                type="button"
+                disabled={online.busy}
+                onClick={() => {
+                  online.run(() => client.abort(gameId));
+                }}
+              >
+                Abortar
+              </button>
+            ) : null}
+            <ResignButton
+              onResign={() => {
+                online.run(() => client.resign(gameId));
+              }}
+            />
+            {canClaimAbandonment(remote, turn, state.serverNow) ? (
+              <button
+                type="button"
+                disabled={online.busy}
+                onClick={() => {
+                  online.run(() => client.claimAbandonment(gameId));
+                }}
+              >
+                Reivindicar abandono
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
         {status === 'finished' ? (
           <div className="online-card">
