@@ -2,17 +2,16 @@
 export interface Stat {
   label: string;
   value: string;
-  tone?: 'green' | 'yellow' | 'purple';
+  /** Endereco de um icone em pixel art. */
+  icon?: string;
 }
 
 export function StatTiles({ stats }: { stats: readonly Stat[] }) {
   return (
     <dl className="stat-tiles">
-      {stats.map(({ label, value, tone }) => (
-        <div
-          key={label}
-          className={tone === undefined ? 'stat-tile' : `stat-tile stat-tile-${tone}`}
-        >
+      {stats.map(({ label, value, icon }) => (
+        <div key={label} className="stat-tile">
+          {icon === undefined ? null : <img src={icon} alt="" />}
           <dt>{label}</dt>
           <dd>{value}</dd>
         </div>
