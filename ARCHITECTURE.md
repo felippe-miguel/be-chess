@@ -321,15 +321,16 @@ lance atual. Brancas e pretas (barra, gráfico, capturas) não seguem o tema.
 
 ---
 
-## ADR-056 — Menu lateral que não encolhe o tabuleiro
+## ADR-056 — Menu lateral sempre aberto (em teste)
 
-Telas de painel têm a lateral inteira; onde há tabuleiro grande (jogo, online,
-partida assistida, lição) ela é um trilho de 64px que, expandido, **cobre** o
-conteúdo em vez de empurrá-lo. Até 900px vira barra no rodapé.
+No desktop a lateral fica inteira em todas as telas; até 900px vira barra no
+rodapé. A largura dela é paga pela tela de jogo, que reserva **uma** coluna ao
+lado do tabuleiro em vez de duas: desde o ADR-022 a análise é uma área só e não
+precisa da segunda. Abaixo de uns 1150px de janela o tabuleiro ainda fica menor
+que antes do redesign.
 
-Para o tabuleiro nunca ficar menor que antes, o trilho é pago pelo resto: o menu
-do topo saiu da altura, os respiros da tela de jogo caíram de 24 para 16px e o
-mínimo das colunas laterais de 300 para 284px (260px entre 901 e 1200px).
+O trilho de 64px que cobria o conteúdo ao expandir foi testado e não agradou; o
+código continua atrás de `KEEP_OPEN`, em `sidebar.ts`, até a decisão firmar.
 
 ---
 

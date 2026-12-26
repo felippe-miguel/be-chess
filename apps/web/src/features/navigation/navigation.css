@@ -166,6 +166,15 @@
   white-space: nowrap;
 }
 
+/* Teste do menu aberto: reserva uma coluna so ao lado do tabuleiro, para ele
+   nao pagar pela largura do menu. */
+@media (min-width: 901px) {
+  .game-view {
+    --side-reserve: 276px;
+    --side-width: clamp(260px, 100% - var(--board-width) - 1rem, 420px);
+  }
+}
+
 /* Celular: a barra de baixo, igual em todas as telas. */
 @media (max-width: 900px) {
   :root {

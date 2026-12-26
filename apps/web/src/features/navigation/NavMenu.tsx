@@ -6,7 +6,7 @@ import type { AccountDto } from '../../services/api.js';
 import { Avatar } from '../ui/Avatar.js';
 import { Icon } from '../ui/Icon.js';
 import { routeToHash, type Route } from './route.js';
-import { ACCOUNT_ROUTES, NAV_ITEMS, sidebarMode } from './sidebar.js';
+import { ACCOUNT_ROUTES, KEEP_OPEN, NAV_ITEMS, sidebarMode } from './sidebar.js';
 
 interface NavMenuProps {
   route: Route;
@@ -14,7 +14,7 @@ interface NavMenuProps {
 }
 
 export function NavMenu({ route, account }: NavMenuProps) {
-  const mode = sidebarMode(route);
+  const mode = KEEP_OPEN ? 'full' : sidebarMode(route);
   const [expanded, setExpanded] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const open = mode === 'rail' && expanded;
