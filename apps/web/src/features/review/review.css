@@ -1,0 +1,182 @@
+/* Analise da partida (ADR-022): uma area so, ao lado do tabuleiro, no lugar das
+   duas colunas. O tabuleiro nao sabe dela e por isso nao se move. */
+
+.analysis {
+  flex: 1 1 0;
+  min-width: 16rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  /* As abas se ajustam a largura da area, e nao a da janela. */
+  container-type: inline-size;
+}
+
+.analysis-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.analysis-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.analysis-title {
+  min-width: 0;
+}
+
+.analysis-title h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.analysis-title p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.analysis-outcome {
+  font-weight: 600;
+  color: var(--color-success);
+}
+
+.analysis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.analysis-actions button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.analysis-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.analysis-card h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--color-text);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Lances: lista de um lado, avaliacao e coach do outro. */
+.analysis-moves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.analysis-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+@container (min-width: 32rem) {
+  .analysis-moves {
+    grid-template-columns: minmax(12rem, 2fr) minmax(0, 3fr);
+  }
+
+  .analysis-moves .move-list {
+    max-height: 30rem;
+  }
+}
+
+.analysis-eval-top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.analysis-eval-top strong {
+  flex: none;
+  min-width: 3.5rem;
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.analysis-eval-top .eval-graph {
+  flex: 1;
+  min-width: 0;
+  height: 64px;
+}
+
+/* Coach */
+
+.coach-card {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.coach-text {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.coach-card img {
+  flex: none;
+  width: 6rem;
+  height: 6rem;
+  margin: 0 -0.4rem -0.75rem 0;
+  image-rendering: pixelated;
+}
+
+/* Numa area estreita o texto vale mais que o desenho. */
+@container (max-width: 26rem) {
+  .coach-card img {
+    display: none;
+  }
+}
+
+.analysis-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+}
+
+.analysis .side-tabs {
+  flex-wrap: wrap;
+}
+
+.analysis .side-tab {
+  flex: 1 0 auto;
+}
+
+.analysis .review-moments ul {
+  max-height: none;
+}
+
+@media (max-width: 900px) {
+  .analysis {
+    flex: none;
+    width: var(--side-width);
+  }
+}

@@ -223,11 +223,13 @@ anterior apontaria casas que já mudaram). No hover do resumo, desenha-se o lanc
 apontado. O `squareRenderer` substitui a casa inteira, então precisa reaplicar os
 `squareStyles`.
 
-## ADR-022 — O review tem coluna própria, à direita
+## ADR-022 — A análise toma as duas colunas, sem mover o tabuleiro
 
-Sobra largura e falta altura. O lugar da coluna fica sempre reservado, para o
-tabuleiro e a lateral não se moverem quando ela abre ou fecha. "Lances por
-categoria" fica na lateral, sob a lista de lances: no review cairia abaixo da dobra.
+Sobra largura e falta altura. A análise ocupa o espaço da lateral e do resto à
+direita, em quatro abas (lances, visão geral, estatísticas, momentos-chave), com
+o cabeçalho dentro dela: acima do tabuleiro ele custaria altura. O tamanho do
+tabuleiro sai das mesmas variáveis com ou sem análise, então nada se move ao
+abri-la.
 
 ## ADR-036, ADR-040 e ADR-041 — O coach não inventa motivo
 
