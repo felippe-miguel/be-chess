@@ -21,6 +21,14 @@ const PATHS = {
   bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
   crown: 'M3 7l4.500 4L12 4l4.500 7L21 7l-2 12H5z',
   chevron: 'M9 5l7 7-7 7',
+  back: 'M19 12H5M11 6l-6 6 6 6',
+  share:
+    'M18 3a3 3 0 100 6 3 3 0 000-6zM6 9a3 3 0 100 6 3 3 0 000-6zM18 15a3 3 0 100 6 3 3 0 000-6zM8.600 10.500l6.800-3M8.600 13.500l6.800 3',
+  first: 'M6 5v14M19 5l-9 7 9 7z',
+  prev: 'M15 5l-8 7 8 7',
+  next: 'M9 5l8 7-8 7',
+  last: 'M18 5v14M5 5l9 7-9 7z',
+  pause: 'M8 5v14M16 5v14',
 } as const;
 
 export type IconName = keyof typeof PATHS;

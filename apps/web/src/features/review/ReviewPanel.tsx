@@ -1,14 +1,18 @@
 /**
- * Painel de review: dispara a analise (pelo botao ou a cada lance, com o
- * review ao vivo ligado), mostra o progresso, o grafico de avaliacao, as
- * medias por lado e os momentos-chave da partida. A contagem por categoria saiu
- * daqui para a coluna do meio (ver `ClassificationBreakdown`).
+ * A analise da partida em quatro abas: dispara a analise (pelo botao ou a cada
+ * lance, com o review ao vivo ligado) e mostra lances, visao geral,
+ * estatisticas e momentos-chave.
  *
  * Nenhum calculo aqui — tudo vem pronto de `useGameReview` e `reviewModel`.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Fen, Uci } from '@chesslab/chess-core';
+
+import wizard from '../../assets/wizard.png';
+import { buildAccuracy, PHASE_LABELS, type Phase } from './analysisSummary.js';
+import { ClassificationBreakdown } from './ClassificationBreakdown.js';
+import { GameHeader, type GameHeaderProps } from './GameHeader.js';
 
 import {
   CANDIDATE_COUNT,
@@ -31,7 +35,25 @@ import {
 } from './reviewModel.js';
 import type { ReviewStatus } from './useGameReview.js';
 
+const TABS = [
+  { id: 'moves', label: 'Lances' },
+  { id: 'overview', label: 'Visão geral' },
+  { id: 'stats', label: 'Estatísticas' },
+  { id: 'moments', label: 'Momentos-chave' },
+] as const;
+
+type Tab = (typeof TABS)[number]['id'];
+
 interface ReviewPanelProps {
+  header: GameHeaderProps;
+  /** Vez, desfecho e avisos da partida. */
+  banners: ReactNode;
+  /** De quem e a analise, quando ha mais de uma. */
+  source: ReactNode;
+  navigation: ReactNode;
+  moveList: ReactNode;
+  /** Ocupa o lugar da avaliacao e do coach enquanto se explora uma linha. */
+  variation: ReactNode;
   status: ReviewStatus;
   /** Passada rapida: grafico e contagem. */
   analyses: readonly PositionAnalysis[];
@@ -70,6 +92,12 @@ export interface MoveAtPly {
 }
 
 export function ReviewPanel({
+  header,
+  banners,
+  source,
+  navigation,
+  moveList,
+  variation,
   status,
   analyses,
   bestAnalyses,
@@ -92,6 +120,7 @@ export function ReviewPanel({
   onHoverMoveChange,
   onPlayMove,
 }: ReviewPanelProps) {
+  const [tab, setTab] = useState<Tab>('moves');
   const isRunning = status === 'running';
   const currentReview = reviews.find((review) => review.ply === viewPly);
   const currentAnalysis = bestAnalyses.find((analysis) => analysis.ply === viewPly);
@@ -134,6 +163,14 @@ export function ReviewPanel({
   // Siciliana, mesmo que a teoria tenha acabado no lance 8.
   const viewedOpening = openingAtPly(openings, viewPly);
 
+  const phases = useMemo(
+    () =>
+      summary === null
+        ? null
+        : buildAccuracy(summary, reviews, analyses, openings).phases,
+    [summary, reviews, analyses, openings],
+  );
+
   // A analise sobrevive a lances novos (ver `useGameReview`): o que falta sao
   // so as posicoes jogadas depois dela, e o botao diz isso em vez de prometer
   // que vai refazer a partida inteira.
@@ -149,11 +186,32 @@ export function ReviewPanel({
         ? 'Analisar os lances novos'
         : 'Analisar de novo';
 
+  const opening =
+    viewedOpening === null ? null : (
+      <p className="review-opening">
+        <span className="review-opening-eco">{viewedOpening.eco}</span>{' '}
+        {viewedOpening.name}
+      </p>
+    );
+  const graph = (
+    <EvalGraph
+      analyses={analyses}
+      reviews={reviews}
+      viewPly={viewPly}
+      goToPly={goToPly}
+    />
+  );
+  const summaryCard =
+    summary === null ? null : (
+      <div className="analysis-card">
+        <h3>Resumo da partida</h3>
+        <SummaryTable summary={summary} />
+      </div>
+    );
+
   return (
-    <section className="review-panel">
-      {/* O titulo do bloco e do acordeao que envolve este painel (ver
-          `SidePanelSection` em `GameView.tsx`); aqui fica so a acao. */}
-      <header className="review-header">
+    <section className="analysis-body">
+      <GameHeader {...header}>
         {isRunning && !isLive ? (
           <button type="button" onClick={cancel}>
             Interromper
@@ -169,18 +227,27 @@ export function ReviewPanel({
             {startLabel}
           </button>
         )}
-      </header>
+      </GameHeader>
 
-      <label className="review-toggle">
-        <input
-          type="checkbox"
-          checked={isLive}
-          onChange={(event) => {
-            onLiveChange(event.target.checked);
-          }}
-        />
-        Analisar a cada lance
-      </label>
+      {banners}
+      {source}
+
+      <div className="side-tabs" role="tablist" aria-label="Seções da análise">
+        {TABS.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={id === tab}
+            className={id === tab ? 'side-tab side-tab-active' : 'side-tab'}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {navigation}
 
       {historyLength === 0 ? (
         <p className="review-hint">Jogue alguns lances para ter o que analisar.</p>
@@ -196,120 +263,215 @@ export function ReviewPanel({
 
       {errorMessage !== null ? <p className="review-error">{errorMessage}</p> : null}
 
-      {analyses.length > 0 ? (
-        <label className="review-toggle">
-          <input
-            type="checkbox"
-            checked={showBestMove}
-            onChange={(event) => {
-              onShowBestMoveChange(event.target.checked);
-            }}
-          />
-          Mostrar a seta do melhor lance no tabuleiro
-        </label>
-      ) : null}
+      {tab === 'moves' ? (
+        <div className="analysis-moves">
+          {moveList}
+          <div className="analysis-detail">
+            {variation ?? (
+              <>
+                <div className="analysis-card">
+                  <h3>Avaliação da posição</h3>
+                  <div className="analysis-eval-top">
+                    <strong>
+                      {viewedAnalysis === undefined
+                        ? '—'
+                        : formatEvaluation(viewedAnalysis.cpWhitePov)}
+                    </strong>
+                    {graph}
+                  </div>
+                  <CandidateMoves
+                    fen={viewedAnalysis?.fen ?? null}
+                    candidates={viewedAnalysis?.candidates ?? []}
+                    // Com alguma analise na mao, a lista fica na tela mesmo
+                    // vazia: sumir a cada lance seria a mesma piscada.
+                    reserveSpace={bestAnalyses.length > 0}
+                    previewMove={previewMove}
+                    onPreviewMoveChange={onPreviewMoveChange}
+                    onPlayMove={onPlayMove}
+                  />
+                  {opening}
+                </div>
 
-      <EvalGraph
-        analyses={analyses}
-        reviews={reviews}
-        viewPly={viewPly}
-        goToPly={goToPly}
-      />
+                <div className="analysis-card coach-card">
+                  <div className="coach-text">
+                    {/* Tambem sempre no DOM, pelo mesmo motivo do progresso. Ao
+                        vivo, o que aparece aqui e o conteudo congelado (ver
+                        `heldRef`). */}
+                    <div className="review-verdicts">
+                      {verdicts !== null ? (
+                        <>
+                          <VerdictRow
+                            verdict={verdicts.played}
+                            ply={viewedReview?.ply ?? 0}
+                            onHoverMoveChange={onHoverMoveChange}
+                          />
+                          {verdicts.better !== null ? (
+                            <VerdictRow
+                              verdict={verdicts.better}
+                              ply={viewedReview?.ply ?? 0}
+                              onHoverMoveChange={onHoverMoveChange}
+                            />
+                          ) : null}
+                        </>
+                      ) : (
+                        <p className="review-verdict review-verdict-pending">
+                          {viewedAnalysis?.ply === 0
+                            ? 'Posição inicial'
+                            : isLive
+                              ? // Ao vivo sao decimos de segundo: anunciar so piscaria.
+                                ' '
+                              : viewedAnalysis !== undefined
+                                ? 'Classificando o lance...'
+                                : isRunning
+                                  ? 'Analisando esta posição...'
+                                  : 'Posição ainda não analisada'}
+                        </p>
+                      )}
+                      {/* Sempre no DOM: a altura reservada evita o pulo entre um
+                          lance com explicacao e outro sem. */}
+                      <div className="review-coach">
+                        <p>{explanation?.reason}</p>
+                        <p className="review-coach-detail">{explanation?.detail}</p>
+                      </div>
+                    </div>
+                  </div>
+                  <img src={wizard} alt="" />
+                </div>
+              </>
+            )}
 
-      {/* Tambem sempre no DOM, pelo mesmo motivo do progresso. Ao vivo, o que
-          aparece aqui e o conteudo congelado (ver `heldRef`); so antes da
-          primeira analise da partida a linha fica em branco — sem aviso
-          nenhum, porque o aviso e que fazia o painel piscar. */}
-      <div className="review-verdicts">
-        {verdicts !== null ? (
-          <>
-            <VerdictRow
-              verdict={verdicts.played}
-              ply={viewedReview?.ply ?? 0}
-              onHoverMoveChange={onHoverMoveChange}
-            />
-            {verdicts.better !== null ? (
-              <VerdictRow
-                verdict={verdicts.better}
-                ply={viewedReview?.ply ?? 0}
-                onHoverMoveChange={onHoverMoveChange}
-              />
-            ) : null}
-          </>
-        ) : (
-          <p className="review-verdict review-verdict-pending">
-            {viewedAnalysis?.ply === 0
-              ? 'Posição inicial'
-              : isLive
-                ? // Ao vivo sao decimos de segundo: anunciar so piscaria.
-                  ' '
-                : viewedAnalysis !== undefined
-                  ? 'Classificando o lance...'
-                  : isRunning
-                    ? 'Analisando esta posição...'
-                    : 'Posição ainda não analisada'}
-          </p>
-        )}
-        {/* Sempre no DOM: a altura reservada evita o pulo entre um lance com
-            explicacao e outro sem. */}
-        <div className="review-coach">
-          <p>{explanation?.reason}</p>
-          <p className="review-coach-detail">{explanation?.detail}</p>
+            <div className="analysis-toggles">
+              <label className="review-toggle">
+                <input
+                  type="checkbox"
+                  checked={isLive}
+                  onChange={(event) => {
+                    onLiveChange(event.target.checked);
+                  }}
+                />
+                Analisar a cada lance
+              </label>
+              {analyses.length > 0 && variation === null ? (
+                <label className="review-toggle">
+                  <input
+                    type="checkbox"
+                    checked={showBestMove}
+                    onChange={(event) => {
+                      onShowBestMoveChange(event.target.checked);
+                    }}
+                  />
+                  Mostrar a seta do melhor lance no tabuleiro
+                </label>
+              ) : null}
+            </div>
+          </div>
         </div>
-      </div>
-
-      <CandidateMoves
-        fen={viewedAnalysis?.fen ?? null}
-        candidates={viewedAnalysis?.candidates ?? []}
-        // Com alguma analise na mao, a lista fica na tela mesmo vazia: some a
-        // cada lance seria a mesma piscada. Sem analise nenhuma, nao ha bloco.
-        reserveSpace={bestAnalyses.length > 0}
-        previewMove={previewMove}
-        onPreviewMoveChange={onPreviewMoveChange}
-        onPlayMove={onPlayMove}
-      />
-
-      {viewedOpening !== null ? (
-        <p className="review-opening">
-          <span className="review-opening-eco">{viewedOpening.eco}</span>{' '}
-          {viewedOpening.name}
-        </p>
       ) : null}
 
-      {summary !== null ? (
-        <table className="review-summary">
-          <thead>
-            <tr>
-              <th scope="col" />
-              <th scope="col">Precisão</th>
-              <th scope="col">Perda média</th>
-              <th scope="col">Melhor lance</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Brancas</th>
-              <td>{formatAccuracy(summary.white.accuracy)}</td>
-              <td>{summary.white.averageCpl} cp</td>
-              <td>
-                {summary.white.bestMoves}/{summary.white.moves}
-              </td>
-            </tr>
-            <tr>
-              <th scope="row">Pretas</th>
-              <td>{formatAccuracy(summary.black.accuracy)}</td>
-              <td>{summary.black.averageCpl} cp</td>
-              <td>
-                {summary.black.bestMoves}/{summary.black.moves}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      {tab === 'moves' || tab === 'overview' ? summaryCard : null}
+
+      {tab === 'overview' ? (
+        analyses.length === 0 ? (
+          <p className="panel-section-note">Analise a partida para ver o resumo.</p>
+        ) : (
+          <div className="analysis-card">
+            <h3>Avaliação ao longo da partida</h3>
+            {graph}
+            {opening}
+          </div>
+        )
       ) : null}
 
-      <KeyMoments moments={moments} goToPly={goToPly} />
+      {tab === 'stats' ? (
+        <>
+          <div className="analysis-card">
+            <h3>Lances por categoria</h3>
+            <ClassificationBreakdown summary={summary} />
+          </div>
+          {!phases ? null : (
+            <div className="analysis-card">
+              <h3>Precisão por fase</h3>
+              <table className="review-summary">
+                <thead>
+                  <tr>
+                    <th scope="col" />
+                    <th scope="col">Brancas</th>
+                    <th scope="col">Pretas</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(Object.keys(PHASE_LABELS) as Phase[]).map((phase) => (
+                    <tr key={phase}>
+                      <th scope="row">{PHASE_LABELS[phase]}</th>
+                      <td>{formatPhase(phases.white[phase])}</td>
+                      <td>{formatPhase(phases.black[phase])}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      ) : null}
+
+      {tab === 'moments' ? (
+        moments.length === 0 ? (
+          <p className="panel-section-note">
+            {summary === null
+              ? 'Analise a partida para ver os momentos-chave.'
+              : 'Nenhum lance decisivo até aqui.'}
+          </p>
+        ) : (
+          <div className="analysis-card">
+            <KeyMoments
+              moments={moments}
+              goToPly={(ply) => {
+                goToPly(ply);
+                // A explicacao do lance escolhido mora na outra aba.
+                setTab('moves');
+              }}
+            />
+          </div>
+        )
+      ) : null}
     </section>
   );
+}
+
+function SummaryTable({ summary }: { summary: ReviewSummary }) {
+  return (
+    <table className="review-summary">
+      <thead>
+        <tr>
+          <th scope="col" />
+          <th scope="col">Precisão</th>
+          <th scope="col">Perda média</th>
+          <th scope="col">Melhor lance</th>
+        </tr>
+      </thead>
+      <tbody>
+        {(
+          [
+            ['Brancas', summary.white],
+            ['Pretas', summary.black],
+          ] as const
+        ).map(([side, values]) => (
+          <tr key={side}>
+            <th scope="row">{side}</th>
+            <td>{formatAccuracy(values.accuracy)}</td>
+            <td>{values.averageCpl} cp</td>
+            <td>
+              {values.bestMoves}/{values.moves}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function formatPhase(accuracy: number | null): string {
+  return accuracy === null ? '—' : formatAccuracy(accuracy);
 }
 
 /** "92.4%" — uma casa decimal basta para comparar os dois lados. */
@@ -471,7 +633,6 @@ function KeyMoments({
 
   return (
     <div className="review-moments">
-      <h4>Momentos-chave</h4>
       <ul>
         {moments.map(({ review, reason }) => (
           <li key={review.ply}>
