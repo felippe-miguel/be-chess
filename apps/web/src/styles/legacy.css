@@ -1,41 +1,19 @@
 :root {
   /* Altura util para o tabuleiro: a viewport menos o padding vertical do
-     `.game-view` (1.5rem em cima e embaixo). `dvh` e nao `vh` porque no
+     `.game-view` (1rem em cima e embaixo). `dvh` e nao `vh` porque no
      celular a barra do navegador entra na conta de `vh` e o tabuleiro
      passava da tela. Mantenha em sincronia com aquele padding. */
   --player-bar-height: 2.75rem;
   /* As duas barras de jogador saem da altura que sobra para o tabuleiro. */
-  --nav-height: 2.75rem;
+  /* So o menu do celular toma altura; ver `navigation.css`. */
+  --nav-height: 0px;
   --board-max-size: calc(
-    100dvh - 3rem - var(--nav-height) - 2 * var(--player-bar-height)
+    100dvh - 2rem - var(--nav-height) - 2 * var(--player-bar-height)
   );
 }
 
 a {
   color: var(--color-accent);
-}
-
-.nav-menu {
-  display: flex;
-  justify-content: center;
-  height: var(--nav-height);
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.nav-menu a {
-  flex: 1 1 0;
-  max-width: 10rem;
-  display: grid;
-  place-items: center;
-  color: var(--color-text-muted);
-  text-decoration: none;
-  border-bottom: 2px solid transparent;
-}
-
-.nav-menu a[aria-current='page'] {
-  color: var(--color-text);
-  border-bottom-color: var(--color-accent);
 }
 
 * {
@@ -122,10 +100,11 @@ h3 {
    so existe na aba dele, mas o lugar e sempre reservado: abrir e fechar nao
    move nem redimensiona as outras duas (ADR-022). Por isso nenhuma largura
    aqui depende de quantas colunas estao na tela.
-   Teto: 950 (tabuleiro) + 420 + 420 (laterais) + 2 gaps + padding. */
+   Teto: 950 (tabuleiro) + 420 + 420 (laterais) + 2 gaps + padding. Os gaps e o
+   minimo das laterais sao o que paga o trilho do menu (ADR-056). */
 .game-view {
-  /* O que as laterais e os gaps tomam do tabuleiro: 2 x (300px + 1.5rem). */
-  --side-reserve: 648px;
+  /* O que as laterais e os gaps tomam do tabuleiro: 2 x (284px + 1rem). */
+  --side-reserve: 600px;
   /* 70px: barra de vantagem, icones e os dois gaps. O teto de 950px so manda
      em monitor muito alto; em tela normal decide a altura disponivel. */
   --board-extra: 70px;
@@ -133,13 +112,13 @@ h3 {
     320px,
     min(var(--board-max-size) + var(--board-extra), 950px, 100% - var(--side-reserve))
   );
-  --side-width: clamp(300px, (100% - var(--board-width) - 3rem) / 2, 420px);
+  --side-width: clamp(284px, (100% - var(--board-width) - 2rem) / 2, 420px);
   display: flex;
   flex-wrap: wrap;
-  gap: 1.5rem;
+  gap: 1rem;
   align-items: flex-start;
-  padding: 1.5rem;
-  max-width: 1886px;
+  padding: 1rem;
+  max-width: 1854px;
   margin: 0 auto;
 }
 
@@ -353,8 +332,8 @@ h3 {
 /* Nao cabem tres colunas: o review vai para baixo das outras duas. */
 @media (max-width: 1200px) {
   .game-view {
-    --side-reserve: 324px;
-    --side-width: clamp(300px, 100% - var(--board-width) - 1.5rem, 420px);
+    --side-reserve: 276px;
+    --side-width: clamp(260px, 100% - var(--board-width) - 1rem, 420px);
   }
 
   .side-panel-review {

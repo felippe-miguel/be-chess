@@ -5,3 +5,4 @@
 @import './tokens.css' layer(tokens);
 @import './legacy.css' layer(legacy);
 @import '../features/ui/ui.css' layer(ui);
+@import '../features/navigation/navigation.css' layer(ui);

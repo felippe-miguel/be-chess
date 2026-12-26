@@ -9,6 +9,14 @@ const PATHS = {
   flip: 'M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4',
   soundOn: 'M4 9v6h4l5 4V5L8 9H4zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11',
   soundOff: 'M4 9v6h4l5 4V5L8 9H4zM16 9l6 6M22 9l-6 6',
+  home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+  play: 'M7 4l13 8-13 8z',
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  users:
+    'M9 4a4 4 0 100 8 4 4 0 000-8zM2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M18 15c2.500.6 4 2.700 4 6',
+  user: 'M12 3a4 4 0 100 8 4 4 0 000-8zM4 21c0-4 3.500-6 8-6s8 2 8 6',
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  close: 'M6 6l12 12M18 6L6 18',
 } as const;
 
 export type IconName = keyof typeof PATHS;

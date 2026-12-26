@@ -319,6 +319,18 @@ lance atual. Brancas e pretas (barra, gráfico, capturas) não seguem o tema.
 
 ---
 
+## ADR-056 — Menu lateral que não encolhe o tabuleiro
+
+Telas de painel têm a lateral inteira; onde há tabuleiro grande (jogo, online,
+partida assistida, lição) ela é um trilho de 64px que, expandido, **cobre** o
+conteúdo em vez de empurrá-lo. Até 900px vira barra no rodapé.
+
+Para o tabuleiro nunca ficar menor que antes, o trilho é pago pelo resto: o menu
+do topo saiu da altura, os respiros da tela de jogo caíram de 24 para 16px e o
+mínimo das colunas laterais de 300 para 284px (260px entre 901 e 1200px).
+
+---
+
 # Pendente
 
 - **TypeScript 6.x:** `typescript-eslint` ainda recusa a 7.

@@ -1,0 +1,59 @@
+/** O que o menu mostra em cada rota (ADR-056). */
+import type { IconName } from '../ui/Icon.js';
+import type { Route } from './route.js';
+
+type RouteName = Route['name'];
+
+export interface NavItem {
+  route: Route;
+  label: string;
+  icon: IconName;
+  /** Rotas que deixam este item marcado. */
+  active: readonly RouteName[];
+}
+
+export const NAV_ITEMS: readonly NavItem[] = [
+  { route: { name: 'home' }, label: 'Início', icon: 'home', active: ['home'] },
+  {
+    route: { name: 'game', id: null },
+    label: 'Jogar',
+    icon: 'play',
+    active: ['game', 'newGame', 'online', 'invite'],
+  },
+  {
+    route: { name: 'history' },
+    label: 'Partidas',
+    icon: 'list',
+    active: ['history', 'watch'],
+  },
+  {
+    route: { name: 'study', item: null },
+    label: 'Estudos',
+    icon: 'book',
+    active: ['study'],
+  },
+  {
+    route: { name: 'players' },
+    label: 'Jogadores',
+    icon: 'users',
+    active: ['players', 'player', 'compare'],
+  },
+];
+
+/** O proprio perfil nao e item do menu: e o bloco da conta, no rodape. */
+export const ACCOUNT_ROUTES: readonly RouteName[] = ['profile', 'signup'];
+
+/** Onde ha tabuleiro grande, o menu vira trilho para nao tomar largura dele. */
+export function sidebarMode(route: Route): 'full' | 'rail' {
+  switch (route.name) {
+    case 'game':
+    case 'newGame':
+    case 'online':
+    case 'watch':
+      return 'rail';
+    case 'study':
+      return route.item === null ? 'full' : 'rail';
+    default:
+      return 'full';
+  }
+}
