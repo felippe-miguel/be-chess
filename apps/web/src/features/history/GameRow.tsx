@@ -13,10 +13,7 @@ import native from '../../assets/games/native.png';
 import win from '../../assets/games/win.png';
 import blackKing from '../../assets/pieces/bK.png';
 import whiteKing from '../../assets/pieces/wK.png';
-import bolt from '../../assets/stats/bolt.png';
-import flame from '../../assets/stats/flame.png';
 import scroll from '../../assets/stats/scroll.png';
-import timer from '../../assets/stats/timer.png';
 import type { GameDto, PlayerColor } from '../../services/api.js';
 import { Avatar } from '../ui/Avatar.js';
 import { describeGameSpeed, gameOrigin, playedAt } from './gameOrigin.js';
@@ -32,13 +29,9 @@ import {
   gameSide,
   type ListOwner,
 } from './historyRows.js';
+import { speedIcon } from './speedIcon.js';
 
 const RESULT_ICONS: Readonly<Record<string, string>> = { win, draw, loss };
-const SPEED_ICONS: Readonly<Record<string, string>> = {
-  Bullet: bolt,
-  Blitz: flame,
-  Rapid: timer,
-};
 const ORIGIN_ICONS: Readonly<Record<string, string>> = {
   Nativa: native,
   'Chess.com': chesscom,
@@ -71,7 +64,7 @@ export function GameRow({
   const first = known ?? 'w';
   const badge = gameBadge(game, known);
   const speed = describeGameSpeed(game);
-  const speedIcon = SPEED_ICONS[speed?.split(' ')[0] ?? ''];
+  const icon = speedIcon(speed);
   const opening = game.accuracy?.opening ?? null;
   const date = playedAt(game);
 
@@ -90,7 +83,7 @@ export function GameRow({
         )}
         {speed === null ? null : (
           <span className="game-row-tag">
-            {speedIcon === undefined ? null : <img src={speedIcon} alt="" />}
+            {icon === undefined ? null : <img src={icon} alt="" />}
             {speed}
           </span>
         )}

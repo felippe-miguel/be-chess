@@ -44,6 +44,7 @@ const PATHS = {
   clock: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l4 2',
   layers: 'M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5',
   open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  filter: 'M3 4h18l-7 8v7l-4-2v-5z',
 } as const;
 
 export type IconName = keyof typeof PATHS;

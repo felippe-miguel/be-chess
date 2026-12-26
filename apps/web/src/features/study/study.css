@@ -217,28 +217,6 @@ button.study-suggestion:hover:not(:disabled) {
 
 /* Licao */
 
-.study-crumbs {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-size: 1.05rem;
-}
-
-.study-crumbs .icon-button {
-  width: 2.75rem;
-  height: 2.75rem;
-  margin-right: 0.5rem;
-}
-
-.study-crumbs > .line-icon {
-  color: var(--color-accent);
-}
-
-.study-crumbs a {
-  color: var(--color-text);
-  text-decoration: none;
-}
-
 .study-lesson {
   display: flex;
   flex-direction: column;

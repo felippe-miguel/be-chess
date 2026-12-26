@@ -197,3 +197,27 @@
   width: 2.75rem;
   height: 2.75rem;
 }
+
+/* Caminho no alto da tela */
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.05rem;
+}
+
+.crumbs .icon-button {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: 0.5rem;
+}
+
+.crumbs > .line-icon {
+  color: var(--color-accent);
+}
+
+.crumbs a {
+  color: var(--color-text);
+  text-decoration: none;
+}
