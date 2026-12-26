@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { GameDto } from '../../services/api.js';
 import { GameRow } from './GameRow.js';
 import type { ListOwner } from './historyRows.js';
-import { IconButton } from './Icon.js';
+import { IconButton } from '../ui/Icon.js';
 
 const PAGE = 10;
 

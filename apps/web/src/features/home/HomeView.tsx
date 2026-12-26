@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react';
 
 import type { AccountDto, ApiClient, GameDto, PlayerDto } from '../../services/api.js';
 import { GameRow } from '../history/GameRow.js';
-import { IconButton } from '../history/Icon.js';
+import { IconButton } from '../ui/Icon.js';
+import { StatTiles } from '../ui/StatTiles.js';
 import { describeOpponent, formatPlayedAt } from '../history/historyRows.js';
 import { routeToHash } from '../navigation/route.js';
-import { Avatar } from '../profile/Avatar.js';
+import { Avatar } from '../ui/Avatar.js';
 import { loadAllPages } from '../profile/loadGames.js';
 import { percent } from '../profile/PlayerStats.js';
 import { SPEEDS } from '../profile/RatingSection.js';
@@ -157,14 +158,7 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
 
   return (
     <>
-      <dl className="stat-tiles">
-        {tiles.map((tile) => (
-          <div key={tile.label} className="stat-tile">
-            <dt>{tile.label}</dt>
-            <dd>{tile.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <StatTiles stats={tiles} />
 
       <div className="home-grid">
         <section className="profile-card">

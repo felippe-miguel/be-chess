@@ -1,4 +1,4 @@
-/** Icones da lista de partidas, no mesmo traco dos de `BoardTools`. */
+/** Os icones da interface, todos no mesmo traco. */
 import type { ButtonHTMLAttributes } from 'react';
 
 const PATHS = {
@@ -6,9 +6,12 @@ const PATHS = {
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
   book: 'M5 4h14v16H7a2 2 0 01-2-2zM5 18a2 2 0 012-2h12',
+  flip: 'M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4',
+  soundOn: 'M4 9v6h4l5 4V5L8 9H4zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11',
+  soundOff: 'M4 9v6h4l5 4V5L8 9H4zM16 9l6 6M22 9l-6 6',
 } as const;
 
-type IconName = keyof typeof PATHS;
+export type IconName = keyof typeof PATHS;
 
 export function Icon({ name }: { name: IconName }) {
   return (

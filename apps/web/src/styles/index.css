@@ -1,6 +1,7 @@
 /* Ordem das camadas: a ultima da lista vence (ADR-055). `legacy` e o CSS
    anterior ao redesign e perde para qualquer camada declarada depois. */
-@layer tokens, legacy;
+@layer tokens, legacy, ui;
 
 @import './tokens.css' layer(tokens);
 @import './legacy.css' layer(legacy);
+@import '../features/ui/ui.css' layer(ui);

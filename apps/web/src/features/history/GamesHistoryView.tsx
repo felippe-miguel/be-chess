@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { readActiveGameId } from '../../services/activeGame.js';
 import type { AccountDto, ApiClient, GameDto } from '../../services/api.js';
 import { GameRow } from './GameRow.js';
-import { IconButton } from './Icon.js';
+import { IconButton } from '../ui/Icon.js';
 import { canDeleteGame, removeGameRow } from './historyRows.js';
 
 interface GamesHistoryViewProps {

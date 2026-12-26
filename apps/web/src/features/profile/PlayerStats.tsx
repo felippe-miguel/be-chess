@@ -18,6 +18,7 @@ import {
   scorePercent,
 } from '../stats/stats.js';
 import { filterGames, type StatsFilter } from '../stats/statsFilter.js';
+import { StatTiles, type Stat } from '../ui/StatTiles.js';
 import { MoveQuality } from './MoveQuality.js';
 import { OutcomeBars } from './OutcomeBars.js';
 import { TrendChart } from './TrendChart.js';
@@ -46,8 +47,8 @@ export function PlayerStats({ games, viewerId, owner, onOpenGame }: PlayerStatsP
   const score = scorePercent(stats.total);
   const hasPhases = Object.values(phases).some((value) => value !== null);
 
-  const tiles = [
-    { label: 'Partidas', value: String(shown.length), tone: 'blue' },
+  const tiles: Stat[] = [
+    { label: 'Partidas', value: String(shown.length) },
     { label: 'Aproveitamento', value: percent(score), tone: 'green' },
     {
       label: 'Precisão média',
@@ -65,14 +66,7 @@ export function PlayerStats({ games, viewerId, owner, onOpenGame }: PlayerStatsP
     <>
       <FilterSelect value={filter} onChange={setFilter} />
 
-      <dl className="stat-tiles">
-        {tiles.map((tile) => (
-          <div key={tile.label} className={`stat-tile stat-tile-${tile.tone}`}>
-            <dt>{tile.label}</dt>
-            <dd>{tile.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <StatTiles stats={tiles} />
 
       {score === null ? (
         <p className="history-empty">Nenhum resultado para este filtro.</p>
@@ -111,14 +105,12 @@ export function PlayerStats({ games, viewerId, owner, onOpenGame }: PlayerStatsP
       {hasPhases ? (
         <section className="profile-card">
           <h3>Desempenho por fase</h3>
-          <dl className="stat-tiles">
-            {(Object.keys(PHASE_LABELS) as Phase[]).map((phase) => (
-              <div key={phase} className="stat-tile">
-                <dt>{PHASE_LABELS[phase]}</dt>
-                <dd>{percent(phases[phase])}</dd>
-              </div>
-            ))}
-          </dl>
+          <StatTiles
+            stats={(Object.keys(PHASE_LABELS) as Phase[]).map((phase) => ({
+              label: PHASE_LABELS[phase],
+              value: percent(phases[phase]),
+            }))}
+          />
         </section>
       ) : null}
 
