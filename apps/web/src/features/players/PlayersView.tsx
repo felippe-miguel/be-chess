@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 import type { ApiClient, PlayerDto, RankingRowDto, Speed } from '../../services/api.js';
 import { routeToHash } from '../navigation/route.js';
-import { Avatar } from '../profile/Avatar.js';
+import { Avatar } from '../ui/Avatar.js';
 import { SPEEDS } from '../profile/RatingSection.js';
 
 const SEARCH_DELAY_MS = 300;

@@ -6,9 +6,9 @@
 import type { ReactNode } from 'react';
 
 import type { GameDto, PlayerColor } from '../../services/api.js';
-import { Avatar } from '../profile/Avatar.js';
+import { Avatar } from '../ui/Avatar.js';
 import { describeGameSpeed, gameOrigin, playedAt } from './gameOrigin.js';
-import { Icon } from './Icon.js';
+import { Icon } from '../ui/Icon.js';
 import {
   bottomColor,
   formatPlayedAt,

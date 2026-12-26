@@ -236,16 +236,6 @@ h3 {
   padding: 0;
 }
 
-.board-tools svg {
-  width: 1.1rem;
-  height: 1.1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .player-bar-clock {
   padding: 0.2rem 0.6rem;
   border: 1px solid var(--color-border);
@@ -721,16 +711,6 @@ h3 {
   max-width: 420px;
 }
 
-.account-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
 .account-card p {
   margin: 0;
 }
@@ -804,30 +784,6 @@ h3 {
 .history-header h2 {
   margin: 0;
   font-size: 1.1rem;
-}
-
-.history-empty {
-  color: var(--color-text-muted);
-  text-align: center;
-  padding: 2rem 1rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.history-error {
-  background: var(--color-surface);
-  border: 1px solid var(--color-danger);
-  border-radius: var(--radius-md);
-  padding: 0.9rem 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.history-error p {
-  margin: 0;
-  color: var(--color-danger);
 }
 
 .history-list {
@@ -977,24 +933,6 @@ h3 {
   background: var(--color-side-black);
 }
 
-.icon-button {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-}
-
-.line-icon {
-  width: 1.1rem;
-  height: 1.1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .history-row-info {
   display: flex;
   flex-wrap: wrap;
@@ -1050,11 +988,6 @@ h3 {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-}
-
-.history-row-error {
-  color: var(--color-danger);
-  font-size: 0.85rem;
 }
 
 /* Game setup (modo / lado / dificuldade) */
@@ -1671,35 +1604,6 @@ h3 {
 
 /* Perfil */
 
-.profile-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.profile-card h3 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.profile-card .history-row {
-  background: var(--color-surface-raised);
-}
-
-.profile-user {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.profile-user .button-link {
-  margin-left: auto;
-}
-
 .button-link {
   padding: 0.5rem 0.9rem;
   border: 1px solid var(--color-border-button);
@@ -1714,10 +1618,6 @@ h3 {
   color: var(--color-text-muted);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.profile-card summary {
-  cursor: pointer;
 }
 
 .profile-form {
@@ -1845,45 +1745,6 @@ h3 {
   font-weight: 700;
   color: var(--color-ink);
   background: linear-gradient(135deg, var(--color-accent), var(--color-progress));
-}
-
-.stat-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 0.75rem;
-  margin: 0;
-}
-
-.stat-tile {
-  --tone: var(--color-accent);
-  background: color-mix(in srgb, var(--tone) 12%, var(--color-surface));
-  border: 1px solid var(--color-border);
-  border-top: 3px solid var(--tone);
-  border-radius: var(--radius-md);
-  padding: 0.75rem 1rem;
-}
-
-.stat-tile-green {
-  --tone: var(--color-success);
-}
-
-.stat-tile-yellow {
-  --tone: var(--color-warning);
-}
-
-.stat-tile-purple {
-  --tone: var(--color-progress);
-}
-
-.stat-tile dt {
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-}
-
-.stat-tile dd {
-  margin: 0;
-  font-size: 2.4rem;
-  font-weight: 700;
 }
 
 .outcome-bars,

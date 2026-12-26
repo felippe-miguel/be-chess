@@ -1,0 +1,144 @@
+/* O que mais de uma tela usa. A camada `ui` vence a `legacy` sem depender de
+   especificidade: uma regra daqui passa por cima ate de uma variacao de la. */
+
+/* Paineis */
+
+.profile-card,
+.account-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.15rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.profile-card h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--color-text);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.profile-card summary {
+  cursor: pointer;
+}
+
+/* Dentro de um painel a linha se separa pelo fundo, e nao por outra borda. */
+.profile-card .history-row {
+  background: var(--color-surface-raised);
+}
+
+.profile-card .history-row:not(.history-row-active) {
+  border-color: transparent;
+}
+
+.profile-user {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.profile-user .button-link {
+  margin-left: auto;
+}
+
+/* Numeros em destaque */
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.stat-tile {
+  --tone: var(--color-text);
+  padding: 0.75rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.profile-card .stat-tile {
+  background: var(--color-surface-raised);
+  border-color: transparent;
+}
+
+.stat-tile-green {
+  --tone: var(--color-success);
+}
+
+.stat-tile-yellow {
+  --tone: var(--color-warning);
+}
+
+.stat-tile-purple {
+  --tone: var(--color-accent);
+}
+
+.stat-tile dt {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.stat-tile dd {
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--tone);
+}
+
+/* Avisos */
+
+.history-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.history-error {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-lg);
+}
+
+.history-error p {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.history-row-error {
+  font-size: 0.85rem;
+  color: var(--color-danger);
+}
+
+/* Icones */
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+}
+
+.line-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

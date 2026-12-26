@@ -309,6 +309,9 @@ CSS puro, sem Tailwind nem biblioteca de componentes. O CSS anterior ao redesign
 fica inteiro em `styles/legacy.css`, na camada `legacy`, a mais fraca: regra nova
 vence sem `!important` nem disputa de especificidade, e cada tela migra sozinha.
 Regra substituída sai de `legacy.css`; o arquivo vazio é o fim da migração.
+O que mais de uma tela usa vive em `features/ui`, na camada `ui`, que vence a
+`legacy` até nas variações contextuais: ao mover uma regra, as variações dela vão
+junto. Componente nasce quando o segundo uso aparece.
 
 Cores, raios e fonte moram em `styles/tokens.css`: a paleta só é usada lá, e o
 resto pede o papel. Verde é jogar e começar, violeta é o selecionado, azul é o

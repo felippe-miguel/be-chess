@@ -13,7 +13,7 @@ import { routeToHash } from '../navigation/route.js';
 import { playerNames } from '../stats/stats.js';
 import { AppearancePicker } from '../theme/AppearancePicker.js';
 import { AccountEditor } from './AccountEditor.js';
-import { Avatar } from './Avatar.js';
+import { Avatar } from '../ui/Avatar.js';
 import { loadPlayerGames } from './loadGames.js';
 import { PlayerStats } from './PlayerStats.js';
 import { RatingSection } from './RatingSection.js';
