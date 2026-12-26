@@ -51,18 +51,18 @@
 
   /* Uma cor por categoria de lance. Ficam aqui e nao no TS: o
      `classification.ts` e puro, e cor de tela nao e dado de dominio. */
-  --class-brilliant: #35b8e0;
-  --class-great: #6ba8dd;
-  --class-best: #86b06a;
-  --class-excellent: #86b06a;
-  --class-good: #86b06a;
-  --class-book: #c2a77d;
-  --class-forced: #8a93a0;
-  --class-inaccuracy: #d7b24c;
-  --class-mistake: #e29370;
-  --class-miss: #d4807c;
-  --class-tricky: #8a6fc4;
-  --class-blunder: #c2504b;
+  --class-brilliant: #38c8ee;
+  --class-great: #14c4cc;
+  --class-best: #6cc43a;
+  --class-excellent: #6cc43a;
+  --class-good: #6cc43a;
+  --class-book: #b46ee8;
+  --class-forced: #9a979f;
+  --class-inaccuracy: #fbbd0e;
+  --class-mistake: #f57a12;
+  --class-miss: #f57a12;
+  --class-tricky: #a45ae0;
+  --class-blunder: #e8404f;
 
   --board-selected: rgba(96, 165, 250, 0.55);
   --board-destination: rgba(74, 222, 128, 0.65);

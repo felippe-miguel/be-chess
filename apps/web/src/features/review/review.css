@@ -141,7 +141,7 @@
   min-width: 0;
 }
 
-.coach-card img {
+.coach-card > img {
   flex: none;
   width: 6rem;
   height: 6rem;
@@ -151,7 +151,7 @@
 
 /* Numa area estreita o texto vale mais que o desenho. */
 @container (max-width: 26rem) {
-  .coach-card img {
+  .coach-card > img {
     display: none;
   }
 }

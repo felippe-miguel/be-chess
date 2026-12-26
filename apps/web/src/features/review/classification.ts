@@ -391,59 +391,47 @@ export interface ClassificationDisplay {
   readonly label: string;
   /** Predicado para depois do lance: "e6 **é um erro**". */
   readonly phrase: string;
-  /**
-   * Glifo do selo. `book` e `excellent` nao usam este campo na tela — elas tem
-   * desenho proprio em `ClassificationIcon.tsx`, porque livro e joinha nao
-   * existem como caractere que aceite a cor do texto. O glifo delas fica
-   * aqui mesmo assim, como texto de reserva.
-   */
-  readonly symbol: string;
   /** `true` para as categorias que indicam problema — a UI as destaca. */
   readonly isMistake: boolean;
 }
 
 /**
- * Rotulos e simbolos. Fica aqui, e nao no componente, porque e dado e nao
+ * Rotulos. Fica aqui, e nao no componente, porque e dado e nao
  * markup: os testes conferem que toda categoria tem apresentacao.
  */
 export const CLASSIFICATION_DISPLAY: Readonly<
   Record<MoveClassification, ClassificationDisplay>
 > = {
-  brilliant: { phrase: 'é brilhante', label: 'Brilhante', symbol: '‼', isMistake: false },
+  brilliant: { phrase: 'é brilhante', label: 'Brilhante', isMistake: false },
   great: {
     phrase: 'é excelente',
     label: 'Excelente',
-    symbol: '!',
     isMistake: false,
   },
-  best: { phrase: 'é o melhor', label: 'Melhor lance', symbol: '★', isMistake: false },
-  book: { phrase: 'é teoria', label: 'Teoria', symbol: '≡', isMistake: false },
+  best: { phrase: 'é o melhor', label: 'Melhor lance', isMistake: false },
+  book: { phrase: 'é teoria', label: 'Teoria', isMistake: false },
   excellent: {
     phrase: 'é um ótimo lance',
     label: 'Ótimo lance',
-    symbol: '👍',
     isMistake: false,
   },
-  good: { phrase: 'é bom', label: 'Bom', symbol: '✓', isMistake: false },
-  tricky: { phrase: 'é astuto', label: 'Astuto', symbol: '!?', isMistake: false },
-  forced: { phrase: 'é forçado', label: 'Forçado', symbol: '□', isMistake: false },
+  good: { phrase: 'é bom', label: 'Bom', isMistake: false },
+  tricky: { phrase: 'é astuto', label: 'Astuto', isMistake: false },
+  forced: { phrase: 'é forçado', label: 'Forçado', isMistake: false },
   inaccuracy: {
     phrase: 'é uma imprecisão',
     label: 'Imprecisão',
-    symbol: '?!',
     isMistake: true,
   },
-  mistake: { phrase: 'é um erro', label: 'Erro', symbol: '?', isMistake: true },
+  mistake: { phrase: 'é um erro', label: 'Erro', isMistake: true },
   miss: {
     phrase: 'é uma chance perdida',
     label: 'Chance perdida',
-    symbol: '✕',
     isMistake: true,
   },
   blunder: {
     phrase: 'é um erro grave',
     label: 'Erro grave',
-    symbol: '??',
     isMistake: true,
   },
 };
