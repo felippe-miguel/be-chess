@@ -57,11 +57,16 @@ export async function prepareAvatar(file: Blob): Promise<EncodedImage | null> {
   if (context === null) {
     return null;
   }
-  // Sem fundo, o transparente vira preto no JPEG.
-  context.fillStyle = '#fff';
-  context.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
   const { x, y, size } = squareCrop(image.width, image.height);
   context.drawImage(image, x, y, size, size, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
   image.close();
-  return encodeWithinLimit((mime, quality) => canvas.toDataURL(mime, quality));
+  return encodeWithinLimit((mime, quality) => {
+    // So o JPEG nao tem transparencia: sem um fundo por tras, ela viraria preto.
+    if (mime === 'image/jpeg') {
+      context.globalCompositeOperation = 'destination-over';
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
+    }
+    return canvas.toDataURL(mime, quality);
+  });
 }
