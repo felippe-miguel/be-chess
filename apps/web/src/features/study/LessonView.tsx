@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { parseUci } from '@bechess/chess-core';
 
 import endgamesArt from '../../assets/study/endgames.png';
+import forkArt from '../../assets/study/fork.png';
 import matesArt from '../../assets/study/mates.png';
 import tacticsArt from '../../assets/study/tactics.png';
 import { BoardPanel } from '../game/BoardPanel.js';
@@ -19,6 +20,9 @@ const TRACK_ART: Readonly<Record<Track, string>> = {
   tactics: tacticsArt,
   endgames: endgamesArt,
 };
+
+/** Licoes com desenho proprio; as outras usam o da trilha. */
+const LESSON_ART: Readonly<Record<string, string>> = { garfo: forkArt };
 
 /** Laranja: se destaca no verde e nas casas claras. */
 const ARROW = '#ff9f1a';
@@ -101,7 +105,7 @@ export function LessonView({ lesson, exercises, progress, onResult }: LessonView
   return (
     <div className="study-lesson">
       <section className="profile-card study-lesson-intro">
-        <img src={TRACK_ART[lesson.track]} alt="" />
+        <img src={LESSON_ART[lesson.id] ?? TRACK_ART[lesson.track]} alt="" />
         <div>
           <h2>{lesson.title}</h2>
           <p>{lesson.text}</p>
