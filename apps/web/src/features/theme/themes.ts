@@ -1,9 +1,10 @@
 /** Temas de tabuleiro e de pecas: lista, padrao e copia local (puro, ADR-008). */
 import { defaultStorage, type KeyValueStorage } from '../../services/storage.js';
 
+/** O primeiro e o padrao de quem nunca escolheu. */
 export const BOARD_THEMES = [
-  { id: 'classic', label: 'Madeira', light: '#f0d9b5', dark: '#b58863' },
   { id: 'green', label: 'Verde', light: '#eeeed2', dark: '#769656' },
+  { id: 'classic', label: 'Madeira', light: '#f0d9b5', dark: '#b58863' },
   { id: 'blue', label: 'Azul', light: '#dee3e6', dark: '#5b83a6' },
   { id: 'purple', label: 'Roxo', light: '#e8e0f0', dark: '#8266a8' },
   { id: 'gray', label: 'Cinza', light: '#dcdcdc', dark: '#7d8288' },

@@ -394,7 +394,7 @@ export interface ClassificationDisplay {
   /**
    * Glifo do selo. `book` e `excellent` nao usam este campo na tela — elas tem
    * desenho proprio em `ClassificationIcon.tsx`, porque livro e joinha nao
-   * existem como caractere que possa ser pintado de branco. O glifo delas fica
+   * existem como caractere que aceite a cor do texto. O glifo delas fica
    * aqui mesmo assim, como texto de reserva.
    */
   readonly symbol: string;

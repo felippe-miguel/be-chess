@@ -4,11 +4,11 @@
  * Quase toda categoria e um glifo de texto (`CLASSIFICATION_DISPLAY.symbol`):
  * estrela, interrogacao, exclamacao. Duas precisam de desenho de verdade —
  * livro (teoria) e joinha (excelente) —, e emoji nao serve: `📖` e `👍` vem
- * coloridos da fonte do sistema, e o selo pede um icone **branco** sobre o
+ * coloridos da fonte do sistema, e o selo pede um icone de uma cor so sobre o
  * fundo da categoria. Para essas duas, SVG inline com `fill: currentColor`.
  *
  * O selo em si (circulo, cor de fundo, tamanho) e CSS — ver `.class-badge` em
- * `styles.css`. Aqui so o conteudo.
+ * `styles/legacy.css`. Aqui so o conteudo.
  */
 import { CLASSIFICATION_DISPLAY, type MoveClassification } from './classification.js';
 
