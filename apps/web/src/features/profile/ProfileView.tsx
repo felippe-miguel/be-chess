@@ -74,27 +74,16 @@ export function ProfileView({
   const shown = owner === undefined ? data?.details.player : account;
 
   return (
-    <div className="history-view">
-      <header className="history-header">
-        <h2>{owner === undefined ? 'Jogador' : 'Perfil'}</h2>
-        {owner === undefined ? null : (
-          <button type="button" onClick={logout}>
-            Sair
-          </button>
-        )}
-      </header>
-
-      {logoutError !== null ? <p className="history-row-error">{logoutError}</p> : null}
-      {loaded === null ? <p className="history-empty">Carregando...</p> : null}
-      {loaded !== null && 'error' in loaded ? (
-        <p className="history-row-error">{loaded.error}</p>
-      ) : null}
-
-      {shown === undefined ? null : (
-        <section className="profile-card profile-user">
+    <div className="history-view history-view-wide">
+      {shown === undefined ? (
+        <header className="history-header">
+          <h2>Jogador</h2>
+        </header>
+      ) : (
+        <header className="profile-hero">
           <Avatar name={shown.name} avatarUrl={shown.avatarUrl} />
-          <div>
-            <strong>{shown.name}</strong>
+          <div className="profile-hero-text">
+            <h2>{shown.name}</h2>
             {shown.bio === null ? null : <p className="profile-bio">{shown.bio}</p>}
           </div>
           {playerId === account.id ? null : (
@@ -105,11 +94,22 @@ export function ProfileView({
               Comparar comigo
             </a>
           )}
-        </section>
+          {owner === undefined ? null : (
+            <button type="button" onClick={logout}>
+              Sair
+            </button>
+          )}
+        </header>
       )}
 
+      {logoutError !== null ? <p className="history-row-error">{logoutError}</p> : null}
+      {loaded === null ? <p className="history-empty">Carregando...</p> : null}
+      {loaded !== null && 'error' in loaded ? (
+        <p className="history-row-error">{loaded.error}</p>
+      ) : null}
+
       {owner === undefined ? null : (
-        <>
+        <div className="panel-grid">
           <AccountEditor
             client={client}
             account={account}
@@ -117,7 +117,7 @@ export function ProfileView({
             onChange={owner.onAccountChange}
           />
           <AppearancePicker />
-        </>
+        </div>
       )}
 
       {data === null || shown === undefined ? null : (

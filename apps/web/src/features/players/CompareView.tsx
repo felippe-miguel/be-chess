@@ -7,6 +7,8 @@ import { routeToHash } from '../navigation/route.js';
 import { loadPlayerGames } from '../profile/loadGames.js';
 import { OutcomeBars } from '../profile/OutcomeBars.js';
 import { FilterSelect } from '../stats/FilterSelect.js';
+import { Avatar } from '../ui/Avatar.js';
+import { Panel } from '../ui/Panel.js';
 import { computeStats } from '../stats/stats.js';
 import { filterGames, type StatsFilter } from '../stats/statsFilter.js';
 import { compareSides } from './comparison.js';
@@ -84,24 +86,28 @@ export function CompareView({ client, viewerId, a, b, onOpenGame }: CompareViewP
   );
 
   return (
-    <div className="history-view">
-      <header className="history-header">
-        <h2>
-          <a href={routeToHash({ name: 'player', id: a })}>{names[0]}</a> ×{' '}
-          <a href={routeToHash({ name: 'player', id: b })}>{names[1]}</a>
-        </h2>
+    <div className="history-view history-view-wide">
+      <header className="versus">
+        <a href={routeToHash({ name: 'player', id: a })}>
+          <Avatar name={names[0]} avatarUrl={loaded.a.player.avatarUrl} />
+          {names[0]}
+        </a>
+        <p className="versus-score">
+          {loaded.versus.length === 0
+            ? '×'
+            : `${String(score.total.wins + score.total.draws / 2)} × ${String(score.total.losses + score.total.draws / 2)}`}
+        </p>
+        <a href={routeToHash({ name: 'player', id: b })}>
+          <Avatar name={names[1]} avatarUrl={loaded.b.player.avatarUrl} />
+          {names[1]}
+        </a>
       </header>
 
-      <section className="profile-card">
-        <h3>Confronto direto</h3>
+      <Panel title="Confronto direto" icon="chart">
         {loaded.versus.length === 0 ? (
           <p className="panel-section-note">Vocês ainda não jogaram entre si.</p>
         ) : (
           <>
-            <p className="versus-score">
-              {score.total.wins + score.total.draws / 2} ×{' '}
-              {score.total.losses + score.total.draws / 2}
-            </p>
             <p className="panel-section-note">
               Vitórias, empates e derrotas de {names[0]}.
             </p>
@@ -114,33 +120,35 @@ export function CompareView({ client, viewerId, a, b, onOpenGame }: CompareViewP
             />
           </>
         )}
-      </section>
+      </Panel>
 
       <FilterSelect value={filter} onChange={setFilter} />
 
-      {sections.map((section) => (
-        <section key={section.title} className="profile-card">
-          <h3>{section.title}</h3>
-          <table className="compare-table">
-            <thead>
-              <tr>
-                <th />
-                <th>{names[0]}</th>
-                <th>{names[1]}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {section.rows.map((row) => (
-                <tr key={row.label}>
-                  <th scope="row">{row.label}</th>
-                  <td>{row.a}</td>
-                  <td>{row.b}</td>
+      <div className="panel-grid">
+        {sections.map((section) => (
+          <section key={section.title} className="profile-card">
+            <h3>{section.title}</h3>
+            <table className="compare-table">
+              <thead>
+                <tr>
+                  <th />
+                  <th>{names[0]}</th>
+                  <th>{names[1]}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      ))}
+              </thead>
+              <tbody>
+                {section.rows.map((row) => (
+                  <tr key={row.label}>
+                    <th scope="row">{row.label}</th>
+                    <td>{row.a}</td>
+                    <td>{row.b}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

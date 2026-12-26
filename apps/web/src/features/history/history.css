@@ -1,0 +1,290 @@
+/* Partidas: a lista, o cartao de cada uma e a moldura das telas de painel. */
+
+.history-view.account-view {
+  max-width: 420px;
+}
+
+.history-view {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.history-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.history-row {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.history-row-active {
+  border-color: var(--color-accent);
+}
+
+/* Bloco de partida: tres linhas, cada elemento sempre no mesmo lugar. */
+.game-row {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+/* Laterais iguais: o ritmo fica no centro do bloco, e nao no do que sobra. */
+.game-row-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.game-row-top > :last-child {
+  justify-self: end;
+}
+
+.game-row-speed {
+  font-size: 0.85rem;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.game-row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.game-row-main time {
+  flex: none;
+}
+
+/* Largura fixa para os nomes: a coluna da precisao e a mesma em todo bloco. */
+.game-row-players {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: minmax(0, 20rem) auto;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  min-width: 0;
+}
+
+.game-row-player {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.game-row-player .profile-avatar {
+  width: 1.4rem;
+  height: 1.4rem;
+  font-size: 0.75rem;
+  border-radius: 4px;
+}
+
+.game-row-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-row-accuracy {
+  grid-column: 2;
+  justify-self: end;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-warning);
+}
+
+.game-row-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.game-row-bottom .history-row-actions {
+  margin-left: auto;
+}
+
+.game-row-details {
+  flex: 1 1 10rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.game-row-opening {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* A cor com que se jogou. A borda separa o preto do fundo escuro. */
+.color-square {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 1px solid var(--color-text-muted);
+  border-radius: 2px;
+}
+
+.color-square-w {
+  background: var(--color-side-white);
+}
+
+.color-square-b {
+  background: var(--color-side-black);
+}
+
+.history-row-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  color: var(--color-text);
+}
+
+.history-row-date {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.history-row-badge {
+  background: var(--color-accent);
+  color: var(--color-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+}
+
+.history-row-badge-win {
+  background: var(--color-success);
+}
+
+.history-row-badge-draw {
+  background: var(--color-text-muted);
+}
+
+.history-row-badge-loss {
+  background: var(--color-danger);
+}
+
+.history-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.history-row-danger {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.history-row-danger:hover:not(:disabled) {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-bg);
+}
+
+.history-row-confirm {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.origin-badge {
+  --tone: var(--color-accent);
+  font-size: 0.75rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 15%, transparent);
+}
+
+.origin-nativa {
+  --tone: var(--color-text-muted);
+}
+
+.origin-chesscom {
+  --tone: var(--color-success);
+}
+
+.origin-lichess {
+  --tone: var(--color-progress);
+}
+
+.pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Telas com mais de uma coluna. */
+.history-view-wide {
+  max-width: 80rem;
+}
+
+.history-header h2 {
+  font-size: 1.5rem;
+}
+
+.history-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+}
+
+.history-row {
+  border-radius: var(--radius-lg);
+}
+
+.game-row-accuracy {
+  font-size: 1rem;
+}
+
+.history-more {
+  align-self: center;
+}
+
+@media (max-width: 600px) {
+  .history-view {
+    padding: 1rem 0.75rem;
+  }
+}

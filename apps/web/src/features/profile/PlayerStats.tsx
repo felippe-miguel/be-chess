@@ -18,6 +18,7 @@ import {
   scorePercent,
 } from '../stats/stats.js';
 import { filterGames, type StatsFilter } from '../stats/statsFilter.js';
+import { Panel } from '../ui/Panel.js';
 import { StatTiles, type Stat } from '../ui/StatTiles.js';
 import { MoveQuality } from './MoveQuality.js';
 import { OutcomeBars } from './OutcomeBars.js';
@@ -68,79 +69,75 @@ export function PlayerStats({ games, viewerId, owner, onOpenGame }: PlayerStatsP
 
       <StatTiles stats={tiles} />
 
-      {score === null ? (
-        <p className="history-empty">Nenhum resultado para este filtro.</p>
-      ) : (
-        <section className="profile-card">
-          <h3>Resultados</h3>
-          <OutcomeBars groups={[[stats.total], stats.byColor, stats.byTimeControl]} />
-        </section>
-      )}
+      <div className="panel-grid">
+        {score === null ? (
+          <p className="history-empty">Nenhum resultado para este filtro.</p>
+        ) : (
+          <Panel title="Resultados" icon="chart">
+            <OutcomeBars groups={[[stats.total], stats.byColor, stats.byTimeControl]} />
+          </Panel>
+        )}
 
-      {history.length > 1 ? (
-        <section className="profile-card">
-          <h3>Evolução da precisão</h3>
-          <TrendChart
-            points={history.map((point) => ({
-              id: point.id,
-              value: point.accuracy,
-              title: `${formatPlayedAt(point.playedAt)}: ${percent(point.accuracy)}`,
-            }))}
-            min={0}
-            max={100}
-            unit="%"
-            label="Precisão por partida analisada"
-            onOpenGame={onOpenGame}
-          />
-        </section>
-      ) : null}
+        {history.length > 1 ? (
+          <Panel title="Evolução da precisão" icon="target">
+            <TrendChart
+              points={history.map((point) => ({
+                id: point.id,
+                value: point.accuracy,
+                title: `${formatPlayedAt(point.playedAt)}: ${percent(point.accuracy)}`,
+              }))}
+              min={0}
+              max={100}
+              unit="%"
+              label="Precisão por partida analisada"
+              onOpenGame={onOpenGame}
+            />
+          </Panel>
+        ) : null}
 
-      {moveTotals.games > 0 ? (
-        <section className="profile-card">
-          <h3>Lances</h3>
-          <MoveQuality totals={moveTotals} />
-        </section>
-      ) : null}
+        {moveTotals.games > 0 ? (
+          <Panel title="Lances" icon="list">
+            <MoveQuality totals={moveTotals} />
+          </Panel>
+        ) : null}
 
-      {hasPhases ? (
-        <section className="profile-card">
-          <h3>Desempenho por fase</h3>
-          <StatTiles
-            stats={(Object.keys(PHASE_LABELS) as Phase[]).map((phase) => ({
-              label: PHASE_LABELS[phase],
-              value: percent(phases[phase]),
-            }))}
-          />
-        </section>
-      ) : null}
+        {hasPhases ? (
+          <Panel title="Desempenho por fase" icon="book">
+            <StatTiles
+              stats={(Object.keys(PHASE_LABELS) as Phase[]).map((phase) => ({
+                label: PHASE_LABELS[phase],
+                value: percent(phases[phase]),
+              }))}
+            />
+          </Panel>
+        ) : null}
 
-      {mistakes.kinds.length > 0 ? (
-        <section className="profile-card">
-          <h3>Erros por tipo</h3>
-          <p className="panel-section-note">
-            Erros e erros graves em {mistakes.games} partidas analisadas.
-          </p>
-          <div className="outcome-group">
-            {mistakes.kinds.map(({ kind, count }) => (
-              <div key={kind} className="outcome-row quality-row">
-                <span>{mistakeLabel(kind)}</span>
-                <div className="outcome-track">
-                  <div
-                    style={{
-                      width: `${String((100 * count) / (mistakes.kinds[0]?.count ?? 1))}%`,
-                      background: 'var(--color-danger)',
-                    }}
-                  />
+        {mistakes.kinds.length > 0 ? (
+          <Panel title="Erros por tipo" icon="flag">
+            <p className="panel-section-note">
+              Erros e erros graves em {mistakes.games} partidas analisadas.
+            </p>
+            <div className="outcome-group">
+              {mistakes.kinds.map(({ kind, count }) => (
+                <div key={kind} className="outcome-row quality-row">
+                  <span>{mistakeLabel(kind)}</span>
+                  <div className="outcome-track">
+                    <div
+                      style={{
+                        width: `${String((100 * count) / (mistakes.kinds[0]?.count ?? 1))}%`,
+                        background: 'var(--color-danger)',
+                      }}
+                    />
+                  </div>
+                  <span className="outcome-count">{count}</span>
                 </div>
-                <span className="outcome-count">{count}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
+              ))}
+            </div>
+          </Panel>
+        ) : null}
+      </div>
 
-      <section className="profile-card">
-        <h3>Histórico</h3>
+      <Panel title="Histórico" icon="list">
         <GameList
           key={filter}
           games={shown}
@@ -148,7 +145,7 @@ export function PlayerStats({ games, viewerId, owner, onOpenGame }: PlayerStatsP
           owner={owner}
           onOpenGame={onOpenGame}
         />
-      </section>
+      </Panel>
     </>
   );
 }
