@@ -33,6 +33,15 @@ const PATHS = {
   plus: 'M12 5v14M5 12h14',
   undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3',
   flag: 'M5 21V4h13l-3 4 3 4H5',
+  flame: 'M12 3c1 3 6 5 6 11a6 6 0 01-12 0c0-3 2-4 2-7 2 1 3 2 3 4 2-2 2-5 1-8z',
+  timer: 'M12 7a7 7 0 100 14 7 7 0 000-14zM12 10v4l3 2M9 3h6M12 3v4',
+  pencil: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  logout: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',
+  palette:
+    'M12 3a9 9 0 100 18c2 0 1-3 2-4s5 1 7-3c1-6-4-11-9-11zM7.500 11h.01M10 7h.01M15 7h.01',
+  trend: 'M3 3v18h18M7 14l4-4 3 3 6-7',
+  warning: 'M12 3L2 21h20zM12 10v5M12 18h.01',
+  clock: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l4 2',
 } as const;
 
 export type IconName = keyof typeof PATHS;

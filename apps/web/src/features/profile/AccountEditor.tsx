@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react';
 
 import { ApiError, type AccountDto, type ApiClient } from '../../services/api.js';
+import { Icon } from '../ui/Icon.js';
 import { prepareAvatar } from './avatarImage.js';
 import { PasswordForm } from './PasswordForm.js';
 
@@ -88,8 +89,13 @@ export function AccountEditor({
   const full = account.importNames.length >= MAX_NAMES;
 
   return (
-    <details className="profile-card" open={account.displayName === null}>
-      <summary>Editar perfil ({account.email})</summary>
+    <details className="profile-edit" open={account.displayName === null}>
+      <summary>
+        <Icon name="pencil" />
+        Editar perfil
+        <Icon name="chevron" />
+      </summary>
+      <p className="panel-section-note">{account.email}</p>
 
       {account.displayName === null ? (
         <p className="engine-banner">

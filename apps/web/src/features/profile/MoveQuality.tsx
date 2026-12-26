@@ -25,29 +25,27 @@ export function MoveQuality({ totals }: { totals: MoveTotals }) {
             `${CLASSIFICATION_DISPLAY[key].label} ${perGame.format(counts[key] / games)}`,
         ).join(' · ')}
       </p>
-      <div className="outcome-group">
+      <ul className="bar-list">
         {rows.map((key) => (
-          <div key={key} className="outcome-row quality-row">
-            <span>
-              <span className={`class-badge class-badge-${key}`}>
-                <ClassificationIcon classification={key} />
-              </span>{' '}
-              {CLASSIFICATION_DISPLAY[key].label}
+          <li key={key} title={`${String(counts[key])} lances`}>
+            <span className={`class-badge class-badge-${key}`}>
+              <ClassificationIcon classification={key} />
             </span>
-            <div className="outcome-track">
-              <div
+            <span>{CLASSIFICATION_DISPLAY[key].label}</span>
+            <span className="bar-value">
+              {perGame.format((100 * counts[key]) / moves)}%
+            </span>
+            <span className="bar-track">
+              <span
                 style={{
                   width: `${String((100 * counts[key]) / moves)}%`,
                   background: `var(--class-${key})`,
                 }}
               />
-            </div>
-            <span className="outcome-count">
-              {counts[key]} ({perGame.format((100 * counts[key]) / moves)}%)
             </span>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </>
   );
 }
