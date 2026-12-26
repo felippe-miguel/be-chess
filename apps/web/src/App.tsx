@@ -308,8 +308,10 @@ export function App() {
 
   return (
     <ThemeContext.Provider value={{ ...appearance, change: changeAppearance }}>
-      <NavMenu current={route.name} />
-      {screen(account)}
+      <div className="app-shell">
+        <NavMenu route={route} account={account} />
+        <main className="app-content">{screen(account)}</main>
+      </div>
     </ThemeContext.Provider>
   );
 }
