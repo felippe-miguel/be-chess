@@ -12,3 +12,4 @@
 @import '../features/home/home.css' layer(ui);
 @import '../features/game/game.css' layer(ui);
 @import '../features/review/review.css' layer(ui);
+@import '../features/study/study.css' layer(ui);

@@ -1,13 +1,14 @@
 /** O que o menu mostra em cada rota (ADR-056). */
-import type { IconName } from '../ui/Icon.js';
 import type { Route } from './route.js';
 
 type RouteName = Route['name'];
 
+export type NavIcon = 'home' | 'play' | 'list' | 'book' | 'users';
+
 export interface NavItem {
   route: Route;
   label: string;
-  icon: IconName;
+  icon: NavIcon;
   /** Rotas que deixam este item marcado. */
   active: readonly RouteName[];
 }

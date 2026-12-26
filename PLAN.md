@@ -22,7 +22,8 @@ redesign. Cada etapa é um PR reversível; há revisão visual após as etapas 1
 - [ ] 5. Conferir na tela a análise em quatro abas
 - [ ] 6. Conferir na tela o jogo, o online e o novo jogo
 - [ ] 7. Conferir na tela partidas, perfil, jogadores e comparação
-- [ ] 8. Estudos, conta e convites. Pede referência de exercício. O tabuleiro do
+- [ ] 8. Conferir o índice de Estudos. Faltam lição, exercício, erros, conta e convite
+      (pedem referência). O tabuleiro do
       exercício ainda reserva largura de uma barra de vantagem que não tem
 - [ ] 9. Peças pixel art como opção
 - [ ] 10. Refinamento, acessibilidade e fim do `legacy.css`. Decidir se o menu fica

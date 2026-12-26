@@ -1,0 +1,213 @@
+/* Estudos */
+
+.study-hero {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 6rem;
+}
+
+.study-hero > .line-icon {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  color: var(--color-accent);
+}
+
+.study-hero h2 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.study-hero p {
+  color: var(--color-text-muted);
+}
+
+/* A Athena dorme sobre os cartoes de baixo. */
+.study-hero img {
+  align-self: flex-end;
+  width: min(18rem, 40%);
+  margin: 0 0 -1rem auto;
+}
+
+.study-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+/* Seus erros */
+
+.study-mistakes {
+  flex-direction: row;
+  align-items: center;
+  gap: 1rem;
+}
+
+.study-mistakes > img {
+  flex: none;
+  width: min(8.5rem, 35%);
+}
+
+.study-mistakes > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+button.study-primary {
+  padding: 0.65rem 2rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+button.study-primary:hover:not(:disabled) {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  filter: brightness(1.1);
+}
+
+/* Linhas clicaveis: recomendado e licoes da trilha. */
+
+button.study-suggestion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 3rem minmax(0, 10rem) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  background: var(--color-surface-raised);
+  border-color: transparent;
+  border-radius: var(--radius-md);
+}
+
+button.study-suggestion:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
+.study-suggestion .progress-bar > span,
+.study-track .progress-bar > span {
+  background: var(--color-success);
+}
+
+.study-badge {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--color-selected);
+  border-radius: var(--radius-md);
+}
+
+.study-badge img {
+  width: 2.25rem;
+  height: 2.25rem;
+  object-fit: contain;
+}
+
+.study-name {
+  min-width: 0;
+}
+
+.study-name small {
+  display: block;
+  color: var(--color-text-muted);
+}
+
+.study-percent {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Trilhas */
+
+.study-track header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.study-track header img {
+  flex: none;
+  width: 6rem;
+}
+
+.study-track header p {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.study-track ul {
+  margin: 0;
+  padding: 0 0.5rem;
+  list-style: none;
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-md);
+}
+
+.study-track li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.study-track li button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.6rem 0.25rem;
+  text-align: left;
+  background: transparent;
+  border: none;
+}
+
+.study-track li button:hover:not(:disabled) {
+  color: var(--color-accent);
+  background: transparent;
+}
+
+.study-track li img {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* Licao, exercicio e erros: o que ainda nao tem referencia. */
+
+.study-view p {
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .study-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .study-recommended {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 1100px) {
+  .study-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .study-hero img {
+    display: none;
+  }
+
+  button.study-suggestion {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .study-suggestion .progress-bar {
+    display: none;
+  }
+}
