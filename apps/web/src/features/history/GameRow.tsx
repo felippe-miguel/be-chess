@@ -11,6 +11,8 @@ import { describeGameSpeed, gameOrigin, playedAt } from './gameOrigin.js';
 import { Icon } from '../ui/Icon.js';
 import {
   bottomColor,
+  describeOpponent,
+  describeResult,
   formatPlayedAt,
   formatPlayedOn,
   gameBadge,
@@ -91,6 +93,43 @@ export function GameRow({
         </div>
         <div className="history-row-actions">{children}</div>
       </div>
+    </li>
+  );
+}
+
+/** A mesma partida numa linha so, para resumos: desfecho, adversario e precisao. */
+export function GameLine({ game, viewerId, owner, children }: GameRowProps) {
+  const known = bottomColor(game, viewerId, owner.importNames);
+  const badge = gameBadge(game, known);
+  const opponent =
+    known === null
+      ? describeOpponent(game)
+      : gameSide(game, known === 'w' ? 'b' : 'w', null).name;
+  const accuracy = known === 'b' ? game.accuracy?.black : game.accuracy?.white;
+  const date = playedAt(game);
+
+  return (
+    <li className="history-row game-line">
+      <span>
+        {badge === null ? null : (
+          <span className={`history-row-badge history-row-badge-${badge.tone}`}>
+            {badge.label}
+          </span>
+        )}
+      </span>
+      <span className="game-line-main">
+        <span className="game-row-name">{opponent}</span>
+        <small title={formatPlayedAt(date)}>
+          {describeGameSpeed(game)} · {formatPlayedOn(date)}
+          {badge === null ? ` · ${describeResult(game)}` : ''}
+        </small>
+      </span>
+      <span className="game-row-accuracy" title="Sua precisão na partida">
+        {known === null || accuracy === undefined
+          ? ''
+          : `${String(Math.round(accuracy))}%`}
+      </span>
+      {children}
     </li>
   );
 }

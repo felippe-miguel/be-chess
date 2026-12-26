@@ -709,24 +709,7 @@ h3 {
   padding: 0.5rem;
 }
 
-/* Inicio: dois blocos por linha quando cabem. */
-
-.home-view {
-  max-width: 1100px;
-}
-
-.home-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  gap: 1rem;
-  align-items: start;
-}
-
 /* A linha toda: a lista de partidas fica do tamanho da aba "Partidas". */
-.home-grid-wide {
-  grid-column: 1 / -1;
-}
-
 .button-link.button-link-primary {
   background: var(--color-primary);
   border-color: var(--color-primary);
@@ -736,10 +719,6 @@ h3 {
 
 .button-link.button-link-primary:hover {
   filter: brightness(1.1);
-}
-
-.study-item.button-link small {
-  margin-top: 0.15rem;
 }
 
 /* Historico de partidas */

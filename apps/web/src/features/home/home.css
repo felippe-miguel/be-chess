@@ -1,0 +1,212 @@
+/* Inicio */
+
+.home-view {
+  max-width: 80rem;
+}
+
+.home-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.25rem;
+}
+
+.home-hero > .profile-avatar {
+  width: 5rem;
+  height: 5rem;
+  font-size: 2.2rem;
+  border-radius: var(--radius-lg);
+}
+
+.home-hello {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.home-hello h2 {
+  margin: 0;
+  font-size: 1.8rem;
+  overflow-wrap: anywhere;
+}
+
+.home-hello p {
+  margin: 0.15rem 0;
+  color: var(--color-text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.home-hello a {
+  font-size: 0.85rem;
+}
+
+.home-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2.5rem;
+  margin: 0;
+}
+
+.home-highlights dt {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.home-highlights dd {
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-highlights dd.home-note {
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.home-note {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.home-note.home-up {
+  color: var(--color-success);
+}
+
+.home-note.home-down {
+  color: var(--color-danger);
+}
+
+.home-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+}
+
+.home-actions .button-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3.25rem;
+  font-weight: 600;
+  border-radius: var(--radius-md);
+}
+
+.home-actions .button-link:hover {
+  border-color: var(--color-border-strong);
+  filter: brightness(1.1);
+}
+
+.home-actions .button-link-primary,
+.home-actions .button-link-primary:hover {
+  border-color: var(--color-primary);
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.home-featured {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.home-mini-board {
+  flex: none;
+  width: min(11rem, 45%);
+}
+
+.home-featured-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+button.home-continue {
+  margin-top: 0.35rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+button.home-continue:hover:not(:disabled) {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  filter: brightness(1.1);
+}
+
+.home-lesson {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  color: var(--color-text);
+  text-decoration: none;
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-md);
+}
+
+.home-lesson:hover {
+  background: var(--color-surface-hover);
+}
+
+.home-lesson small {
+  color: var(--color-text-muted);
+}
+
+.home-track {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem 0.75rem;
+}
+
+.home-track .progress-bar {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 640px) {
+  .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-grid-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Partida numa linha (`GameLine`). */
+.profile-card .game-line {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto auto;
+  padding: 0.5rem 0.75rem;
+}
+
+.game-line-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.game-line-main small {
+  color: var(--color-text-muted);
+}
+
+/* Tres colunas: as trilhas ficam ao lado do treino, e a lista ocupa duas. */
+@media (min-width: 1200px) {
+  .home-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .home-grid-wide {
+    grid-column: span 2;
+  }
+}

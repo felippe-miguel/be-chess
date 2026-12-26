@@ -142,3 +142,36 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* Titulo de painel */
+
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.panel-head .line-icon {
+  color: var(--color-accent);
+}
+
+.panel-head a {
+  margin-left: auto;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.progress-bar {
+  display: block;
+  height: 0.5rem;
+  overflow: hidden;
+  background: var(--color-surface-hover);
+  border-radius: 999px;
+}
+
+.progress-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--color-progress);
+}

@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import type { GameDto, PlayerDto } from '../../services/api.js';
+import { toProgress } from '../study/progress.js';
+import type { PuzzleSet } from '../study/puzzles.js';
 import {
+  describeChange,
   describeSuggestion,
   finishedGames,
+  mainRating,
   ongoingGames,
+  ratingChange,
+  solvedCount,
   suggestOpponents,
+  trackProgress,
 } from './home.js';
 
 const WHITE_TO_MOVE = 'x w - - 0 1';
@@ -112,5 +119,92 @@ describe('suggestOpponents', () => {
       'Rating 1700',
       'Sem rating',
     ]);
+  });
+});
+
+describe('mainRating', () => {
+  it('takes the speed with the most rated games', () => {
+    const me = {
+      ratings: {
+        bullet: { rating: 1800, games: 1 },
+        blitz: { rating: 1500, games: 9 },
+        rapid: null,
+      },
+    } as PlayerDto;
+    expect(mainRating(me)).toEqual({ speed: 'blitz', rating: 1500 });
+    expect(mainRating(player('unrated', null))).toBeNull();
+  });
+});
+
+describe('ratingChange', () => {
+  const now = Date.parse('2026-03-01T00:00:00.000Z');
+  const point = (speed: 'blitz' | 'rapid', delta: number, at: string) => ({
+    gameId: at,
+    speed,
+    rating: 1500,
+    delta,
+    at,
+  });
+
+  it('adds up the last 30 days of one speed', () => {
+    const history = [
+      point('blitz', 40, '2026-01-01T00:00:00.000Z'),
+      point('blitz', 12, '2026-02-10T00:00:00.000Z'),
+      point('blitz', -4, '2026-02-20T00:00:00.000Z'),
+      point('rapid', 30, '2026-02-20T00:00:00.000Z'),
+    ];
+    expect(ratingChange(history, 'blitz', now)).toBe(8);
+    expect(ratingChange([], 'blitz', now)).toBeNull();
+    expect([8, 0, -3, null].map(describeChange)).toEqual([
+      '+8 em 30 dias',
+      '0 em 30 dias',
+      '-3 em 30 dias',
+      'Sem partidas nos últimos 30 dias',
+    ]);
+  });
+});
+
+describe('study progress', () => {
+  const exercise = (itemId: string) => ({
+    itemId,
+    fen: 'x',
+    setup: [],
+    solution: [],
+    alternatives: [],
+  });
+  const puzzles: PuzzleSet = new Map([
+    ['a', [exercise('puzzle:1'), exercise('puzzle:2')]],
+    ['b', [exercise('puzzle:3')]],
+  ]);
+  const item = (itemId: string, solvedAt: string | null) => ({
+    itemId,
+    attempts: 1,
+    solvedAt,
+    lastAttemptAt: '2026-01-01T00:00:00.000Z',
+  });
+  const progress = toProgress([
+    item('puzzle:1', '2026-01-01T00:00:00.000Z'),
+    item('puzzle:3', null),
+    item('mistake:g:4', '2026-01-01T00:00:00.000Z'),
+  ]);
+
+  it('counts solved exercises per track', () => {
+    expect(
+      trackProgress(
+        [
+          { id: 'a', track: 'mates' },
+          { id: 'b', track: 'endgames' },
+        ],
+        puzzles,
+        progress,
+      ),
+    ).toEqual([
+      { track: 'mates', solved: 1, total: 2 },
+      { track: 'endgames', solved: 0, total: 1 },
+    ]);
+  });
+
+  it('counts own mistakes among the solved exercises', () => {
+    expect(solvedCount(progress)).toBe(2);
   });
 });

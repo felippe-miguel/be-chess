@@ -6,3 +6,4 @@
 @import './legacy.css' layer(legacy);
 @import '../features/ui/ui.css' layer(ui);
 @import '../features/navigation/navigation.css' layer(ui);
+@import '../features/home/home.css' layer(ui);

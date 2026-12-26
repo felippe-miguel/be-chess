@@ -1,13 +1,16 @@
 /** Tela inicial (`#/`): o que continuar, com quem jogar e o que treinar. */
 import { useEffect, useState } from 'react';
 
-import type { AccountDto, ApiClient, GameDto, PlayerDto } from '../../services/api.js';
-import { GameRow } from '../history/GameRow.js';
-import { IconButton } from '../ui/Icon.js';
-import { StatTiles } from '../ui/StatTiles.js';
+import type {
+  AccountDto,
+  ApiClient,
+  GameDto,
+  PlayerDetailsDto,
+  PlayerDto,
+} from '../../services/api.js';
+import { GameLine } from '../history/GameRow.js';
 import { describeOpponent, formatPlayedAt } from '../history/historyRows.js';
 import { routeToHash } from '../navigation/route.js';
-import { Avatar } from '../ui/Avatar.js';
 import { loadAllPages } from '../profile/loadGames.js';
 import { percent } from '../profile/PlayerStats.js';
 import { SPEEDS } from '../profile/RatingSection.js';
@@ -17,17 +20,32 @@ import {
   computeStats,
   scorePercent,
 } from '../stats/stats.js';
-import { LESSONS, MISTAKES_ITEM } from '../study/lessons.js';
+import { LESSONS, MISTAKES_ITEM, TRACK_LABELS } from '../study/lessons.js';
+import { toProgress, type StudyProgress } from '../study/progress.js';
+import { fetchPuzzles, type PuzzleSet } from '../study/puzzles.js';
 import { recommendLessons } from '../study/recommend.js';
+import { Avatar } from '../ui/Avatar.js';
+import { Icon, IconButton } from '../ui/Icon.js';
+import { Panel } from '../ui/Panel.js';
+import { ProgressBar } from '../ui/ProgressBar.js';
+import { StatTiles, type Stat } from '../ui/StatTiles.js';
 import {
+  describeChange,
   describeOngoing,
   describeSuggestion,
   finishedGames,
+  lessonsProgress,
+  mainRating,
   ongoingGames,
+  ratingChange,
+  solvedCount,
   suggestOpponents,
+  trackProgress,
+  type OngoingGame,
 } from './home.js';
+import { MiniBoard } from './MiniBoard.js';
 
-const ONGOING = 5;
+const ONGOING = 4;
 const RECENT = 5;
 const OPPONENTS = 4;
 const LESSON_COUNT = 2;
@@ -44,8 +62,11 @@ interface HomeViewProps {
 
 interface HomeData {
   games: readonly GameDto[];
-  me: PlayerDto | null;
+  me: PlayerDetailsDto | null;
   players: readonly PlayerDto[];
+  /** `null` quando o progresso ou os exercicios nao carregaram. */
+  progress: StudyProgress | null;
+  puzzles: PuzzleSet | null;
 }
 
 export function HomeView({ client, account, onOpenGame }: HomeViewProps) {
@@ -57,12 +78,14 @@ export function HomeView({ client, account, onOpenGame }: HomeViewProps) {
     Promise.all([
       loadAllPages((page) => client.listGames(page)),
       client.findPlayer(account.id),
-      // Sem as sugestoes o resto da tela continua util.
+      // Sem as sugestoes e o progresso o resto da tela continua util.
       client.searchPlayers('', PLAYER_POOL).catch(() => []),
+      client.listStudyItems().then(toProgress, () => null),
+      fetchPuzzles(),
     ]).then(
-      ([games, details, players]) => {
+      ([games, me, players, progress, puzzles]) => {
         if (active) {
-          setData({ games, me: details?.player ?? null, players });
+          setData({ games, me, players, progress, puzzles });
         }
       },
       () => {
@@ -78,31 +101,33 @@ export function HomeView({ client, account, onOpenGame }: HomeViewProps) {
 
   return (
     <div className="history-view home-view">
-      <section className="profile-card profile-user">
+      <header className="home-hero">
         <Avatar name={account.name} avatarUrl={account.avatarUrl} />
-        <div>
-          <strong>{account.name}</strong>
-          {account.bio === null ? null : <p className="profile-bio">{account.bio}</p>}
+        <div className="home-hello">
+          <h2>Olá, {account.name}!</h2>
+          <p>{account.bio ?? 'Continue sua jornada no xadrez.'}</p>
+          <a href={routeToHash({ name: 'profile' })}>Ver perfil</a>
         </div>
-        <a className="button-link" href={routeToHash({ name: 'profile' })}>
-          Ver perfil
-        </a>
-      </section>
+        {data === null ? null : <Highlights data={data} />}
+      </header>
 
-      <div className="choice-row">
+      <div className="home-actions">
         <a
           className="button-link button-link-primary"
           href={routeToHash({ name: 'newGame', invite: false })}
         >
+          <Icon name="play" />
           Nova partida
         </a>
         <a className="button-link" href={routeToHash({ name: 'newGame', invite: true })}>
+          <Icon name="users" />
           Convidar jogador
         </a>
         <a
           className="button-link"
           href={routeToHash({ name: 'study', item: MISTAKES_ITEM })}
         >
+          <Icon name="target" />
           Treinar com meus erros
         </a>
       </div>
@@ -118,6 +143,41 @@ export function HomeView({ client, account, onOpenGame }: HomeViewProps) {
   );
 }
 
+/** Rating do ritmo mais jogado e exercicios resolvidos. */
+function Highlights({ data }: { data: HomeData }) {
+  const { me, progress } = data;
+  const main = me === null ? null : mainRating(me.player);
+  const change =
+    me === null || main === null
+      ? null
+      : ratingChange(me.ratingHistory, main.speed, Date.now());
+  const speed = SPEEDS.find((entry) => entry.id === main?.speed);
+
+  return (
+    <dl className="home-highlights">
+      <div>
+        <dt>{speed === undefined ? 'Rating' : `Rating ${speed.label}`}</dt>
+        <dd>{main?.rating ?? '—'}</dd>
+        <dd
+          className={
+            change === null || change === 0
+              ? 'home-note'
+              : change > 0
+                ? 'home-note home-up'
+                : 'home-note home-down'
+          }
+        >
+          {main === null ? 'Jogue online para ter rating' : describeChange(change)}
+        </dd>
+      </div>
+      <div>
+        <dt>Exercícios resolvidos</dt>
+        <dd>{progress === null ? '—' : solvedCount(progress)}</dd>
+      </div>
+    </dl>
+  );
+}
+
 interface HomeSummaryProps {
   data: HomeData;
   account: AccountDto;
@@ -125,23 +185,27 @@ interface HomeSummaryProps {
 }
 
 function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
-  const { games, me, players } = data;
+  const { games, me, players, progress, puzzles } = data;
   const { importNames } = account;
   const ongoing = ongoingGames(games);
+  const [featured, ...others] = ongoing.slice(0, ONGOING);
   const finished = finishedGames(games);
   const accuracy = averageOf(
     accuracyHistory(finished, importNames).map((point) => point.accuracy),
   );
   const opponents =
-    me === null ? [] : suggestOpponents(me, players, games).slice(0, OPPONENTS);
+    me === null ? [] : suggestOpponents(me.player, players, games).slice(0, OPPONENTS);
   // Na ordem da API, para recomendar o mesmo que a ala de estudos.
   const lessons = recommendLessons(
     games.filter((game) => game.status === 'finished').slice(0, STUDY_GAMES),
     importNames,
     LESSONS,
   ).lessons.slice(0, LESSON_COUNT);
+  const study = puzzles === null || progress === null ? null : { puzzles, progress };
+  const main = me === null ? null : mainRating(me.player);
 
-  const tiles = [
+  // O ritmo principal ja esta no topo; os outros ratings ficam aqui.
+  const stats: Stat[] = [
     { label: 'Partidas', value: String(finished.length) },
     {
       label: 'Aproveitamento',
@@ -149,7 +213,7 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
     },
     { label: 'Precisão média', value: percent(accuracy) },
     ...SPEEDS.flatMap(({ id, label }) => {
-      const rating = me?.ratings[id] ?? null;
+      const rating = id === main?.speed ? null : (me?.player.ratings[id] ?? null);
       return rating === null
         ? []
         : [{ label: `Rating ${label}`, value: String(rating.rating) }];
@@ -158,78 +222,130 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
 
   return (
     <>
-      <StatTiles stats={tiles} />
+      <StatTiles stats={stats} />
 
       <div className="home-grid">
-        <section className="profile-card">
-          <h3>Em andamento</h3>
-          {ongoing.length === 0 ? (
+        <Panel title="Em andamento" icon="play">
+          {featured === undefined ? (
             <p className="panel-section-note">Nenhuma partida em andamento.</p>
           ) : (
+            <Featured entry={featured} onOpenGame={onOpenGame} />
+          )}
+          {others.length === 0 ? null : (
             <ul className="history-list">
-              {ongoing.slice(0, ONGOING).map((entry) => (
-                <li
-                  key={entry.game.id}
-                  className={
-                    entry.state === 'my-turn'
-                      ? 'history-row history-row-active'
-                      : 'history-row'
-                  }
-                >
+              {others.map((entry) => (
+                <li key={entry.game.id} className="history-row">
                   <div className="history-row-info">
                     <span>{describeOpponent(entry.game)}</span>
-                    <span className="history-row-date">
-                      {describeOngoing(entry)} · {formatPlayedAt(entry.game.updatedAt)}
-                    </span>
+                    <span className="history-row-date">{describeOngoing(entry)}</span>
                   </div>
-                  <button type="button" onClick={() => onOpenGame(entry.game.id)}>
-                    Continuar
-                  </button>
+                  <IconButton
+                    icon="play"
+                    label="Continuar"
+                    onClick={() => onOpenGame(entry.game.id)}
+                  />
                 </li>
               ))}
             </ul>
           )}
-        </section>
+        </Panel>
 
-        <section className="profile-card">
-          <h3>Próximo treino</h3>
-          {lessons.map(({ lesson, reason }) => (
-            <a
-              key={lesson.id}
-              className="button-link study-item"
-              href={routeToHash({ name: 'study', item: lesson.id })}
-            >
-              <span>
-                {lesson.title}
+        <Panel
+          title="Próximo treino"
+          icon="target"
+          action={{
+            label: 'Todos os estudos',
+            href: routeToHash({ name: 'study', item: null }),
+          }}
+        >
+          {lessons.map(({ lesson, reason }) => {
+            const done =
+              study === null
+                ? null
+                : lessonsProgress([lesson], study.puzzles, study.progress);
+            return (
+              <a
+                key={lesson.id}
+                className="home-lesson"
+                href={routeToHash({ name: 'study', item: lesson.id })}
+              >
+                <strong>{lesson.title}</strong>
                 {reason === null ? null : <small>{reason}</small>}
-              </span>
-            </a>
-          ))}
-          <a href={routeToHash({ name: 'study', item: null })}>Todos os estudos</a>
-        </section>
+                {done === null ? null : (
+                  <>
+                    <ProgressBar
+                      value={done.solved}
+                      max={done.total}
+                      label={`Exercícios de ${lesson.title}`}
+                    />
+                    <small>
+                      {done.solved} de {done.total} exercícios
+                    </small>
+                  </>
+                )}
+              </a>
+            );
+          })}
+        </Panel>
 
-        <section className="profile-card home-grid-wide">
-          <h3>Últimas partidas</h3>
+        <Panel
+          title="Trilhas de estudo"
+          icon="book"
+          action={{
+            label: 'Ver trilhas',
+            href: routeToHash({ name: 'study', item: null }),
+          }}
+        >
+          {study === null ? (
+            <p className="panel-section-note">
+              Não foi possível carregar o seu progresso.
+            </p>
+          ) : (
+            trackProgress(LESSONS, study.puzzles, study.progress).map(
+              ({ track, solved, total }) => (
+                <div key={track} className="home-track">
+                  <span>{TRACK_LABELS[track]}</span>
+                  <span className="home-note">
+                    {solved} de {total}
+                  </span>
+                  <ProgressBar value={solved} max={total} label={TRACK_LABELS[track]} />
+                </div>
+              ),
+            )
+          )}
+        </Panel>
+
+        <Panel
+          title="Últimas partidas"
+          icon="list"
+          className="home-grid-wide"
+          action={{ label: 'Todas as partidas', href: routeToHash({ name: 'history' }) }}
+        >
           {finished.length === 0 ? (
             <p className="panel-section-note">Nenhuma partida terminada ainda.</p>
           ) : (
             <ul className="history-list">
               {finished.slice(0, RECENT).map((game) => (
-                <GameRow key={game.id} game={game} viewerId={account.id} owner={account}>
+                <GameLine key={game.id} game={game} viewerId={account.id} owner={account}>
                   <IconButton
                     icon="eye"
                     label="Abrir"
                     onClick={() => onOpenGame(game.id)}
                   />
-                </GameRow>
+                </GameLine>
               ))}
             </ul>
           )}
-          <a href={routeToHash({ name: 'history' })}>Todas as partidas</a>
-        </section>
+        </Panel>
 
-        <section className="profile-card home-grid-wide">
-          <h3>Com quem jogar</h3>
+        <Panel
+          title="Com quem jogar"
+          icon="users"
+          action={{
+            label: 'Todos os jogadores',
+            href: routeToHash({ name: 'players' }),
+          }}
+        >
           {opponents.length === 0 ? (
             <p className="panel-section-note">Nenhum outro jogador por aqui ainda.</p>
           ) : (
@@ -248,11 +364,13 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
                         name={suggestion.player.name}
                         avatarUrl={suggestion.player.avatarUrl}
                       />
-                      {suggestion.player.name}
+                      <span>
+                        {suggestion.player.name}
+                        <small className="home-note">
+                          {describeSuggestion(suggestion)}
+                        </small>
+                      </span>
                     </a>
-                    <span className="history-row-date">
-                      {describeSuggestion(suggestion)}
-                    </span>
                     <a
                       className="button-link"
                       href={routeToHash({ name: 'newGame', invite: true })}
@@ -264,9 +382,38 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
               </ul>
             </>
           )}
-          <a href={routeToHash({ name: 'players' })}>Todos os jogadores</a>
-        </section>
+        </Panel>
       </div>
     </>
+  );
+}
+
+/** A partida que mais pede atencao, com a posicao a vista. */
+function Featured({
+  entry,
+  onOpenGame,
+}: {
+  entry: OngoingGame;
+  onOpenGame(id: string): void;
+}) {
+  const { game, state } = entry;
+  return (
+    <div className="home-featured">
+      <MiniBoard fen={game.currentFen} color={game.playerColor ?? 'w'} />
+      <div className="home-featured-info">
+        <strong>{describeOpponent(game)}</strong>
+        <span className={state === 'my-turn' ? 'home-note home-up' : 'home-note'}>
+          {describeOngoing(entry)}
+        </span>
+        <span className="home-note">{formatPlayedAt(game.updatedAt)}</span>
+        <button
+          type="button"
+          className="home-continue"
+          onClick={() => onOpenGame(game.id)}
+        >
+          Continuar
+        </button>
+      </div>
+    </div>
   );
 }
