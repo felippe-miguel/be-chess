@@ -45,17 +45,27 @@
 
 .nav-brand {
   display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0 0.5rem 0.5rem;
-  font-size: 1.15rem;
-  font-weight: 700;
+  justify-content: center;
+  padding-bottom: 0.5rem;
 }
 
-.nav-brand img {
-  width: 2rem;
-  height: 2rem;
-  image-rendering: pixelated;
+.nav-logo {
+  width: 100%;
+  max-width: 11rem;
+}
+
+.nav-mark {
+  display: none;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.nav-rail:not(.nav-open) .nav-mark {
+  display: block;
+}
+
+.nav-rail:not(.nav-open) .nav-logo {
+  display: none;
 }
 
 .nav-toggle {
@@ -126,13 +136,13 @@
   text-overflow: ellipsis;
 }
 
-/* Castelo no pe da lateral, so quando ha altura sobrando. */
+/* Castelo no pe da lateral e do trilho, so quando ha altura sobrando. */
 .nav-art {
   display: none;
 }
 
 @media (min-width: 901px) and (min-height: 700px) {
-  .nav-full .nav-art {
+  .nav .nav-art {
     display: block;
     flex: none;
     height: 17rem;
@@ -141,7 +151,7 @@
     mask-image: linear-gradient(transparent, black 30%, black 85%, transparent);
   }
 
-  .nav-full .nav-art + .nav-account {
+  .nav .nav-art + .nav-account {
     margin-top: 0;
   }
 }

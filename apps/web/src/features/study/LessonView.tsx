@@ -1,7 +1,7 @@
 /** Uma licao: texto, exemplos no tabuleiro e os exercicios. */
 import { useEffect, useState } from 'react';
 
-import { parseUci } from '@chesslab/chess-core';
+import { parseUci } from '@bechess/chess-core';
 
 import { BoardPanel } from '../game/BoardPanel.js';
 import { useChessGame } from '../game/useChessGame.js';

@@ -22,13 +22,13 @@ COPY packages/chess-core/package.json packages/chess-core/package.json
 COPY packages/chess-engine/package.json packages/chess-engine/package.json
 COPY packages/game-domain/package.json packages/game-domain/package.json
 COPY packages/database/package.json packages/database/package.json
-RUN corepack pnpm install --frozen-lockfile --filter @chesslab/web...
+RUN corepack pnpm install --frozen-lockfile --filter @bechess/web...
 
 FROM deps AS builder
 COPY apps/web apps/web
 COPY packages/chess-core packages/chess-core
 COPY packages/chess-engine packages/chess-engine
-RUN corepack pnpm --filter @chesslab/web build
+RUN corepack pnpm --filter @bechess/web build
 
 # `vite.config.ts` only configures a dev-server proxy (`server.proxy`),
 # which Vite applies exclusively to `vite dev`. It has no effect on the

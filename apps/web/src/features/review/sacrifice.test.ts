@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Fen } from '@chesslab/chess-core';
+import type { Fen } from '@bechess/chess-core';
 
 import { materialBalanceCp, materialCp } from './sacrifice.js';
 

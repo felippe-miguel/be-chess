@@ -1,6 +1,8 @@
 /** Tela inicial (`#/`): o que continuar, com quem jogar e o que treinar. */
 import { useEffect, useState } from 'react';
 
+import sleeping from '../../assets/athena-sleeping.png';
+import logo from '../../assets/logo.png';
 import type {
   AccountDto,
   ApiClient,
@@ -108,8 +110,7 @@ export function HomeView({ client, account, onOpenGame }: HomeViewProps) {
     <div className="history-view home-view">
       {/* No celular o menu nao tem marca: ela fica aqui. */}
       <div className="home-brand">
-        <img src="/favicon.svg" alt="" />
-        ChessLab
+        <img src={logo} alt="BeChess" />
       </div>
 
       <div className="home-top">
@@ -245,7 +246,10 @@ function HomeSummary({ data, account, onOpenGame }: HomeSummaryProps) {
       <div className="home-grid">
         <Panel title="Em andamento" icon="play">
           {featured === undefined ? (
-            <p className="panel-section-note">Nenhuma partida em andamento.</p>
+            <div className="home-empty">
+              <img src={sleeping} alt="" />
+              <p className="panel-section-note">Nenhuma partida em andamento.</p>
+            </div>
           ) : (
             <Featured entry={featured} onOpenGame={onOpenGame} />
           )}

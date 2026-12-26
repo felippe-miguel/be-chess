@@ -4,12 +4,12 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 
-import type { Account, AccountRepository } from '@chesslab/database';
+import type { Account, AccountRepository } from '@bechess/database';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import { HttpError } from '../http-error.js';
 
-const COOKIE_NAME = 'chesslab_session';
+const COOKIE_NAME = 'bechess_session';
 const TTL_SECONDS = 30 * 24 * 60 * 60;
 
 /** SHA-256 de um segredo aleatorio: token de sessao e codigo de convite. */

@@ -2,7 +2,7 @@
  * O que a coluna de review mostra enquanto se explora uma linha alternativa:
  * a linha jogada e os melhores lances da posicao. Sem classificacao (ADR-038).
  */
-import type { Uci } from '@chesslab/chess-core';
+import type { Uci } from '@bechess/chess-core';
 
 import { formatLine, withFigurines } from './candidates.js';
 import { CandidateMoves } from './ReviewPanel.js';

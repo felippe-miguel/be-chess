@@ -4,7 +4,7 @@
  *
  * Puro e testavel em Node (ADR-008).
  */
-import type { Color, Fen } from '@chesslab/chess-core';
+import type { Color, Fen } from '@bechess/chess-core';
 
 /**
  * Valor das pecas em centipeoes. Os valores de sempre — o que se mede aqui e

@@ -2,7 +2,7 @@
  * Unico lugar que converte registros em DTOs de resposta. O DTO depende de quem
  * pede: cor, nomes dos jogadores e codigo de convite (ADR-052).
  */
-import type { AccountProfile, GameRepository, PlayerProfile } from '@chesslab/database';
+import type { AccountProfile, GameRepository, PlayerProfile } from '@bechess/database';
 import {
   noRatings,
   oppositeColor,
@@ -12,8 +12,8 @@ import {
   type MoveRecord,
   type PlayerId,
   type SpeedRatings,
-} from '@chesslab/game-domain';
-import type { Color } from '@chesslab/chess-core';
+} from '@bechess/game-domain';
+import type { Color } from '@bechess/chess-core';
 
 export interface PlayerRef {
   id: PlayerId;

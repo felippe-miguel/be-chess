@@ -1,5 +1,5 @@
 /** As licoes fixas. Os exercicios vem de `public/puzzles.json` (ver o gerador). */
-import type { Fen, Uci } from '@chesslab/chess-core';
+import type { Fen, Uci } from '@bechess/chess-core';
 
 import type { MistakeKind } from '../review/mistakeKinds.js';
 

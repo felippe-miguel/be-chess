@@ -3,7 +3,7 @@
  * terminada, e um aviso claro quando o usuario esta navegando pelo historico
  * em modo somente-leitura.
  */
-import type { GameStateSnapshot } from '@chesslab/chess-core';
+import type { GameStateSnapshot } from '@bechess/chess-core';
 
 import { describeOutcome } from './moveResolution.js';
 

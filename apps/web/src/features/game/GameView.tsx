@@ -14,10 +14,10 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { chessRules } from '@chesslab/chess-core';
-import type { Color, Fen, Uci } from '@chesslab/chess-core';
-import { findLevel, STRENGTH_LEVELS } from '@chesslab/chess-engine';
-import type { StrengthLevel } from '@chesslab/chess-engine';
+import { chessRules } from '@bechess/chess-core';
+import type { Color, Fen, Uci } from '@bechess/chess-core';
+import { findLevel, STRENGTH_LEVELS } from '@bechess/chess-engine';
+import type { StrengthLevel } from '@bechess/chess-engine';
 
 import {
   ApiError,

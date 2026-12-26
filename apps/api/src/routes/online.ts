@@ -12,7 +12,7 @@ import {
   type GameRecord,
   type GameStateFields,
   type PlayerId,
-} from '@chesslab/game-domain';
+} from '@bechess/game-domain';
 
 import {
   gameAccess,

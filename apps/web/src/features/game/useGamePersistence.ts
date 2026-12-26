@@ -10,7 +10,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import type { Fen } from '@chesslab/chess-core';
+import type { Fen } from '@bechess/chess-core';
 
 import {
   ApiError,

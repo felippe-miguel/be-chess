@@ -9,7 +9,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import type { Color, Fen } from '@chesslab/chess-core';
+import type { Color, Fen } from '@bechess/chess-core';
 import type {
   ClockState,
   GameId,
@@ -20,8 +20,8 @@ import type {
   MoveRecord,
   PlayerId,
   RatedGame,
-} from '@chesslab/game-domain';
-import { oppositeColor, publicName } from '@chesslab/game-domain';
+} from '@bechess/game-domain';
+import { oppositeColor, publicName } from '@bechess/game-domain';
 
 import type {
   Account,

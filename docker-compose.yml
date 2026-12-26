@@ -1,4 +1,4 @@
-# be-chess (ChessLab) — base do compose.
+# BeChess (be-chess) — base do compose.
 #
 # Este arquivo sozinho NAO publica porta nenhuma e nao fala com proxy nenhum:
 # quem publica as portas no host e o docker-compose.override.yml, carregado

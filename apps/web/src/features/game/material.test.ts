@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { STARTING_FEN } from '@chesslab/chess-core';
+import { STARTING_FEN } from '@bechess/chess-core';
 
 import { clockAtPly, materialSummary } from './material.js';
 

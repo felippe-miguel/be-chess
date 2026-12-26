@@ -8,8 +8,8 @@ import { useMemo } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Chessboard } from 'react-chessboard';
 
-import { chessRules } from '@chesslab/chess-core';
-import type { Color, Piece, Square } from '@chesslab/chess-core';
+import { chessRules } from '@bechess/chess-core';
+import type { Color, Piece, Square } from '@bechess/chess-core';
 
 import { CLASSIFICATION_DISPLAY } from '../review/classification.js';
 import { ClassificationIcon } from '../review/ClassificationIcon.js';

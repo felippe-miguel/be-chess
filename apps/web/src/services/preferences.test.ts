@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { STRENGTH_LEVELS } from '@chesslab/chess-engine';
+import { STRENGTH_LEVELS } from '@bechess/chess-engine';
 
 import { createMemoryStorage } from './storage.js';
 import {

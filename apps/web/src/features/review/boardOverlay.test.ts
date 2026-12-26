@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Fen, Uci } from '@chesslab/chess-core';
+import type { Fen, Uci } from '@bechess/chess-core';
 
 import { boardOverlay } from './boardOverlay.js';
 import type { MoveReview, PositionAnalysis } from './reviewModel.js';

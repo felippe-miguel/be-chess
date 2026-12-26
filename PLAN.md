@@ -1,4 +1,4 @@
-# ChessLab — Plano
+# BeChess — Plano
 
 **Atualizado em:** 2026-12-26
 

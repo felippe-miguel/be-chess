@@ -148,6 +148,16 @@
   gap: 1rem;
 }
 
+.home-empty {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.home-empty img {
+  width: 6rem;
+}
+
 .home-mini-board {
   flex: none;
   width: min(11rem, 45%);
@@ -299,17 +309,11 @@ button.home-continue:hover:not(:disabled) {
 /* Celular: a marca no alto, o castelo atras da saudacao e o rating em cartao. */
 @media (max-width: 900px) {
   .home-brand {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 1.4rem;
-    font-weight: 700;
+    display: block;
   }
 
   .home-brand img {
-    width: 2rem;
-    height: 2rem;
-    image-rendering: pixelated;
+    width: 9rem;
   }
 
   .home-top::before {

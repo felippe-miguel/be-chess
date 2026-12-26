@@ -1,6 +1,6 @@
 /**
  * Endpoints de partida (M3, fatia 4). Toda validacao de xadrez — FEN, lance
- * legal, PGN — passa por `@chesslab/game-domain`; esta rota so faz HTTP:
+ * legal, PGN — passa por `@bechess/game-domain`; esta rota so faz HTTP:
  * valida o formato de entrada com zod, traduz `DomainError` para o envelope
  * de erro e monta os DTOs de resposta a partir dos `GameRecord`/`MoveRecord`
  * que o repositorio devolve.
@@ -16,7 +16,7 @@ import {
   prepareGame,
   resignGame,
   truncateMoves,
-} from '@chesslab/game-domain';
+} from '@bechess/game-domain';
 import {
   gameAccess,
   throwDomainError,

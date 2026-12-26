@@ -1,4 +1,4 @@
-# ChessLab (be-chess)
+# BeChess
 
 Plataforma de xadrez com foco em **análise de partidas, aprendizado e evolução do jogador**.
 
@@ -47,7 +47,7 @@ indicativo de "API: conectada/offline" no rodapé). Para rodar apenas o
 front-end:
 
 ```bash
-corepack pnpm --filter @chesslab/web dev
+corepack pnpm --filter @bechess/web dev
 ```
 
 ### Scripts
@@ -59,8 +59,8 @@ corepack pnpm --filter @chesslab/web dev
 | `pnpm typecheck`                    | `tsc --noEmit` em todo o projeto                |
 | `pnpm lint`                         | ESLint em todo o projeto                        |
 | `pnpm format` / `pnpm format:check` | Prettier (escreve / só verifica)                |
-| `pnpm --filter @chesslab/web build` | Build de produção do front-end (Vite)           |
-| `pnpm --filter @chesslab/api build` | Bundle de produção da API (esbuild)             |
+| `pnpm --filter @bechess/web build`  | Build de produção do front-end (Vite)           |
+| `pnpm --filter @bechess/api build`  | Bundle de produção da API (esbuild)             |
 | `pnpm db:generate`                  | Gera migration a partir do schema Drizzle       |
 | `pnpm db:migrate`                   | Aplica as migrations no banco de `DATABASE_URL` |
 
@@ -135,7 +135,7 @@ desenvolvimento, suba só o banco pelo compose e aplique as migrations uma vez:
 
 ```bash
 docker compose up -d postgres
-DATABASE_URL='postgresql://chesslab:chesslab@localhost:5433/chesslab'   corepack pnpm --filter @chesslab/database exec drizzle-kit migrate
+DATABASE_URL='postgresql://chesslab:chesslab@localhost:5433/chesslab'   corepack pnpm --filter @bechess/database exec drizzle-kit migrate
 corepack pnpm dev
 ```
 
@@ -150,7 +150,7 @@ Para rodar também a suíte de contrato do repositório contra um Postgres real
 
 ```bash
 docker exec be-chess-postgres-1 psql -U chesslab -d postgres -c 'create database chesslab_test;'
-DATABASE_URL='postgresql://chesslab:chesslab@localhost:5433/chesslab_test'   corepack pnpm --filter @chesslab/database exec drizzle-kit migrate
+DATABASE_URL='postgresql://chesslab:chesslab@localhost:5433/chesslab_test'   corepack pnpm --filter @bechess/database exec drizzle-kit migrate
 DATABASE_TEST_URL='postgresql://chesslab:chesslab@localhost:5433/chesslab_test' corepack pnpm test
 ```
 

@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import type { Fen, Uci } from '@chesslab/chess-core';
+import type { Fen, Uci } from '@bechess/chess-core';
 
 import wizard from '../../assets/wizard.png';
 import { buildAccuracy, PHASE_LABELS, type Phase } from './analysisSummary.js';

@@ -5,7 +5,7 @@
  * Representa o vocabulario do protocolo UCI de forma normalizada.
  */
 
-import type { Fen, Uci } from '@chesslab/chess-core';
+import type { Fen, Uci } from '@bechess/chess-core';
 
 /**
  * Avaliacao de uma posicao.

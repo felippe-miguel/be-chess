@@ -7,7 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { STARTING_FEN } from '@chesslab/chess-core';
+import { STARTING_FEN } from '@bechess/chess-core';
 import type {
   ClockState,
   GameRecord,
@@ -15,7 +15,7 @@ import type {
   GameStateFields,
   MoveRecord,
   TimeControl,
-} from '@chesslab/game-domain';
+} from '@bechess/game-domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { closeDb, createDb } from './client.js';

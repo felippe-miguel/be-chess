@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AppliedMove, Fen, San, Uci } from '@chesslab/chess-core';
+import type { AppliedMove, Fen, San, Uci } from '@bechess/chess-core';
 
 import type { CandidateMove } from './candidates.js';
 import { winPercentFromCp } from './classification.js';

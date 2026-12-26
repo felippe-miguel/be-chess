@@ -2,7 +2,7 @@
 import type { AccountDto, ApiClient } from './api.js';
 import { defaultStorage, type KeyValueStorage } from './storage.js';
 
-export const LEGACY_NAME_KEY = 'chesslab.statsName';
+export const LEGACY_NAME_KEY = 'bechess.statsName';
 
 export async function adoptLegacyName(
   client: Pick<ApiClient, 'updateProfile'>,

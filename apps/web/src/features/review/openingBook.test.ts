@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { chessRules, STARTING_FEN } from '@chesslab/chess-core';
-import type { AppliedMove, Fen } from '@chesslab/chess-core';
+import { chessRules, STARTING_FEN } from '@bechess/chess-core';
+import type { AppliedMove, Fen } from '@bechess/chess-core';
 
 import {
   createOpeningBook,
