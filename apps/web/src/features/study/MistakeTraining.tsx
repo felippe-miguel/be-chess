@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { withFigurines } from '../review/candidates.js';
 import { CLASSIFICATION_DISPLAY } from '../review/classification.js';
-import { explainMove } from '../review/coach.js';
+import { explainCorrection, explainMove } from '../review/coach.js';
 import { ExerciseView } from './ExerciseView.js';
 import { moveNumberLabel, type MistakeExercise } from './mistakes.js';
 import { isSolved, type StudyProgress } from './progress.js';
@@ -33,7 +33,8 @@ export function MistakeTraining({
   }
 
   const { review, analyses } = current;
-  const explanation = explainMove(review, analyses);
+  const mistake = explainMove(review, analyses);
+  const number = moveNumberLabel(review);
 
   return (
     <ExerciseView
@@ -48,20 +49,36 @@ export function MistakeTraining({
           onExit();
         }
       }}
-      explanation={
+      explain={(move) => (
         <>
-          {explanation === null ? null : <p>{explanation.reason}</p>}
-          {explanation?.detail == null ? null : <p>{explanation.detail}</p>}
+          <p>
+            Lance certo,{' '}
+            <strong>
+              {number} {withFigurines(move.san, move.color)}
+            </strong>
+            :{' '}
+            {explainCorrection(move, review.ply, analyses) ?? 'Evita o erro da partida.'}
+          </p>
+          {/* So o motivo: o contraste com o melhor lance ja esta acima. */}
+          {mistake === null ? null : (
+            <p className="study-mistake">
+              Lance da partida,{' '}
+              <strong>
+                {number} {withFigurines(review.san, review.color)}
+              </strong>
+              : {mistake.reason}
+            </p>
+          )}
           <a href={`#/partidas/${encodeURIComponent(current.gameId)}`}>
             Abrir a partida (lance {Math.ceil(review.ply / 2)})
           </a>
         </>
-      }
+      )}
     >
       <p>
         Partida de {new Date(current.playedAt).toLocaleDateString('pt-BR')}: você jogou{' '}
         <strong>
-          {moveNumberLabel(review)} {withFigurines(review.san, review.color)}
+          {number} {withFigurines(review.san, review.color)}
         </strong>
         , que {CLASSIFICATION_DISPLAY[review.classification].phrase}. Ache um lance
         melhor.
