@@ -301,6 +301,17 @@ reconciliar a cada reanálise; só vale se carregar as páginas ficar lento.
 
 ---
 
+# Interface
+
+## ADR-055 — CSS em camadas durante o redesign
+
+CSS puro, sem Tailwind nem biblioteca de componentes. O CSS anterior ao redesign
+fica inteiro em `styles/legacy.css`, na camada `legacy`, a mais fraca: regra nova
+vence sem `!important` nem disputa de especificidade, e cada tela migra sozinha.
+Regra substituída sai de `legacy.css`; o arquivo vazio é o fim da migração.
+
+---
+
 # Pendente
 
 - **TypeScript 6.x:** `typescript-eslint` ainda recusa a 7.

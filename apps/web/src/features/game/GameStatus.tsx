@@ -52,7 +52,7 @@ export function GameStatus({
         <div className="history-banner">
           <span>Linha alternativa — a partida não muda</span>
           <button type="button" onClick={onExitVariation}>
-            Voltar a partida
+            Voltar à partida
           </button>
         </div>
       ) : !isLive ? (

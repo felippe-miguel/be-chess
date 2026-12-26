@@ -148,9 +148,10 @@ h3 {
   --side-reserve: 648px;
   /* 70px: barra de vantagem, icones e os dois gaps. O teto de 950px so manda
      em monitor muito alto; em tela normal decide a altura disponivel. */
+  --board-extra: 70px;
   --board-width: max(
     320px,
-    min(var(--board-max-size) + 70px, 950px, 100% - var(--side-reserve))
+    min(var(--board-max-size) + var(--board-extra), 950px, 100% - var(--side-reserve))
   );
   --side-width: clamp(300px, (100% - var(--board-width) - 3rem) / 2, 420px);
   display: flex;
@@ -160,6 +161,11 @@ h3 {
   padding: 1.5rem;
   max-width: 1886px;
   margin: 0 auto;
+}
+
+/* Sem barra de vantagem: sobram os icones e um gap. */
+.game-view-no-eval {
+  --board-extra: 40px;
 }
 
 /* A largura mora na COLUNA (barra de vantagem + tabuleiro), nao no tabuleiro:
@@ -625,7 +631,7 @@ h3 {
   text-align: left;
 }
 
-.move-cell:hover:not(:disabled) {
+.move-cell:not(.move-cell-active):hover:not(:disabled) {
   background: var(--color-surface-raised);
 }
 
@@ -1107,6 +1113,11 @@ h3 {
   font-weight: 700;
 }
 
+/* Ja tem a cor do hover global: reage clareando. */
+.game-setup-start:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
 /* Engine banner (carregando / pensando / falha) */
 
 .engine-banner {
@@ -1372,7 +1383,8 @@ h3 {
   cursor: pointer;
 }
 
-.review-moment:hover {
+.review-moment:hover:not(:disabled) {
+  background: var(--color-surface-raised);
   border-color: var(--color-accent);
 }
 
@@ -1421,11 +1433,13 @@ h3 {
   cursor: pointer;
 }
 
-.review-candidate:hover {
+.review-candidate:hover:not(:disabled) {
+  background: var(--color-surface-raised);
   border-color: var(--color-accent);
 }
 
-.review-candidate[aria-pressed='true'] {
+.review-candidate[aria-pressed='true'],
+.review-candidate[aria-pressed='true']:hover:not(:disabled) {
   border-color: var(--color-accent);
   background: var(--color-surface);
 }
