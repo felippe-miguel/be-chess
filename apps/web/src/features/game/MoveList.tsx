@@ -3,8 +3,8 @@
  * aquele ply via `goToPly`; a celula correspondente ao `viewPly` atual e
  * destacada e rolada para a vista automaticamente.
  *
- * Quando o review ja classificou um lance, o simbolo da categoria aparece ao
- * lado do SAN. Sem review, a lista continua exatamente como antes.
+ * Quando o review ja classificou um lance, o selo da categoria aparece antes do
+ * SAN. Sem review, a lista continua exatamente como antes.
  */
 import { useEffect, useRef } from 'react';
 
@@ -57,16 +57,22 @@ export function MoveList({ history, viewPly, goToPly, classifications }: MoveLis
           goToPly(move.ply);
         }}
       >
-        {withFigurines(move.san, move.color)}
-        {display !== null && classification !== undefined ? (
+        {classifications === undefined || classifications.size === 0 ? null : (
           <span
-            className={`move-mark class-badge class-badge-${classification}`}
-            title={display.label}
-            aria-label={display.label}
+            className={
+              classification === undefined
+                ? 'move-mark'
+                : `move-mark class-badge class-badge-${classification}`
+            }
+            title={display?.label}
+            aria-label={display?.label}
           >
-            <ClassificationIcon classification={classification} />
+            {classification === undefined ? null : (
+              <ClassificationIcon classification={classification} />
+            )}
           </span>
-        ) : null}
+        )}
+        {withFigurines(move.san, move.color)}
       </button>
     );
   }

@@ -932,10 +932,8 @@ h3 {
 
 .review-verdict .class-badge {
   flex: none;
-  height: 1.5em;
-  min-width: 1.5em;
-  padding: 0 0.3em;
-  font-size: 0.8em;
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 /* A cor do selo vem da classe `class-badge-*` da propria linha. */
@@ -1056,10 +1054,8 @@ h3 {
 
 .review-moment .class-badge {
   flex: none;
-  height: 1.5em;
-  min-width: 1.5em;
-  padding: 0 0.3em;
-  font-size: 0.8em;
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 /* Melhores lances da posicao exibida: mesma linguagem visual dos
@@ -1190,20 +1186,14 @@ h3 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-ink);
-  background: var(--class-badge-bg, var(--color-text-muted));
-  border-radius: 999px;
-  font-weight: 700;
-  line-height: 1;
 }
 
 /* Os desenhos (livro, joinha) ocupam quase todo o selo: a 10px de diametro,
    icone pequeno demais vira mancha. Os glifos de texto ja se ajustam sozinhos
    pelo `font-size` do selo. */
 .class-icon {
-  width: 1em;
-  height: 1em;
-  fill: currentColor;
+  width: 100%;
+  height: 100%;
 }
 
 .class-badge-brilliant {
@@ -1258,20 +1248,18 @@ h3 {
 /* O selo acompanha o SAN na lista de lances sem empurrar a coluna.
    `min-width` em vez de `width` porque "??" e "?!" ocupam duas letras. */
 .move-mark {
-  margin-left: 0.3rem;
-  font-size: 0.7em;
-  height: 1.45em;
-  min-width: 1.45em;
-  padding: 0 0.3em;
-  vertical-align: 0.1em;
+  display: inline-block;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-right: 0.35rem;
+  vertical-align: middle;
 }
 
 /* Selo das linhas da contagem por categoria. */
 .review-breakdown .class-badge {
-  height: 1.5em;
-  min-width: 1.5em;
-  padding: 0 0.3em;
-  font-size: 0.8em;
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
 }
 
 .review-breakdown table {
@@ -1319,22 +1307,11 @@ h3 {
   z-index: 3;
   pointer-events: none;
 
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 0.15em;
-
   /* Proporcional a casa (12.5cqw), com piso e teto em `rem` para o selo nao
-     sumir no celular nem virar um balao no monitor grande. ~5.2cqw dao pouco
-     mais de 40% da casa: visivel a distancia e ainda deixa a peca a mostra.
-     `min-width` em vez de `width` porque "??" e "?!" ocupam duas letras. */
-  height: clamp(1.1rem, 5.2cqw, 2rem);
-  min-width: clamp(1.1rem, 5.2cqw, 2rem);
-  font-size: clamp(0.7rem, 2.9cqw, 1.2rem);
-
-  /* Cor de fundo, raio e peso vem de `.class-badge`. O anel branco separa o
-     selo da casa, clara ou escura, no lugar da borda colorida de antes. */
-  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 85%);
+     sumir no celular nem virar um balao no monitor grande. */
+  width: clamp(1.25rem, 5.6cqw, 2.4rem);
+  height: clamp(1.25rem, 5.6cqw, 2.4rem);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 50%));
 }
 
 .review-toggle {
@@ -1721,9 +1698,8 @@ h3 {
 
 .mistake-move .class-badge {
   flex: none;
-  height: 1.5em;
-  min-width: 1.5em;
-  padding: 0 0.3em;
+  width: 1.6rem;
+  height: 1.6rem;
 }
 
 .study-mistake {
