@@ -1,5 +1,5 @@
 /** Nome, Elo, capturas e relogio de um lado, acima ou abaixo do tabuleiro. */
-import type { Color, Fen } from '@chesslab/chess-core';
+import type { Color, Fen } from '@bechess/chess-core';
 
 import { formatClock, LOW_TIME_THRESHOLD_MS } from './clockDisplay.js';
 import { materialSummary, type CapturablePiece } from './material.js';

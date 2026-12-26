@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AppliedMove } from '@chesslab/chess-core';
+import type { AppliedMove } from '@bechess/chess-core';
 
 import { soundForMove, soundForPly } from './moveSound.js';
 

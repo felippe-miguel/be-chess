@@ -1,5 +1,5 @@
 {
-  "name": "@chesslab/database",
+  "name": "@bechess/database",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,8 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@chesslab/chess-core": "workspace:*",
-    "@chesslab/game-domain": "workspace:*",
+    "@bechess/chess-core": "workspace:*",
+    "@bechess/game-domain": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "postgres": "^4.1.1"
   },

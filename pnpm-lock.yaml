@@ -215,13 +215,13 @@ importers:
 
   apps/api:
     dependencies:
-      '@chesslab/chess-core':
+      '@bechess/chess-core':
         specifier: workspace:*
         version: link:../../packages/chess-core
-      '@chesslab/database':
+      '@bechess/database':
         specifier: workspace:*
         version: link:../../packages/database
-      '@chesslab/game-domain':
+      '@bechess/game-domain':
         specifier: workspace:*
         version: link:../../packages/game-domain
       '@fastify/cors':
@@ -246,10 +246,10 @@ importers:
 
   apps/web:
     dependencies:
-      '@chesslab/chess-core':
+      '@bechess/chess-core':
         specifier: workspace:*
         version: link:../../packages/chess-core
-      '@chesslab/chess-engine':
+      '@bechess/chess-engine':
         specifier: workspace:*
         version: link:../../packages/chess-engine
       react:
@@ -283,7 +283,7 @@ importers:
 
   packages/chess-engine:
     dependencies:
-      '@chesslab/chess-core':
+      '@bechess/chess-core':
         specifier: workspace:*
         version: link:../chess-core
       stockfish:
@@ -292,10 +292,10 @@ importers:
 
   packages/database:
     dependencies:
-      '@chesslab/chess-core':
+      '@bechess/chess-core':
         specifier: workspace:*
         version: link:../chess-core
-      '@chesslab/game-domain':
+      '@bechess/game-domain':
         specifier: workspace:*
         version: link:../game-domain
       drizzle-orm:
@@ -311,7 +311,7 @@ importers:
 
   packages/game-domain:
     dependencies:
-      '@chesslab/chess-core':
+      '@bechess/chess-core':
         specifier: workspace:*
         version: link:../chess-core
 

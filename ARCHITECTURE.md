@@ -1,4 +1,4 @@
-# ChessLab — Decisões
+# BeChess — Decisões
 
 O **porquê** do que não é óbvio no código. O estado e o roadmap estão no
 [`PLAN.md`](./PLAN.md).
@@ -330,6 +330,15 @@ conteúdo em vez de empurrá-lo. Até 900px vira barra no rodapé.
 Para o tabuleiro nunca ficar menor que antes, o trilho é pago pelo resto: o menu
 do topo saiu da altura, os respiros da tela de jogo caíram de 24 para 16px e o
 mínimo das colunas laterais de 300 para 284px (260px entre 901 e 1200px).
+
+---
+
+## ADR-057 — O produto é BeChess; o banco continua `chesslab`
+
+O nome antigo ficou só nos identificadores do Postgres (usuário, banco e senha
+padrão). Renomeá-los não muda nada para quem usa e pede migração manual em cada
+instalação, porque o Postgres só os lê ao criar o volume. As chaves do
+`localStorage` mudaram, e `renamedKeys.ts` leva o que já estava salvo.
 
 ---
 

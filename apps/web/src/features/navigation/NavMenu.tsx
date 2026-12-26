@@ -1,6 +1,7 @@
 /** Menu principal: lateral nas telas de painel, trilho no jogo, barra no celular. */
 import { useEffect, useRef, useState } from 'react';
 
+import logo from '../../assets/logo.png';
 import type { AccountDto } from '../../services/api.js';
 import { Avatar } from '../ui/Avatar.js';
 import { Icon } from '../ui/Icon.js';
@@ -47,8 +48,8 @@ export function NavMenu({ route, account }: NavMenuProps) {
     <div className={`nav nav-${mode}${open ? ' nav-open' : ''}`}>
       <nav className="nav-panel" aria-label="Principal" ref={panel}>
         <div className="nav-brand">
-          <img src="/favicon.svg" alt="" />
-          <span className="nav-label">ChessLab</span>
+          <img className="nav-mark" src="/favicon.png" alt="BeChess" />
+          <img className="nav-logo" src={logo} alt="BeChess" />
         </div>
 
         {mode === 'rail' ? (

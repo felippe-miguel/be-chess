@@ -1,7 +1,7 @@
 /** Perfis, visibilidade entre contas, rating e estudos, via `inject()` (ADR-014). */
 import { randomUUID } from 'node:crypto';
 
-import { InMemoryGameRepository } from '@chesslab/database';
+import { InMemoryGameRepository } from '@bechess/database';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 

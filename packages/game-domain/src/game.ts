@@ -16,7 +16,7 @@ import {
   type Fen,
   type MoveInput,
   type Uci,
-} from '@chesslab/chess-core';
+} from '@bechess/chess-core';
 
 import {
   applyMoveToClock,

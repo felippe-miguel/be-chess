@@ -1,10 +1,6 @@
 /** O que qualquer conta ve das outras (ADR-052): nunca e-mail, so partida encerrada. */
-import type {
-  AccountRepository,
-  GameRepository,
-  PlayerProfile,
-} from '@chesslab/database';
-import { computeRatings } from '@chesslab/game-domain';
+import type { AccountRepository, GameRepository, PlayerProfile } from '@bechess/database';
+import { computeRatings } from '@bechess/game-domain';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 

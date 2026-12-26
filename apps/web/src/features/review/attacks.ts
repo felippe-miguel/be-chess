@@ -5,7 +5,7 @@
  * garfo precisa saber o que a peca ameaca **logo depois** de jogar, quando a
  * vez ja e do outro lado.
  */
-import type { Color, Piece, PieceType, Square } from '@chesslab/chess-core';
+import type { Color, Piece, PieceType, Square } from '@bechess/chess-core';
 
 /** O formato de `ChessGame.board()`: da oitava fileira para a primeira. */
 export type Board = readonly (readonly (Piece | null)[])[];

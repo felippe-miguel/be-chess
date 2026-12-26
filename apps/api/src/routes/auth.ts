@@ -1,5 +1,5 @@
 /** Registro, login, logout, senha e sessao corrente (ADR-039). */
-import type { AccountRepository, GameRepository } from '@chesslab/database';
+import type { AccountRepository, GameRepository } from '@bechess/database';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 

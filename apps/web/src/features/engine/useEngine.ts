@@ -9,8 +9,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { createWasmChessEngine } from '@chesslab/chess-engine/wasm';
-import type { ChessEngine, StrengthLevel } from '@chesslab/chess-engine';
+import { createWasmChessEngine } from '@bechess/chess-engine/wasm';
+import type { ChessEngine, StrengthLevel } from '@bechess/chess-engine';
 
 /**
  * Caminho publico onde `scripts/copy-engine-assets.mjs` deixa o worker.

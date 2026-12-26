@@ -3,8 +3,8 @@
  * descoberto e peca presa. Geometria, sem engine (ADR-008); quem decide se a
  * tatica rendeu alguma coisa e o coach, pela linha da analise.
  */
-import { chessRules } from '@chesslab/chess-core';
-import type { AppliedMove, Color, PieceType, Square } from '@chesslab/chess-core';
+import { chessRules } from '@bechess/chess-core';
+import type { AppliedMove, Color, PieceType, Square } from '@bechess/chess-core';
 
 import {
   attackedSquares,

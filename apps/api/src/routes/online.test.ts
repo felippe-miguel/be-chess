@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { get as httpGet } from 'node:http';
 
-import { InMemoryGameRepository } from '@chesslab/database';
+import { InMemoryGameRepository } from '@bechess/database';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

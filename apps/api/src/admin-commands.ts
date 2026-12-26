@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 
-import type { AccountRepository } from '@chesslab/database';
+import type { AccountRepository } from '@bechess/database';
 
 import { hashPassword } from './auth/password.js';
 import { hashToken } from './auth/session.js';

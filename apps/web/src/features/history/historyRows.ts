@@ -11,7 +11,7 @@
  * quatro motivos de empate e o mesmo das duas funcoes, por coincidirem nos
  * cinco `GameOverReason`.
  */
-import { findLevel } from '@chesslab/chess-engine';
+import { findLevel } from '@bechess/chess-engine';
 
 import type {
   GameDto,

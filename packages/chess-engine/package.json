@@ -1,5 +1,5 @@
 {
-  "name": "@chesslab/chess-engine",
+  "name": "@bechess/chess-engine",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -14,7 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@chesslab/chess-core": "workspace:*",
+    "@bechess/chess-core": "workspace:*",
     "stockfish": "19.0.1"
   }
 }

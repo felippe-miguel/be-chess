@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 
-import { chessRules, parseUci } from '@chesslab/chess-core';
+import { chessRules, parseUci } from '@bechess/chess-core';
 import type {
   AppliedMove,
   Fen,
@@ -12,7 +12,7 @@ import type {
   PromotionPiece,
   Square,
   Uci,
-} from '@chesslab/chess-core';
+} from '@bechess/chess-core';
 
 import { destinationSquares, resolveMoveIntent } from '../game/moveResolution.js';
 import type { UseChessGame } from '../game/useChessGame.js';

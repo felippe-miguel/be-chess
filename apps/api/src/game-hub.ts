@@ -2,7 +2,7 @@
  * Assinantes das partidas online, em memoria (ADR-050). O hub so avisa que algo
  * mudou: cada conexao rele o Postgres e monta a propria visao.
  */
-import type { GameId, PlayerId } from '@chesslab/game-domain';
+import type { GameId, PlayerId } from '@bechess/game-domain';
 
 export const MAX_CONNECTIONS_PER_PLAYER = 5;
 

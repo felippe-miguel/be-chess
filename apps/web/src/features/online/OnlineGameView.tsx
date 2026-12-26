@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import type { Color } from '@chesslab/chess-core';
+import type { Color } from '@bechess/chess-core';
 
 import { ApiError, type ApiClient } from '../../services/api.js';
 import { readSoundEnabled, writeSoundEnabled } from '../../services/soundPreference.js';

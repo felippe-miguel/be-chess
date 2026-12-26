@@ -6,7 +6,7 @@ import {
   DrizzleGameRepository,
   type AccountRepository,
   type GameRepository,
-} from '@chesslab/database';
+} from '@bechess/database';
 import { healthRoutes } from './routes/health.js';
 import { gameRoutes } from './routes/games.js';
 import { onlineRoutes } from './routes/online.js';

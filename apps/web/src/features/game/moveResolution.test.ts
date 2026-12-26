@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { chessRules, STARTING_FEN } from '@chesslab/chess-core';
-import type { AppliedMove, GameStateSnapshot } from '@chesslab/chess-core';
+import { chessRules, STARTING_FEN } from '@bechess/chess-core';
+import type { AppliedMove, GameStateSnapshot } from '@bechess/chess-core';
 
 import {
   describeOutcome,

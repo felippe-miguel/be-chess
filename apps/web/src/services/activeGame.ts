@@ -4,7 +4,7 @@
  */
 import { defaultStorage, type KeyValueStorage } from './storage.js';
 
-export const ACTIVE_GAME_KEY = 'chesslab.activeGameId';
+export const ACTIVE_GAME_KEY = 'bechess.activeGameId';
 
 /** `null` quando nao ha partida ativa gravada. */
 export function readActiveGameId(

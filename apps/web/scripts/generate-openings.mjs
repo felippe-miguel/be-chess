@@ -51,7 +51,7 @@ const scriptDir = dirname(fileURLToPath(import.meta.url));
 // so existe dentro de `packages/chess-core/node_modules`. Resolvemos a partir
 // do diretorio do pacote (e nao do seu `package.json`, que o campo `exports`
 // nao publica) — mesmo motivo que leva `copy-engine-assets.mjs` a resolver o
-// `stockfish` via `@chesslab/chess-engine`.
+// `stockfish` via `@bechess/chess-engine`.
 const chessCoreDir = join(scriptDir, '..', '..', '..', 'packages', 'chess-core');
 // `pathToFileURL` porque `import()` dinamico no Windows recusa caminho
 // absoluto cru ("C:\..." vira protocolo `c:`).

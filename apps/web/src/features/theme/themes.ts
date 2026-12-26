@@ -25,7 +25,7 @@ export interface Appearance {
   pieceSet: string;
 }
 
-export const APPEARANCE_KEY = 'chesslab.appearance';
+export const APPEARANCE_KEY = 'bechess.appearance';
 
 export function boardThemeOf(id: string): BoardTheme {
   return BOARD_THEMES.find((theme) => theme.id === id) ?? BOARD_THEMES[0];

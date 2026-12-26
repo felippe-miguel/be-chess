@@ -4,9 +4,9 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import type { Fen } from '@chesslab/chess-core';
-import type { ChessEngine } from '@chesslab/chess-engine';
-import { createWasmChessEngine } from '@chesslab/chess-engine/wasm';
+import type { Fen } from '@bechess/chess-core';
+import type { ChessEngine } from '@bechess/chess-engine';
+import { createWasmChessEngine } from '@bechess/chess-engine/wasm';
 
 import { ENGINE_WORKER_URL } from '../engine/useEngine.js';
 import type { PositionAnalysis } from './reviewModel.js';

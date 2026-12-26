@@ -7,7 +7,7 @@
  * Fim de partida por tempo nao e uma regra de xadrez, entao essa logica fica
  * aqui, fora do `chess-core`.
  */
-import type { Color } from '@chesslab/chess-core';
+import type { Color } from '@bechess/chess-core';
 
 /** Controle de tempo da partida, em milissegundos. */
 export interface TimeControl {

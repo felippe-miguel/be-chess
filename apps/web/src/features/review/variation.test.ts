@@ -1,4 +1,4 @@
-import { STARTING_FEN, type Square } from '@chesslab/chess-core';
+import { STARTING_FEN, type Square } from '@bechess/chess-core';
 import { describe, expect, it } from 'vitest';
 
 import { playInVariation, variationFen, type Variation } from './variation.js';

@@ -5,7 +5,7 @@
  */
 import { useEffect } from 'react';
 
-import type { Color, PromotionPiece } from '@chesslab/chess-core';
+import type { Color, PromotionPiece } from '@bechess/chess-core';
 
 interface PromotionDialogProps {
   color: Color;

@@ -40,7 +40,7 @@ export function defaultStorage(): KeyValueStorage {
     }
     // Sonda de escrita: em alguns navegadores (ex.: modo privado do Safari)
     // `window.localStorage` existe mas lanca ao usar.
-    const probeKey = '__chesslab_storage_probe__';
+    const probeKey = '__bechess_storage_probe__';
     window.localStorage.setItem(probeKey, '1');
     window.localStorage.removeItem(probeKey);
     return window.localStorage;

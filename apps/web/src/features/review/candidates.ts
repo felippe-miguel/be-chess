@@ -9,9 +9,9 @@
  * Puro e testavel em Node (ADR-008): recebe as linhas ja parseadas e devolve
  * lance, SAN e avaliacao; quem executa a engine e `useGameReview.ts`.
  */
-import { chessRules, parseUci } from '@chesslab/chess-core';
-import type { Color, Fen, San, Uci } from '@chesslab/chess-core';
-import type { EngineLine } from '@chesslab/chess-engine';
+import { chessRules, parseUci } from '@bechess/chess-core';
+import type { Color, Fen, San, Uci } from '@bechess/chess-core';
+import type { EngineLine } from '@bechess/chess-engine';
 
 import { winDrop } from './classification.js';
 import { sideToMoveFromFen, toWhitePovCp } from './evaluation.js';

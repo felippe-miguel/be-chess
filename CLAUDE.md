@@ -1,4 +1,4 @@
-# ChessLab — Instruções para o Claude Code
+# BeChess — Instruções para o Claude Code
 
 ## Modo de trabalho: eu implemento, sem subagentes
 

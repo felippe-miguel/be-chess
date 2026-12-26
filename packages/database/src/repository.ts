@@ -1,12 +1,12 @@
 /**
  * Interface do repositorio de partidas (ADR-014). A persistencia conhece o
- * dominio (`@chesslab/game-domain`); o inverso e proibido. Duas
+ * dominio (`@bechess/game-domain`); o inverso e proibido. Duas
  * implementacoes existem: `DrizzleGameRepository` (producao) e
  * `InMemoryGameRepository` (duble de teste), com a mesma semantica
  * observavel, verificada pela suite de contrato em
  * `repository-contract.test.ts`.
  */
-import type { Color, Fen } from '@chesslab/chess-core';
+import type { Color, Fen } from '@bechess/chess-core';
 import type {
   GameId,
   GameRecord,
@@ -16,7 +16,7 @@ import type {
   MoveRecord,
   PlayerId,
   RatedGame,
-} from '@chesslab/game-domain';
+} from '@bechess/game-domain';
 
 /**
  * Resultado de `appendMove`. Conflito e resultado esperado, nao excecao:

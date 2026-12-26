@@ -21,7 +21,7 @@
  */
 import { useEffect, useRef } from 'react';
 
-import type { AppliedMove } from '@chesslab/chess-core';
+import type { AppliedMove } from '@bechess/chess-core';
 
 import { soundForMove, soundForPly } from './moveSound.js';
 import { playSound } from './soundPlayer.js';

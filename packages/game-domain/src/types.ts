@@ -3,7 +3,7 @@
  *
  * `chess-core` conhece regras; aqui vivem as entidades que a aplicacao
  * persiste e manipula: partidas, lances salvos e o metadado de engine. Este
- * arquivo nao pode importar nada alem de `@chesslab/chess-core`.
+ * arquivo nao pode importar nada alem de `@bechess/chess-core`.
  */
 import type {
   Color,
@@ -12,7 +12,7 @@ import type {
   GameOverReason,
   San,
   Uci,
-} from '@chesslab/chess-core';
+} from '@bechess/chess-core';
 
 import type { ClockState, TimeControl } from './clock.js';
 

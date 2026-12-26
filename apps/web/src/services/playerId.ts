@@ -5,7 +5,7 @@
  */
 import { defaultStorage, type KeyValueStorage } from './storage.js';
 
-export const PLAYER_ID_KEY = 'chesslab.playerId';
+export const PLAYER_ID_KEY = 'bechess.playerId';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

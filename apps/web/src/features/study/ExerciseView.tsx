@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { parseUci, type AppliedMove } from '@chesslab/chess-core';
+import { parseUci, type AppliedMove } from '@bechess/chess-core';
 
 import { readSoundEnabled } from '../../services/soundPreference.js';
 import { BoardPanel } from '../game/BoardPanel.js';

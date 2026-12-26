@@ -8,7 +8,7 @@
  * nao podemos travar a aplicacao por causa de uma linha inesperada.
  */
 
-import type { Uci } from '@chesslab/chess-core';
+import type { Uci } from '@bechess/chess-core';
 
 import type {
   EngineIdentity,

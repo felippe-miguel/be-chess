@@ -1,5 +1,5 @@
 {
-  "name": "@chesslab/web",
+  "name": "@bechess/web",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,8 +13,8 @@
     "react": "^19",
     "react-dom": "^19",
     "react-chessboard": "^5",
-    "@chesslab/chess-core": "workspace:*",
-    "@chesslab/chess-engine": "workspace:*"
+    "@bechess/chess-core": "workspace:*",
+    "@bechess/chess-engine": "workspace:*"
   },
   "devDependencies": {
     "vite": "^6",

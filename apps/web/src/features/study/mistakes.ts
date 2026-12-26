@@ -2,7 +2,7 @@
  * "Treinar com os seus erros": das partidas analisadas saem as posicoes em que
  * o jogador errou. Os rotulos sao os do review, sem regra propria. Puro.
  */
-import type { Fen, Uci } from '@chesslab/chess-core';
+import type { Fen, Uci } from '@bechess/chess-core';
 
 import type { TrainingGameDto } from '../../services/api.js';
 import { restoreGame } from '../game/restoreGame.js';

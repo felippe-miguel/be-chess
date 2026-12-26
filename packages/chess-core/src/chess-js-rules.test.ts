@@ -349,7 +349,7 @@ describe('toPgn com informacoes da partida', () => {
       clocks: [181_900, 179_000],
     });
 
-    expect(pgn).toContain('[Site "ChessLab"]');
+    expect(pgn).toContain('[Site "BeChess"]');
     expect(pgn).toContain('[Date "2026.12.24"]');
     expect(pgn).toContain('[White "Ana"]');
     expect(pgn).toContain('[TimeControl "180+2"]');

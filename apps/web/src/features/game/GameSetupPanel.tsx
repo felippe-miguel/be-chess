@@ -2,7 +2,7 @@
  * Configuracao da proxima partida. Nada aqui mexe na partida em andamento:
  * so o botao "Comecar partida" a substitui.
  */
-import { STRENGTH_LEVELS } from '@chesslab/chess-engine';
+import { STRENGTH_LEVELS } from '@bechess/chess-engine';
 
 import type { GameMode, HumanSide } from './gameMode.js';
 import {

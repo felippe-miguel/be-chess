@@ -14,7 +14,7 @@
  * entregue, que vem de `sacrifice.ts`. Nos dois casos a conta acontece fora
  * daqui: este modulo recebe numeros e devolve rotulos.
  */
-import type { Color } from '@chesslab/chess-core';
+import type { Color } from '@bechess/chess-core';
 
 import { clampCp } from './evaluation.js';
 
