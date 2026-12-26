@@ -1,7 +1,10 @@
 /** O que a tela inicial escolhe mostrar, a partir do que a API ja devolve. Puro. */
-import type { GameDto, PlayerDto, Speed } from '../../services/api.js';
+import type { GameDto, PlayerDto, RatingPointDto, Speed } from '../../services/api.js';
 import { playedAt } from '../history/gameOrigin.js';
 import { opponentName } from '../online/onlineSync.js';
+import type { Lesson, Track } from '../study/lessons.js';
+import { isSolved, type StudyProgress } from '../study/progress.js';
+import type { PuzzleSet } from '../study/puzzles.js';
 
 export type OngoingState = 'my-turn' | 'their-turn' | 'waiting' | 'local';
 
@@ -128,4 +131,83 @@ export function describeSuggestion({ player, played }: OpponentSuggestion): stri
     return best;
   }
   return `${best} · ${String(played)} ${played === 1 ? 'partida' : 'partidas'} entre vocês`;
+}
+
+export interface MainRating {
+  readonly speed: Speed;
+  readonly rating: number;
+}
+
+/** O rating do ritmo com mais partidas valendo; `null` para quem nao tem nenhum. */
+export function mainRating(player: PlayerDto): MainRating | null {
+  let best: MainRating | null = null;
+  let most = 0;
+  for (const speed of SPEED_IDS) {
+    const found = player.ratings[speed];
+    if (found !== null && found.games > most) {
+      best = { speed, rating: found.rating };
+      most = found.games;
+    }
+  }
+  return best;
+}
+
+const RECENT_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Quanto o rating do ritmo mudou em 30 dias; `null` sem partida no periodo. */
+export function ratingChange(
+  history: readonly RatingPointDto[],
+  speed: Speed,
+  now: number,
+): number | null {
+  const recent = history.filter(
+    (point) => point.speed === speed && now - Date.parse(point.at) <= RECENT_MS,
+  );
+  return recent.length === 0 ? null : recent.reduce((sum, point) => sum + point.delta, 0);
+}
+
+export function describeChange(change: number | null): string {
+  if (change === null) {
+    return 'Sem partidas nos últimos 30 dias';
+  }
+  const signed = change > 0 ? `+${String(change)}` : String(change);
+  return `${signed} em 30 dias`;
+}
+
+export interface Solved {
+  readonly solved: number;
+  readonly total: number;
+}
+
+/** Exercicios resolvidos de um conjunto de licoes. */
+export function lessonsProgress(
+  lessons: readonly Pick<Lesson, 'id'>[],
+  puzzles: PuzzleSet,
+  progress: StudyProgress,
+): Solved {
+  const exercises = lessons.flatMap((lesson) => puzzles.get(lesson.id) ?? []);
+  return {
+    solved: exercises.filter((exercise) => isSolved(progress, exercise.itemId)).length,
+    total: exercises.length,
+  };
+}
+
+export function trackProgress(
+  lessons: readonly Pick<Lesson, 'id' | 'track'>[],
+  puzzles: PuzzleSet,
+  progress: StudyProgress,
+): (Solved & { readonly track: Track })[] {
+  return [...new Set(lessons.map((lesson) => lesson.track))].map((track) => ({
+    track,
+    ...lessonsProgress(
+      lessons.filter((lesson) => lesson.track === track),
+      puzzles,
+      progress,
+    ),
+  }));
+}
+
+/** Tudo o que ja foi resolvido, das licoes e dos proprios erros. */
+export function solvedCount(progress: StudyProgress): number {
+  return [...progress.keys()].filter((id) => isSolved(progress, id)).length;
 }
