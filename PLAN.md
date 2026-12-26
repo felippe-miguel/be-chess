@@ -25,7 +25,8 @@ redesign. Cada etapa é um PR reversível; há revisão visual após as etapas 1
 - [ ] 8. Estudos, conta e convites. Pede referência de exercício. O tabuleiro do
       exercício ainda reserva largura de uma barra de vantagem que não tem
 - [ ] 9. Peças pixel art como opção
-- [ ] 10. Refinamento, acessibilidade e fim do `legacy.css`
+- [ ] 10. Refinamento, acessibilidade e fim do `legacy.css`. Decidir se o menu fica
+      sempre aberto e então apagar o trilho
 - [ ] Depois: conquistas calculadas dos dados existentes
 
 # 3. Próximos passos
