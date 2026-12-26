@@ -5,6 +5,18 @@
  */
 import type { ReactNode } from 'react';
 
+import chesscom from '../../assets/games/chesscom.png';
+import draw from '../../assets/games/draw.png';
+import lichess from '../../assets/games/lichess.png';
+import loss from '../../assets/games/loss.png';
+import native from '../../assets/games/native.png';
+import win from '../../assets/games/win.png';
+import blackKing from '../../assets/pieces/bK.png';
+import whiteKing from '../../assets/pieces/wK.png';
+import bolt from '../../assets/stats/bolt.png';
+import flame from '../../assets/stats/flame.png';
+import scroll from '../../assets/stats/scroll.png';
+import timer from '../../assets/stats/timer.png';
 import type { GameDto, PlayerColor } from '../../services/api.js';
 import { Avatar } from '../ui/Avatar.js';
 import { describeGameSpeed, gameOrigin, playedAt } from './gameOrigin.js';
@@ -20,6 +32,20 @@ import {
   gameSide,
   type ListOwner,
 } from './historyRows.js';
+
+const RESULT_ICONS: Readonly<Record<string, string>> = { win, draw, loss };
+const SPEED_ICONS: Readonly<Record<string, string>> = {
+  Bullet: bolt,
+  Blitz: flame,
+  Rapid: timer,
+};
+const ORIGIN_ICONS: Readonly<Record<string, string>> = {
+  Nativa: native,
+  'Chess.com': chesscom,
+  Lichess: lichess,
+  Importada: scroll,
+};
+const precise = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
 interface GameRowProps {
   game: GameDto;
@@ -41,41 +67,46 @@ export function GameRow({
 }: GameRowProps) {
   const origin = gameOrigin(game) ?? 'Nativa';
   const known = bottomColor(game, viewerId, owner.importNames);
-  // Sem lado conhecido, as brancas embaixo, como no tabuleiro.
-  const bottom = known ?? 'w';
+  // Sem lado conhecido, as brancas primeiro, como no tabuleiro.
+  const first = known ?? 'w';
   const badge = gameBadge(game, known);
+  const speed = describeGameSpeed(game);
+  const speedIcon = SPEED_ICONS[speed?.split(' ')[0] ?? ''];
   const opening = game.accuracy?.opening ?? null;
   const date = playedAt(game);
 
   return (
     <li className={`history-row game-row${isActive ? ' history-row-active' : ''}`}>
       <div className="game-row-top">
-        <span>
-          {badge !== null ? (
-            <span className={`history-row-badge history-row-badge-${badge.tone}`}>
-              {badge.label}
-            </span>
-          ) : null}
-        </span>
-        <span className="game-row-speed">{describeGameSpeed(game)}</span>
-        <span className={`origin-badge origin-${origin.toLowerCase().replace('.', '')}`}>
+        {badge === null ? (
+          <span className="game-result">{describeResult(game)}</span>
+        ) : (
+          <span className={`game-result game-result-${badge.tone}`}>
+            {RESULT_ICONS[badge.tone] === undefined ? null : (
+              <img src={RESULT_ICONS[badge.tone]} alt="" />
+            )}
+            {badge.label}
+          </span>
+        )}
+        {speed === null ? null : (
+          <span className="game-row-tag">
+            {speedIcon === undefined ? null : <img src={speedIcon} alt="" />}
+            {speed}
+          </span>
+        )}
+        <span className="game-row-tag">
+          <img src={ORIGIN_ICONS[origin]} alt="" />
           {origin}
         </span>
-      </div>
-
-      <div className="game-row-main">
-        <div className="game-row-players">
-          <Side
-            game={game}
-            color={bottom === 'w' ? 'b' : 'w'}
-            known={known}
-            owner={owner}
-          />
-          <Side game={game} color={bottom} known={known} owner={owner} />
-        </div>
         <time className="history-row-date" dateTime={date} title={formatPlayedAt(date)}>
           {formatPlayedOn(date)}
         </time>
+      </div>
+
+      <div className="game-row-main">
+        <Side game={game} color={first} known={known} owner={owner} />
+        <span className="game-row-versus">vs</span>
+        <Side game={game} color={first === 'w' ? 'b' : 'w'} known={known} owner={owner} />
       </div>
 
       <div className="game-row-bottom">
@@ -84,7 +115,7 @@ export function GameRow({
             <span className="game-row-opening" title={`${opening.eco} ${opening.name}`}>
               <Icon name="book" />
               {/* A familia basta; a variante inteira fica no `title`. */}
-              {opening.name.split(':')[0]}
+              {opening.name.split(':')[0]} ({opening.eco})
             </span>
           ) : null}
           {gameDetails(game, badge !== null).map((detail) => (
@@ -94,6 +125,42 @@ export function GameRow({
         <div className="history-row-actions">{children}</div>
       </div>
     </li>
+  );
+}
+
+/** Um jogador: foto, a cor com que jogou, nome e precisao. */
+function Side({
+  game,
+  color,
+  known,
+  owner,
+}: {
+  game: GameDto;
+  color: PlayerColor;
+  known: PlayerColor | null;
+  owner: ListOwner;
+}) {
+  const side = gameSide(game, color, color === known ? owner : null);
+  const accuracy = color === 'w' ? game.accuracy?.white : game.accuracy?.black;
+  const label = color === 'w' ? 'Brancas' : 'Pretas';
+  return (
+    <div className="game-row-side">
+      <Avatar name={side.name} avatarUrl={side.avatarUrl} />
+      <div>
+        <span className="game-row-player">
+          <img src={color === 'w' ? whiteKing : blackKing} alt={label} title={label} />
+          <span className="game-row-name" title={side.name}>
+            {side.name}
+          </span>
+          {side.elo !== null ? (
+            <span className="history-row-date">({side.elo})</span>
+          ) : null}
+        </span>
+        <span className="history-row-date">
+          Precisão: {accuracy === undefined ? '—' : `${precise.format(accuracy)}%`}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -131,52 +198,5 @@ export function GameLine({ game, viewerId, owner, children }: GameRowProps) {
       </span>
       {children}
     </li>
-  );
-}
-
-/** Nome e precisao: duas celulas da grade, para as precisoes formarem coluna. */
-function Side({
-  game,
-  color,
-  known,
-  owner,
-}: {
-  game: GameDto;
-  color: PlayerColor;
-  known: PlayerColor | null;
-  owner: ListOwner;
-}) {
-  const side = gameSide(game, color, color === known ? owner : null);
-  const accuracy = color === 'w' ? game.accuracy?.white : game.accuracy?.black;
-  return (
-    <>
-      <span className="game-row-player">
-        <Avatar name={side.name} avatarUrl={side.avatarUrl} />
-        <ColorSquare color={color} />
-        <span className="game-row-name" title={side.name}>
-          {side.name}
-        </span>
-        {side.elo !== null ? (
-          <span className="history-row-date">({side.elo})</span>
-        ) : null}
-      </span>
-      {accuracy !== undefined ? (
-        <span className="game-row-accuracy" title="Precisão na partida">
-          {Math.round(accuracy)}%
-        </span>
-      ) : null}
-    </>
-  );
-}
-
-function ColorSquare({ color }: { color: PlayerColor }) {
-  const label = color === 'w' ? 'Brancas' : 'Pretas';
-  return (
-    <span
-      className={`color-square color-square-${color}`}
-      role="img"
-      aria-label={label}
-      title={label}
-    />
   );
 }
