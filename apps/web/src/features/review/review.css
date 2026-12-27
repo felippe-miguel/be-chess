@@ -80,19 +80,27 @@
   letter-spacing: 0;
 }
 
-/* Lances: lista de um lado, avaliacao e coach do outro. */
+/* Lances: a lista de um lado e a avaliacao do outro, numa altura baixa, para o
+   resumo caber logo abaixo. */
 .analysis-moves {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
-  align-items: start;
 }
 
-.analysis-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+.analysis-moves .move-list {
+  height: 14rem;
+  max-height: none;
+}
+
+.analysis-eval {
   min-width: 0;
+  gap: 0.4rem;
+}
+
+/* O titulo do cartao ja diz o que a lista e. */
+.analysis-eval .review-candidates h4 {
+  display: none;
 }
 
 @container (min-width: 32rem) {
@@ -100,8 +108,9 @@
     grid-template-columns: minmax(12rem, 2fr) minmax(0, 3fr);
   }
 
-  .analysis-moves .move-list {
-    max-height: 30rem;
+  /* A linha toda e da lista enquanto se explora uma linha alternativa. */
+  .analysis-moves .move-list:only-child {
+    grid-column: 1 / -1;
   }
 }
 
@@ -121,44 +130,184 @@
 .analysis-eval-top .eval-graph {
   flex: 1;
   min-width: 0;
-  height: 64px;
+  height: 56px;
 }
 
-/* Coach */
+/* Coach: o mago de um lado, o que ele diz do outro. */
 
 .coach-card {
   flex-direction: row;
-  align-items: flex-end;
-  gap: 0.5rem;
-}
-
-.coach-text {
-  flex: 1;
-  align-self: stretch;
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-width: 0;
+  align-items: stretch;
+  gap: 1rem;
 }
 
 .coach-card > img {
   flex: none;
-  width: 6rem;
-  height: 6rem;
-  margin: 0 -0.4rem -0.75rem 0;
+  align-self: flex-end;
+  width: 12rem;
+  height: 11rem;
+  margin: 0 0 -0.75rem -0.4rem;
+  object-fit: contain;
+  object-position: bottom;
   image-rendering: pixelated;
 }
 
+/* Lance novo: entra da esquerda. Vale mesmo com "reduzir movimento" no sistema:
+   sao 8px, e o Windows sem animacoes ligava a preferencia e escondia o efeito. */
+.coach-enter {
+  animation: coach-enter 0.22s ease-out both;
+}
+
+@keyframes coach-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+
+/* Vereditos: o selo cai de cima e o texto e digitado (tempos em `typing.ts`). */
+.coach-drop {
+  animation: coach-drop 0.18s ease-out both;
+}
+
+@keyframes coach-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+.coach-char {
+  animation: coach-char 1ms both;
+}
+
+@keyframes coach-char {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Altura reservada: o painel nao pula ao navegar entre os lances. */
+.review-verdicts {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 10.5rem;
+  padding-left: 1rem;
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.review-verdict-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: default;
+}
+
+.review-verdict-move:hover .review-verdict-text {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.review-verdict .class-badge {
+  width: 2rem;
+  height: 2rem;
+}
+
+/* A cor do selo vem da classe `class-badge-*` da propria linha. */
+.review-verdict-text {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--class-badge-bg);
+}
+
+.review-verdict-why {
+  margin: 0.15rem 0 0;
+  padding-left: 2.6rem;
+  font-size: 0.9rem;
+  line-height: 1.35rem;
+}
+
+.review-verdict-extra {
+  display: block;
+  color: var(--color-text-muted);
+}
+
+.review-verdict-pending {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
 /* Numa area estreita o texto vale mais que o desenho. */
-@container (max-width: 26rem) {
+@container (max-width: 30rem) {
   .coach-card > img {
     display: none;
   }
+
+  .review-verdicts {
+    padding-left: 0;
+    border-left: none;
+  }
+}
+
+/* Player: cinco botoes dividindo a largura. */
+.analysis .game-controls-nav button {
+  flex: 1;
+  width: auto;
+  height: 2.75rem;
+}
+
+.analysis-actions .icon-button {
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.analysis-actions .icon-button .line-icon {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+/* Resumo da partida */
+
+.summary-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.1rem;
+}
+
+.summary-card .review-summary th,
+.summary-card .review-summary td {
+  padding: 0.4rem 0.75rem;
+  text-align: center;
+}
+
+.summary-card .review-summary thead th {
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.summary-card .review-summary tbody th {
+  text-align: left;
+}
+
+.summary-card .review-summary tbody td + td {
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.summary-card .summary-best {
+  font-weight: 700;
+  color: var(--color-success);
 }
 
 .analysis-toggles {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.35rem 1rem;
 }
 

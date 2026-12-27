@@ -257,6 +257,35 @@ button.study-suggestion:hover:not(:disabled) {
   vertical-align: middle;
 }
 
+.study-exercise-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.study-exercise-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 0.4rem;
+}
+
+.study-exercise-list small {
+  color: var(--color-text-muted);
+}
+
+.study-exercise-list .study-exercise-solved {
+  border-color: var(--color-success);
+}
+
+.study-exercise-list .study-exercise-unsolved {
+  border-color: var(--color-danger);
+}
+
 .study-examples {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));

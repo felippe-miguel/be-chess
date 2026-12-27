@@ -19,23 +19,13 @@ Identidade pixel art e dark fantasy, sem tocar em backend, regras ou contratos, 
 sem exibir dado que não existe. O tabuleiro nunca fica menor que o anterior ao
 redesign. Cada etapa é um PR reversível; há revisão visual após as etapas 1, 4 e 5.
 
-- [ ] 5. Conferir na tela a análise em quatro abas
-- [ ] 6. Conferir na tela o jogo, o online e o novo jogo
-- [ ] 7. Conferir na tela partidas, perfil e comparação (refeitos pelas
-      referências) e jogadores
-- [ ] 8. Conferir Estudos, lição, exercício e lista de erros. Faltam conta e convite
-      (pedem referência). O tabuleiro do
-      exercício ainda reserva largura de uma barra de vantagem que não tem
-- [ ] 9. Conferir as peças pixel no tabuleiro (Perfil, "Aparência")
+- [ ] 8. Faltam conta e convite (pedem referência). O tabuleiro do exercício ainda
+      reserva largura de uma barra de vantagem que não tem
 - [ ] 10. Refinamento, acessibilidade e fim do `legacy.css`. Decidir se o menu fica
       sempre aberto e então apagar o trilho
-- [ ] Conferir o Início: proporções, conquistas e mapa de atividade (calculados no
-      navegador, sem gravar nada)
 
 # 3. Próximos passos
 
-- [ ] Conferir na tela a home, as colunas fixas do jogo, a lista de erros e as
-      etapas M12 a M16 (código pronto e testado)
 - [ ] Atualizar o homelab, com backup antes: há três migrations novas
 - [ ] Escolher o provedor da VM, conferindo os limites do plano gratuito na hora
 - [ ] Primeiro deploy, seguindo `infrastructure/deploy/README.md`, e lá conferir:

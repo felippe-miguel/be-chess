@@ -9,7 +9,7 @@ import type { PositionAnalysis } from '../review/reviewModel.js';
 import { isPlayable, judgeMove, solverColor, type Exercise } from './exercise.js';
 import { LESSONS } from './lessons.js';
 import { buildMistakeExercises, listMistakes, moveNumberLabel } from './mistakes.js';
-import { percentSolved, unresolvedFirst, withAttempt } from './progress.js';
+import { percentSolved, resumeIndex, withAttempt } from './progress.js';
 import { fetchPuzzles, parsePuzzles } from './puzzles.js';
 import { recommendLessons } from './recommend.js';
 
@@ -98,14 +98,19 @@ describe('judgeMove', () => {
 });
 
 describe('progresso', () => {
-  it('mantém o primeiro acerto, calcula o percentual e ordena', () => {
+  it('mantém o primeiro acerto e calcula o percentual', () => {
     let progress = withAttempt(new Map(), 'a', true, '2026-01-01');
     progress = withAttempt(progress, 'a', false, '2026-01-02');
     expect(progress.get('a')).toMatchObject({ attempts: 2, solvedAt: '2026-01-01' });
     expect(percentSolved(progress, ['a', 'b', 'c'])).toBe(33);
-    expect(
-      unresolvedFirst([{ itemId: 'a' }, { itemId: 'b' }], progress).map((e) => e.itemId),
-    ).toEqual(['b', 'a']);
+  });
+
+  it('retoma no primeiro não tentado, depois no primeiro sem acerto', () => {
+    let progress = withAttempt(new Map(), 'a', true, '2026-01-01');
+    progress = withAttempt(progress, 'b', false, '2026-01-01');
+    expect(resumeIndex(['a', 'b', 'c'], progress)).toBe(2);
+    expect(resumeIndex(['a', 'b'], progress)).toBe(1);
+    expect(resumeIndex(['a'], progress)).toBe(0);
   });
 });
 
