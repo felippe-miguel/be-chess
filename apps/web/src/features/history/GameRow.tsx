@@ -15,6 +15,7 @@ import blackKing from '../../assets/pieces/bK.png';
 import whiteKing from '../../assets/pieces/wK.png';
 import scroll from '../../assets/stats/scroll.png';
 import type { GameDto, PlayerColor } from '../../services/api.js';
+import { routeToHash } from '../navigation/route.js';
 import { Avatar } from '../ui/Avatar.js';
 import { describeGameSpeed, gameOrigin, playedAt } from './gameOrigin.js';
 import { Icon } from '../ui/Icon.js';
@@ -136,15 +137,22 @@ function Side({
   const side = gameSide(game, color, color === known ? owner : null);
   const accuracy = color === 'w' ? game.accuracy?.white : game.accuracy?.black;
   const label = color === 'w' ? 'Brancas' : 'Pretas';
+  const href =
+    side.playerId === null
+      ? undefined
+      : routeToHash({ name: 'player', id: side.playerId });
   return (
     <div className="game-row-side">
-      <Avatar name={side.name} avatarUrl={side.avatarUrl} />
+      {/* O nome ja e o link para teclado e leitor de tela. */}
+      <a className="game-row-link" href={href} tabIndex={-1} aria-hidden="true">
+        <Avatar name={side.name} avatarUrl={side.avatarUrl} />
+      </a>
       <div>
         <span className="game-row-player">
           <img src={color === 'w' ? whiteKing : blackKing} alt={label} title={label} />
-          <span className="game-row-name" title={side.name}>
+          <a className="game-row-link game-row-name" href={href} title={side.name}>
             {side.name}
-          </span>
+          </a>
           {side.elo !== null ? (
             <span className="history-row-date">({side.elo})</span>
           ) : null}

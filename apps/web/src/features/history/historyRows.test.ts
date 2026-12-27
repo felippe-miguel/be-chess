@@ -212,7 +212,7 @@ describe('bottomColor', () => {
 });
 
 describe('gameSide', () => {
-  const owner = { name: 'Eu', avatarUrl: '/eu.png' };
+  const owner = { id: 'eu', name: 'Eu', avatarUrl: '/eu.png' };
 
   it('contra o computador, um lado é o dono e o outro é o motor', () => {
     const game = makeGame({
@@ -220,18 +220,25 @@ describe('gameSide', () => {
       playerColor: 'b',
       engine: { name: 'Stockfish', elo: 1600, level: 'club' },
     });
-    expect(gameSide(game, 'b', owner)).toEqual({ ...owner, elo: null });
+    expect(gameSide(game, 'b', owner)).toEqual({
+      playerId: 'eu',
+      name: 'Eu',
+      avatarUrl: '/eu.png',
+      elo: null,
+    });
     expect(gameSide(game, 'w', null).name).toBe('Computador — Clube (~1600 Elo)');
   });
 
   it('na importada, vale o nome e o rating do PGN, com a foto do dono', () => {
     const game = makeGame({ whiteName: 'ana', blackName: 'eu99', blackElo: 1035 });
     expect(gameSide(game, 'b', owner)).toEqual({
+      playerId: 'eu',
       name: 'eu99',
       elo: 1035,
       avatarUrl: '/eu.png',
     });
     expect(gameSide(game, 'w', null)).toEqual({
+      playerId: null,
       name: 'ana',
       elo: null,
       avatarUrl: null,

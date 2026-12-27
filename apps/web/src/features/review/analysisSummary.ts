@@ -12,8 +12,21 @@ import {
   analysisAtPly,
   type MoveReview,
   type PositionAnalysis,
+  summarizeReviews,
   type ReviewSummary,
 } from './reviewModel.js';
+
+/** Para analise da partida toda; null sem lance dos dois lados. */
+export function completeAccuracy(
+  reviews: readonly MoveReview[],
+  analyses: readonly PositionAnalysis[],
+  openings: ReadonlyMap<number, OpeningEntry>,
+): AccuracyDto | null {
+  const summary = summarizeReviews(reviews);
+  return summary.white.moves > 0 && summary.black.moves > 0
+    ? buildAccuracy(summary, reviews, analyses, openings)
+    : null;
+}
 
 export type Phase = keyof PhaseAccuracy;
 

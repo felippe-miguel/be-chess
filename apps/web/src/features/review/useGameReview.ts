@@ -164,7 +164,7 @@ export async function measure(
  */
 let openingBookPromise: Promise<OpeningBook | null> | null = null;
 
-function loadOpeningBook(): Promise<OpeningBook | null> {
+export function loadOpeningBook(): Promise<OpeningBook | null> {
   openingBookPromise ??= fetchOpeningBook().then((book) => {
     if (book === null) {
       openingBookPromise = null;
