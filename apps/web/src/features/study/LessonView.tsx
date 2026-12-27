@@ -11,7 +11,7 @@ import { Crumbs } from './Crumbs.js';
 import type { Exercise } from './exercise.js';
 import { ExerciseView } from './ExerciseView.js';
 import { TRACK_LABELS, type Lesson, type LessonExample } from './lessons.js';
-import { isSolved, unresolvedFirst, type StudyProgress } from './progress.js';
+import { isSolved, resumeIndex, type StudyProgress } from './progress.js';
 import { TRACK_ART, TRACK_BADGES } from './trackArt.js';
 
 /** Licoes com desenho proprio; as outras usam o da trilha. */
@@ -81,10 +81,11 @@ export function LessonView({
   onResult,
   onExit,
 }: LessonViewProps) {
-  // Ordem fixada na entrada: resolver nao embaralha a fila.
-  const [queue] = useState(() => unresolvedFirst(exercises, progress));
   const [index, setIndex] = useState<number | null>(null);
-  const current = index === null ? undefined : queue[index];
+  const current = index === null ? undefined : exercises[index];
+  const itemIds = exercises.map((exercise) => exercise.itemId);
+  const resume = resumeIndex(itemIds, progress);
+  const solved = itemIds.filter((id) => isSolved(progress, id)).length;
 
   if (index !== null && current !== undefined) {
     const explanation = () => setIndex(null);
@@ -94,7 +95,7 @@ export function LessonView({
         <ExerciseView
           key={current.itemId}
           exercise={current}
-          title={`${lesson.title} · ${index + 1} de ${queue.length}`}
+          title={`${lesson.title} · ${index + 1} de ${exercises.length}`}
           badge={TRACK_BADGES[lesson.track]}
           back={{ label: 'Voltar à explicação', onClick: explanation }}
           footer={
@@ -103,7 +104,7 @@ export function LessonView({
             ) : null
           }
           onResult={(solved) => onResult(current.itemId, solved)}
-          onNext={() => setIndex((index + 1) % queue.length)}
+          onNext={() => setIndex((index + 1) % exercises.length)}
         />
       </>
     );
@@ -120,14 +121,44 @@ export function LessonView({
           <button
             type="button"
             className="study-primary"
-            disabled={queue.length === 0}
-            onClick={() => setIndex(0)}
+            disabled={exercises.length === 0}
+            onClick={() => setIndex(resume)}
           >
             <Icon name="play" />
-            Praticar ({queue.length} exercícios)
+            {resume === 0
+              ? `Praticar (${exercises.length} exercícios)`
+              : `Continuar do ${resume + 1} de ${exercises.length}`}
           </button>
         </div>
       </section>
+      {exercises.length > 0 ? (
+        <section className="profile-card">
+          <h3>
+            Exercícios · {solved} de {exercises.length} resolvidos
+          </h3>
+          <ol className="study-exercise-list">
+            {itemIds.map((itemId, position) => {
+              const status = isSolved(progress, itemId)
+                ? { tone: 'solved', label: 'Resolvido' }
+                : progress.has(itemId)
+                  ? { tone: 'unsolved', label: 'A revisar' }
+                  : { tone: 'new', label: 'Novo' };
+              return (
+                <li key={itemId}>
+                  <button
+                    type="button"
+                    className={`study-exercise-${status.tone}`}
+                    onClick={() => setIndex(position)}
+                  >
+                    <strong>{position + 1}</strong>
+                    <small>{status.label}</small>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      ) : null}
       <div className="study-examples">
         {lesson.examples.map((example, position) => (
           <ExampleView key={example.fen} example={example} number={position + 1} />

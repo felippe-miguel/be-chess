@@ -39,13 +39,17 @@ export function percentSolved(
   return Math.round((100 * solved) / itemIds.length);
 }
 
-/** Nao resolvidos primeiro, mantendo a ordem dentro de cada grupo. */
-export function unresolvedFirst<T extends { readonly itemId: string }>(
-  exercises: readonly T[],
-  progress: StudyProgress,
-): T[] {
-  return [
-    ...exercises.filter((exercise) => !isSolved(progress, exercise.itemId)),
-    ...exercises.filter((exercise) => isSolved(progress, exercise.itemId)),
-  ];
+/**
+ * Onde retomar um bloco: o primeiro nunca tentado; tendo tentado todos, o
+ * primeiro sem acerto; com tudo resolvido, o comeco.
+ */
+export function resumeIndex(itemIds: readonly string[], progress: StudyProgress): number {
+  const untried = itemIds.findIndex((id) => !progress.has(id));
+  if (untried !== -1) {
+    return untried;
+  }
+  return Math.max(
+    0,
+    itemIds.findIndex((id) => !isSolved(progress, id)),
+  );
 }

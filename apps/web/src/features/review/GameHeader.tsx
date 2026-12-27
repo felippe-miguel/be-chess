@@ -1,7 +1,7 @@
 /** Cabecalho da analise: que partida e esta e o que se faz com ela. */
 import { useState, type ReactNode } from 'react';
 
-import { Icon, IconButton } from '../ui/Icon.js';
+import { IconButton } from '../ui/Icon.js';
 
 export interface GameHeaderProps {
   onBack: () => void;
@@ -53,19 +53,17 @@ export function GameHeader({
       </div>
       <div className="analysis-actions">
         {feedback === null ? null : <span className="pgn-feedback">{feedback}</span>}
-        <button type="button" onClick={() => copy(pgn, 'PGN copiado!')}>
-          <Icon name="copy" />
-          PGN
-        </button>
+        <IconButton
+          icon="download"
+          label="Copiar PGN"
+          onClick={() => copy(pgn, 'PGN copiado!')}
+        />
         {shareUrl === null ? null : (
-          <button
-            type="button"
-            title="Copia o link para outro jogador com conta assistir"
+          <IconButton
+            icon="share"
+            label="Compartilhar: copia o link para outro jogador com conta assistir"
             onClick={() => copy(shareUrl, 'Link copiado!')}
-          >
-            <Icon name="share" />
-            Compartilhar
-          </button>
+          />
         )}
         {children}
       </div>

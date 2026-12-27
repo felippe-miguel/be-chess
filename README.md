@@ -213,7 +213,8 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
 - **Estudos** (`#/estudos`): lista dos seus erros, com filtro de não resolvidos ou
   todos, treino a partir dela, lições e recomendação pelos erros mais frequentes das
   partidas analisadas. Um exercício só conta como resolvido se você acertar de
-  primeira, sem dica.
+  primeira, sem dica. Cada lição lista os seus exercícios, para revisitar
+  qualquer um, e "Praticar" retoma no primeiro ainda não tentado.
 - **Jogadores** (`#/jogadores`): busca, ranking e comparação entre dois jogadores.
 - **Conta**: sem sessão, "Início" mostra a tela para entrar ou
   criar uma conta com e-mail e senha (ADR-039). Criar a conta leva junto as
@@ -235,7 +236,7 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   cada lado, quantos lances coincidiram com o melhor da engine e os
   momentos-chave — clicar em um deles navega até aquele ply. Cada lance ganha
   uma explicação do coach: táticas, o que muda na posição e o contraste com o
-  melhor lance.
+  melhor lance. Quem a conta é o mago, que reage à categoria do lance.
 
   A análise roda **no próprio navegador** e, numa partida salva na sua conta, é
   gravada junto com ela (ADR-044): dar F5 ou reabrir pelo histórico não refaz

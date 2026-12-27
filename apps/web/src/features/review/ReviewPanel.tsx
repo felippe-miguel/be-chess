@@ -9,11 +9,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Fen, Uci } from '@bechess/chess-core';
 
-import wizard from '../../assets/wizard.png';
 import { buildAccuracy, PHASE_LABELS, type Phase } from './analysisSummary.js';
 import { ClassificationBreakdown } from './ClassificationBreakdown.js';
 import { GameHeader, type GameHeaderProps } from './GameHeader.js';
-
+import { Icon, IconButton } from '../ui/Icon.js';
 import {
   CANDIDATE_COUNT,
   formatLine,
@@ -33,7 +32,9 @@ import {
   type PositionAnalysis,
   type ReviewSummary,
 } from './reviewModel.js';
+import { CHAR_MS, typingSchedule } from './typing.js';
 import type { ReviewStatus } from './useGameReview.js';
+import { WIZARD_ART } from './wizardArt.js';
 
 const TABS = [
   { id: 'moves', label: 'Lances' },
@@ -203,8 +204,11 @@ export function ReviewPanel({
   );
   const summaryCard =
     summary === null ? null : (
-      <div className="analysis-card">
-        <h3>Resumo da partida</h3>
+      <div className="analysis-card summary-card">
+        <h3>
+          <Icon name="chart" />
+          Resumo da partida
+        </h3>
         <SummaryTable summary={summary} />
       </div>
     );
@@ -213,12 +217,9 @@ export function ReviewPanel({
     <section className="analysis-body">
       <GameHeader {...header}>
         {isRunning && !isLive ? (
-          <button type="button" onClick={cancel}>
-            Interromper
-          </button>
-        ) : (
-          // Ao vivo nao troca o botao por "Interromper": quem para a analise
-          // ali e o proprio checkbox, que cancela ao ser desligado.
+          <IconButton icon="close" label="Interromper" onClick={cancel} />
+        ) : analyses.length === 0 ? (
+          // Sem analise ainda, o botao diz o que faz: e o que ha para fazer.
           <button
             type="button"
             onClick={start}
@@ -226,11 +227,66 @@ export function ReviewPanel({
           >
             {startLabel}
           </button>
+        ) : (
+          // Ao vivo nao troca o botao por "Interromper": quem para a analise
+          // ali e o proprio checkbox, que cancela ao ser desligado.
+          <IconButton
+            icon="refresh"
+            label={startLabel}
+            onClick={start}
+            disabled={historyLength === 0 || isRunning}
+          />
         )}
       </GameHeader>
 
       {banners}
       {source}
+
+      {variation ?? (
+        <div className="analysis-card coach-card">
+          {/* A `key` remonta a imagem: a antiga some na hora e a nova entra. */}
+          <img
+            key={
+              viewedReview === undefined
+                ? 'idle'
+                : `${String(viewedReview.ply)}-${viewedReview.classification}`
+            }
+            className="coach-enter"
+            src={
+              viewedReview === undefined
+                ? WIZARD_ART.good
+                : WIZARD_ART[viewedReview.classification]
+            }
+            alt=""
+          />
+          {/* Sempre no DOM, com altura reservada: o texto muda a cada lance. Ao
+              vivo, o que aparece aqui e o conteudo congelado (ver `heldRef`). */}
+          <div className="review-verdicts">
+            {verdicts !== null ? (
+              <Verdicts
+                verdicts={verdicts}
+                reason={explanation?.reason ?? ''}
+                detail={explanation?.detail ?? ''}
+                ply={viewedReview?.ply ?? 0}
+                onHoverMoveChange={onHoverMoveChange}
+              />
+            ) : (
+              <p className="review-verdict-pending">
+                {viewedAnalysis?.ply === 0
+                  ? 'Posição inicial'
+                  : isLive
+                    ? // Ao vivo sao decimos de segundo: anunciar so piscaria.
+                      ' '
+                    : viewedAnalysis !== undefined
+                      ? 'Classificando o lance...'
+                      : isRunning
+                        ? 'Analisando esta posição...'
+                        : 'Posição ainda não analisada'}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="side-tabs" role="tablist" aria-label="Seções da análise">
         {TABS.map(({ id, label }) => (
@@ -253,118 +309,35 @@ export function ReviewPanel({
         <p className="review-hint">Jogue alguns lances para ter o que analisar.</p>
       ) : null}
 
-      {/* Sempre no DOM, com altura reservada: montar e desmontar esta linha a
-          cada lance empurrava o painel inteiro para cima e para baixo. */}
-      <p className="review-progress">
-        {isRunning && !isLive
-          ? `Analisando posição ${String(progress.done)} de ${String(progress.total)}...`
-          : ''}
-      </p>
-
       {errorMessage !== null ? <p className="review-error">{errorMessage}</p> : null}
 
       {tab === 'moves' ? (
         <div className="analysis-moves">
           {moveList}
-          <div className="analysis-detail">
-            {variation ?? (
-              <>
-                <div className="analysis-card">
-                  <h3>Avaliação da posição</h3>
-                  <div className="analysis-eval-top">
-                    <strong>
-                      {viewedAnalysis === undefined
-                        ? '—'
-                        : formatEvaluation(viewedAnalysis.cpWhitePov)}
-                    </strong>
-                    {graph}
-                  </div>
-                  <CandidateMoves
-                    fen={viewedAnalysis?.fen ?? null}
-                    candidates={viewedAnalysis?.candidates ?? []}
-                    // Com alguma analise na mao, a lista fica na tela mesmo
-                    // vazia: sumir a cada lance seria a mesma piscada.
-                    reserveSpace={bestAnalyses.length > 0}
-                    previewMove={previewMove}
-                    onPreviewMoveChange={onPreviewMoveChange}
-                    onPlayMove={onPlayMove}
-                  />
-                  {opening}
-                </div>
-
-                <div className="analysis-card coach-card">
-                  <div className="coach-text">
-                    {/* Tambem sempre no DOM, pelo mesmo motivo do progresso. Ao
-                        vivo, o que aparece aqui e o conteudo congelado (ver
-                        `heldRef`). */}
-                    <div className="review-verdicts">
-                      {verdicts !== null ? (
-                        <>
-                          <VerdictRow
-                            verdict={verdicts.played}
-                            ply={viewedReview?.ply ?? 0}
-                            onHoverMoveChange={onHoverMoveChange}
-                          />
-                          {verdicts.better !== null ? (
-                            <VerdictRow
-                              verdict={verdicts.better}
-                              ply={viewedReview?.ply ?? 0}
-                              onHoverMoveChange={onHoverMoveChange}
-                            />
-                          ) : null}
-                        </>
-                      ) : (
-                        <p className="review-verdict review-verdict-pending">
-                          {viewedAnalysis?.ply === 0
-                            ? 'Posição inicial'
-                            : isLive
-                              ? // Ao vivo sao decimos de segundo: anunciar so piscaria.
-                                ' '
-                              : viewedAnalysis !== undefined
-                                ? 'Classificando o lance...'
-                                : isRunning
-                                  ? 'Analisando esta posição...'
-                                  : 'Posição ainda não analisada'}
-                        </p>
-                      )}
-                      {/* Sempre no DOM: a altura reservada evita o pulo entre um
-                          lance com explicacao e outro sem. */}
-                      <div className="review-coach">
-                        <p>{explanation?.reason}</p>
-                        <p className="review-coach-detail">{explanation?.detail}</p>
-                      </div>
-                    </div>
-                  </div>
-                  <img src={wizard} alt="" />
-                </div>
-              </>
-            )}
-
-            <div className="analysis-toggles">
-              <label className="review-toggle">
-                <input
-                  type="checkbox"
-                  checked={isLive}
-                  onChange={(event) => {
-                    onLiveChange(event.target.checked);
-                  }}
-                />
-                Analisar a cada lance
-              </label>
-              {analyses.length > 0 && variation === null ? (
-                <label className="review-toggle">
-                  <input
-                    type="checkbox"
-                    checked={showBestMove}
-                    onChange={(event) => {
-                      onShowBestMoveChange(event.target.checked);
-                    }}
-                  />
-                  Mostrar a seta do melhor lance no tabuleiro
-                </label>
-              ) : null}
+          {variation === null ? (
+            <div className="analysis-card analysis-eval">
+              <h3>Avaliação da posição</h3>
+              <div className="analysis-eval-top">
+                <strong>
+                  {viewedAnalysis === undefined
+                    ? '—'
+                    : formatEvaluation(viewedAnalysis.cpWhitePov)}
+                </strong>
+                {graph}
+              </div>
+              <CandidateMoves
+                fen={viewedAnalysis?.fen ?? null}
+                candidates={viewedAnalysis?.candidates ?? []}
+                // Com alguma analise na mao, a lista fica na tela mesmo
+                // vazia: sumir a cada lance seria a mesma piscada.
+                reserveSpace={bestAnalyses.length > 0}
+                previewMove={previewMove}
+                onPreviewMoveChange={onPreviewMoveChange}
+                onPlayMove={onPlayMove}
+              />
+              {opening}
             </div>
-          </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -434,6 +407,36 @@ export function ReviewPanel({
           </div>
         )
       ) : null}
+
+      <div className="analysis-toggles">
+        <label className="review-toggle">
+          <input
+            type="checkbox"
+            checked={isLive}
+            onChange={(event) => {
+              onLiveChange(event.target.checked);
+            }}
+          />
+          Analisar a cada lance
+        </label>
+        {analyses.length > 0 && variation === null ? (
+          <label className="review-toggle">
+            <input
+              type="checkbox"
+              checked={showBestMove}
+              onChange={(event) => {
+                onShowBestMoveChange(event.target.checked);
+              }}
+            />
+            Mostrar a seta do melhor lance no tabuleiro
+          </label>
+        ) : null}
+        <p className="review-progress" role="status">
+          {isRunning && !isLive
+            ? `Analisando posição ${String(progress.done)} de ${String(progress.total)}...`
+            : ''}
+        </p>
+      </div>
     </section>
   );
 }
@@ -458,7 +461,16 @@ function SummaryTable({ summary }: { summary: ReviewSummary }) {
         ).map(([side, values]) => (
           <tr key={side}>
             <th scope="row">{side}</th>
-            <td>{formatAccuracy(values.accuracy)}</td>
+            <td
+              className={
+                values.accuracy >=
+                Math.max(summary.white.accuracy, summary.black.accuracy)
+                  ? 'summary-best'
+                  : undefined
+              }
+            >
+              {formatAccuracy(values.accuracy)}
+            </td>
             <td>{values.averageCpl} cp</td>
             <td>
               {values.bestMoves}/{values.moves}
@@ -479,20 +491,97 @@ function formatAccuracy(accuracy: number): string {
   return `${accuracy.toFixed(1)}%`;
 }
 
+/** O lance jogado e, depois dele, o melhor: um so comeca quando o outro acaba. */
+function Verdicts({
+  verdicts,
+  reason,
+  detail,
+  ply,
+  onHoverMoveChange,
+}: {
+  verdicts: NonNullable<ReturnType<typeof moveVerdicts>>;
+  reason: string;
+  detail: string;
+  ply: number;
+  onHoverMoveChange: (hoverMove: MoveAtPly | null) => void;
+}) {
+  const { played, better } = verdicts;
+  // O detalhe fala do melhor lance; sem um, fica junto do jogado.
+  const playedWhy = better === null ? [reason, detail] : [reason];
+  const playedSchedule = typingSchedule(0, [verdictTitle(played, ply), ...playedWhy]);
+  const betterSchedule =
+    better === null
+      ? null
+      : typingSchedule(playedSchedule.end, [verdictTitle(better, ply), detail]);
+
+  return (
+    <>
+      <VerdictRow
+        verdict={played}
+        ply={ply}
+        why={playedWhy}
+        delay={0}
+        starts={playedSchedule.starts}
+        onHoverMoveChange={onHoverMoveChange}
+      />
+      {better === null || betterSchedule === null ? null : (
+        <VerdictRow
+          verdict={better}
+          ply={ply}
+          why={[detail]}
+          delay={playedSchedule.end}
+          starts={betterSchedule.starts}
+          onHoverMoveChange={onHoverMoveChange}
+        />
+      )}
+    </>
+  );
+}
+
+function verdictTitle({ san, classification }: MoveVerdict, ply: number): string {
+  const move = withFigurines(san, ply % 2 === 1 ? 'w' : 'b');
+  return `${move} ${CLASSIFICATION_DISPLAY[classification].phrase}`;
+}
+
 /**
- * "e6 é um erro", com a avaliacao que o lance deixa e como a partida seguiria.
- * Passar o mouse no selo ou na frase desenha a seta do lance no tabuleiro.
+ * Letra a letra. O texto inteiro ja ocupa o lugar, escondido: nada se mexe
+ * enquanto ele aparece.
+ */
+function Typed({ text, start }: { text: string; start: number }) {
+  return Array.from(text).map((char, index) => (
+    <span
+      key={index}
+      className="coach-char"
+      style={{ animationDelay: `${String(start + index * CHAR_MS)}ms` }}
+    >
+      {char}
+    </span>
+  ));
+}
+
+/**
+ * "e6 é um erro" e o porque. Passar o mouse no selo ou na frase desenha a seta
+ * do lance no tabuleiro.
  */
 function VerdictRow({
   verdict,
   ply,
+  why,
+  delay,
+  starts,
   onHoverMoveChange,
 }: {
   verdict: MoveVerdict;
   ply: number;
+  /** A explicacao e, se houver, o complemento dela. */
+  why: readonly string[];
+  /** Quando o selo cai. */
+  delay: number;
+  /** Quando comecam o titulo e cada trecho de `why`. */
+  starts: readonly number[];
   onHoverMoveChange: (hoverMove: MoveAtPly | null) => void;
 }) {
-  const { uci, san, classification, cpWhitePov, line } = verdict;
+  const { uci, classification, line } = verdict;
 
   // Efeito, e nao direto nos eventos: navegar pelo teclado com o mouse parado
   // aqui troca o lance da linha, ou a desmonta, sem disparar `mouseleave`.
@@ -508,10 +597,11 @@ function VerdictRow({
   }, [isHovered, ply, uci, onHoverMoveChange]);
 
   return (
-    <p className={`review-verdict class-badge-${classification}`}>
-      <EvalChip cpWhitePov={cpWhitePov} />
+    <div className={`review-verdict class-badge-${classification}`}>
       <span
+        key={`move-${String(ply)}-${uci}`}
         className="review-verdict-move"
+        title={line || undefined}
         onMouseEnter={() => {
           setIsHovered(true);
         }}
@@ -519,18 +609,24 @@ function VerdictRow({
           setIsHovered(false);
         }}
       >
-        <span className={`class-badge class-badge-${classification}`}>
+        <span
+          className={`class-badge class-badge-${classification} coach-drop`}
+          style={{ animationDelay: `${String(delay)}ms` }}
+        >
           <ClassificationIcon classification={classification} />
         </span>
         <span className="review-verdict-text">
-          {withFigurines(san, ply % 2 === 1 ? 'w' : 'b')}{' '}
-          {CLASSIFICATION_DISPLAY[classification].phrase}
+          <Typed text={verdictTitle(verdict, ply)} start={starts[0] ?? 0} />
         </span>
       </span>
-      <span className="review-candidate-line review-verdict-line" title={line}>
-        {line}
-      </span>
-    </p>
+      <p key={`why-${String(ply)}-${uci}`} className="review-verdict-why">
+        {why.map((text, index) => (
+          <span key={index} className={index === 0 ? undefined : 'review-verdict-extra'}>
+            <Typed text={text} start={starts[index + 1] ?? 0} />
+          </span>
+        ))}
+      </p>
+    </div>
   );
 }
 

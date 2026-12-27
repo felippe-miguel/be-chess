@@ -884,20 +884,25 @@ export function GameView({
   const humanCanMove = game.isLive && !isFinished && canHumanMove(game.snapshot.turn);
   const banners = (mascot: boolean) => (
     <>
-      <GameStatus
-        move={
-          branch === null && humanCanMove
-            ? {
-                title: effectiveMode === 'vs-engine' ? 'Sua vez' : null,
-                hint: 'Jogue seu lance.',
-              }
-            : null
-        }
-        mascot={mascot ? (thinking ? 'thinking' : 'calm') : null}
-        snapshot={branch === null ? game.snapshot : variation.board.snapshot}
-        onExitVariation={branch === null ? null : variation.exit}
-        remoteOutcome={branch !== null ? null : (serverOutcome ?? resignOutcome)}
-      />
+      {!mascot &&
+      branch === null &&
+      (serverOutcome ?? resignOutcome ?? describeOutcome(game.snapshot)) !==
+        null ? null : (
+        <GameStatus
+          move={
+            branch === null && humanCanMove
+              ? {
+                  title: effectiveMode === 'vs-engine' ? 'Sua vez' : null,
+                  hint: 'Jogue seu lance.',
+                }
+              : null
+          }
+          mascot={mascot ? (thinking ? 'thinking' : 'calm') : null}
+          snapshot={branch === null ? game.snapshot : variation.board.snapshot}
+          onExitVariation={branch === null ? null : variation.exit}
+          remoteOutcome={branch !== null ? null : (serverOutcome ?? resignOutcome)}
+        />
+      )}
       {engineEnabled ? (
         <EngineBanner
           status={engineStatus}

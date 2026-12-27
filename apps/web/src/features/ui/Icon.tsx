@@ -45,6 +45,8 @@ const PATHS = {
   layers: 'M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5',
   open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
   filter: 'M3 4h18l-7 8v7l-4-2v-5z',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  refresh: 'M20 11a8 8 0 00-14-4L4 9M4 4v5h5M4 13a8 8 0 0014 4l2-2M20 20v-5h-5',
 } as const;
 
 export type IconName = keyof typeof PATHS;
