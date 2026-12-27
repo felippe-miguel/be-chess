@@ -14,7 +14,7 @@ import {
   type AnalysisChoice,
   type AnalysisSourceId,
 } from './analysisChoice.js';
-import { buildAccuracy } from './analysisSummary.js';
+import { completeAccuracy } from './analysisSummary.js';
 import type { UseGameReviewResult } from './useGameReview.js';
 
 export interface UseSavedAnalysisResult {
@@ -90,13 +90,10 @@ export function useSavedAnalysis(
     }
     savedRef.current = { analyses, openings };
     // Lido pela ref: `summary` e um objeto novo a cada render.
-    const { summary, progress, reviews } = latestReviewRef.current;
+    const { progress, reviews } = latestReviewRef.current;
     const accuracy =
-      summary !== null &&
-      progress.done === progress.total &&
-      summary.white.moves > 0 &&
-      summary.black.moves > 0
-        ? buildAccuracy(summary, reviews, analyses, openings)
+      progress.done === progress.total
+        ? completeAccuracy(reviews, analyses, openings)
         : null;
     client.saveAnalysis(gameId, analyses, accuracy).then(
       () => {

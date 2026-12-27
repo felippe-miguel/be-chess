@@ -137,6 +137,7 @@ const OUTCOME_BADGES: Readonly<Record<Outcome, GameBadge>> = {
 
 /** O jogador de quem e a lista: a propria conta ou o perfil visitado. */
 export interface ListOwner {
+  readonly id: string;
   readonly name: string;
   readonly avatarUrl: string | null;
   /** Nomes dele nos PGN importados, para saber de que lado jogou. */
@@ -176,6 +177,8 @@ export function gameBadge(game: GameDto, color: PlayerColor | null): GameBadge |
 }
 
 export interface GameSide {
+  /** Conta deste lado; null para o motor e para quem nao tem conta. */
+  readonly playerId: string | null;
   readonly name: string;
   readonly elo: number | null;
   readonly avatarUrl: string | null;
@@ -185,24 +188,31 @@ export interface GameSide {
 export function gameSide(
   game: GameDto,
   color: PlayerColor,
-  owner: Pick<ListOwner, 'name' | 'avatarUrl'> | null,
+  owner: Pick<ListOwner, 'id' | 'name' | 'avatarUrl'> | null,
 ): GameSide {
   const isWhite = color === 'w';
   if (game.opponentType === 'online') {
     const player = isWhite ? game.whitePlayer : game.blackPlayer;
     return {
+      playerId: player?.id ?? null,
       name: player?.name ?? 'Adversário',
       elo: null,
       avatarUrl: player?.avatarUrl ?? null,
     };
   }
   if (game.opponentType === 'engine' && owner === null) {
-    return { name: describeOpponent(game), elo: null, avatarUrl: null };
+    return {
+      playerId: null,
+      name: describeOpponent(game),
+      elo: null,
+      avatarUrl: null,
+    };
   }
   const sideName = isWhite ? 'Brancas' : 'Pretas';
   // Importada entre duas contas traz o jogador de cada lado; o nome e o do PGN.
   const player = isWhite ? game.whitePlayer : game.blackPlayer;
   return {
+    playerId: player?.id ?? owner?.id ?? null,
     name: (isWhite ? game.whiteName : game.blackName) ?? owner?.name ?? sideName,
     elo: isWhite ? game.whiteElo : game.blackElo,
     avatarUrl: player?.avatarUrl ?? owner?.avatarUrl ?? null,

@@ -10,7 +10,9 @@ import { useEffect, useState } from 'react';
 import { readActiveGameId } from '../../services/activeGame.js';
 import type { AccountDto, ApiClient, GameDto } from '../../services/api.js';
 import { loadAllPages } from '../profile/loadGames.js';
+import { canAnalyze } from './batchAnalysis.js';
 import { ChessComImport } from './ChessComImport.js';
+import { useBatchAnalysis } from './useBatchAnalysis.js';
 import { GameRow } from './GameRow.js';
 import { Icon, IconButton } from '../ui/Icon.js';
 import { canDeleteGame, removeGameRow, sortByPlayed } from './historyRows.js';
@@ -65,6 +67,31 @@ export function GamesHistoryView({
   const [deleteFeedback, setDeleteFeedback] = useState<DeleteFeedback | null>(null);
   const [visible, setVisible] = useState(PAGE_SIZE);
   const activeGameId = readActiveGameId();
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const batch = useBatchAnalysis(client, (gameId, accuracy) => {
+    setState((current) =>
+      current.status === 'loaded'
+        ? {
+            status: 'loaded',
+            games: current.games.map((game) =>
+              game.id === gameId ? { ...game, accuracy } : game,
+            ),
+          }
+        : current,
+    );
+  });
+  const isAnalyzing = batch.progress !== null;
+  const pending = state.status === 'loaded' ? state.games.filter(canAnalyze) : [];
+  // Filtra pela lista: partida excluida ou ja analisada sai da selecao sozinha.
+  const chosen = pending.filter((game) => selected.has(game.id)).map((game) => game.id);
+
+  function toggle(gameId: string): void {
+    const next = new Set(selected);
+    if (!next.delete(gameId)) {
+      next.add(gameId);
+    }
+    setSelected(next);
+  }
 
   // Carrega tudo: a API pagina por data de importacao, e a ordem aqui e outra.
   function refresh(): void {
@@ -176,6 +203,49 @@ export function GamesHistoryView({
         <p className="history-empty">Nenhuma partida salva ainda.</p>
       ) : null}
 
+      {pending.length > 0 || isAnalyzing || batch.message !== null ? (
+        <div className="history-batch">
+          {batch.progress === null ? (
+            <>
+              {pending.length > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(new Set(pending.map((game) => game.id)))}
+                  >
+                    Selecionar sem análise ({pending.length})
+                  </button>
+                  {chosen.length > 0 ? (
+                    <>
+                      <button type="button" onClick={() => setSelected(new Set())}>
+                        Limpar seleção
+                      </button>
+                      <button type="button" onClick={() => batch.start(chosen)}>
+                        Analisar selecionadas ({chosen.length})
+                      </button>
+                    </>
+                  ) : null}
+                </>
+              ) : null}
+              {batch.message !== null ? <span>{batch.message}</span> : null}
+            </>
+          ) : (
+            <>
+              <span role="status">
+                Analisando partida {batch.progress.game} de {batch.progress.games}
+                {batch.progress.positions > 0
+                  ? ` — posição ${String(batch.progress.position)} de ${String(batch.progress.positions)}`
+                  : ''}
+                . Sair desta tela interrompe.
+              </span>
+              <button type="button" onClick={batch.cancel}>
+                Parar
+              </button>
+            </>
+          )}
+        </div>
+      ) : null}
+
       {state.status === 'loaded' && state.games.length > 0 ? (
         <ul className="history-list history-cards">
           {state.games.slice(0, visible).map((game) => (
@@ -216,6 +286,25 @@ export function GamesHistoryView({
                 </span>
               ) : (
                 <>
+                  {canAnalyze(game) ? (
+                    <>
+                      <label className="history-row-select">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(game.id)}
+                          disabled={isAnalyzing}
+                          onChange={() => toggle(game.id)}
+                        />
+                        Selecionar
+                      </label>
+                      <IconButton
+                        icon="chart"
+                        label="Analisar"
+                        disabled={isAnalyzing}
+                        onClick={() => batch.start([game.id])}
+                      />
+                    </>
+                  ) : null}
                   {canDeleteGame(game) ? (
                     <IconButton
                       icon="trash"
