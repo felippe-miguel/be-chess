@@ -302,6 +302,25 @@ describe('perfis e partidas de outros jogadores', () => {
     expect(own.map((game: { id: string }) => game.id)).not.toContain(running);
   });
 
+  it('importada entre duas contas traz o jogador dos dois lados', async () => {
+    await call(ana, 'PATCH', '/me', { importNames: ['ana99'] });
+    await call(bia, 'PATCH', '/me', { importNames: ['bia99'] });
+    await call(bia, 'PUT', '/me/avatar', {
+      mime: 'image/png',
+      dataBase64: PNG.toString('base64'),
+    });
+    const pgn = '[White "ana99"]\n[Black "bia99"]\n[Result "1-0"]\n\n1. e4 e5 1-0';
+    expect((await call(ana, 'POST', '/games/import', { pgn })).statusCode).toBe(201);
+
+    for (const session of [ana, bia]) {
+      expect((await get(session, '/games')).games[0]).toMatchObject({
+        whitePlayer: { id: ana.id },
+        blackPlayer: { id: bia.id, avatarUrl: expect.any(String) },
+        playerColor: session === ana ? 'w' : 'b',
+      });
+    }
+  });
+
   it('rating, historico e ranking', async () => {
     const id = await finished();
     // Menos de 2 lances nao conta.

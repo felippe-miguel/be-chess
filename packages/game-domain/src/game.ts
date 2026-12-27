@@ -49,6 +49,19 @@ function sideToMove(fen: Fen): Color {
   return fen.split(' ')[1] === 'b' ? 'b' : 'w';
 }
 
+/** O lado de quem declarou `names` numa importada; null se nenhum ou os dois batem. */
+export function importedSide(
+  game: Pick<GameRecord, 'whiteName' | 'blackName'>,
+  names: readonly string[],
+): Color | null {
+  const isWhite = game.whiteName !== null && names.includes(game.whiteName);
+  const isBlack = game.blackName !== null && names.includes(game.blackName);
+  if (isWhite === isBlack) {
+    return null;
+  }
+  return isWhite ? 'w' : 'b';
+}
+
 /** Cor de um participante de partida online; null para quem nao participa. */
 export function participantColor(game: GameRecord, playerId: PlayerId): Color | null {
   if (game.opponentType !== 'online' || game.playerColor === null) {

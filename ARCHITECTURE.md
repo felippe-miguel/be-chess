@@ -109,6 +109,11 @@ a posição não tiver desfecho próprio, e aí `result_reason` fica nulo (ADR-0
 mesmo tema, foi incorporado aqui). A origem (Chess.com, Lichess) sai do
 cabeçalho, sem coluna.
 
+Do chess.com, o navegador lê a API pública (sem chave, CORS aberto) e manda cada
+PGN por essa mesma importação, mês a mês. Repetida é a de mesmo `[Link]`. O nome
+declarado em `importNames` é o grafado no PGN, porque a comparação é exata.
+Sincronização no servidor exigiria migration e endpoint.
+
 ## ADR-039 — Conta por e-mail e senha, sessão no banco
 
 Senha com scrypt do Node; token aleatório em cookie `httpOnly` `SameSite=Lax`, e a
@@ -282,6 +287,11 @@ CLI, sem e-mail. Cadastro e convites têm limite por IP, em memória;
 - Análise de terceiro fica só no navegador dele.
 - Importadas também são públicas, distinguidas pela origem. O lado do jogador
   nelas vem de `importNames`, os nomes que ele declara no perfil.
+- A importada encerrada com um nome de quem importou de um lado e de outra conta
+  do outro conta para as duas (histórico, perfil e confronto). Declarar o nome é o
+  aceite: sem pedido de amizade, tabela ou migration. A outra conta só lê, e quem
+  já importou a mesma partida vê apenas a própria cópia. O DTO dela traz o
+  jogador de cada lado, a não ser que duas contas declarem o mesmo nome.
 
 ## ADR-053 — Rating recalculado, nunca gravado
 

@@ -282,6 +282,7 @@ export function App() {
               client={client}
               account={current}
               onOpenGame={openSavedGame}
+              onAccountChange={setAccount}
               onActiveGameDeleted={handleActiveGameDeleted}
             />
           );

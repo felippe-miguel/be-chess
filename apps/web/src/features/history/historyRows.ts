@@ -20,6 +20,7 @@ import type {
   PlayerColor,
 } from '../../services/api.js';
 import { opponentName } from '../online/onlineSync.js';
+import { playedAt } from './gameOrigin.js';
 import { outcomeOf, ownColor, type Outcome } from '../stats/stats.js';
 
 /** "alice × bob" numa partida importada, ou null se o PGN nao trazia nomes. */
@@ -71,14 +72,24 @@ export function describeDeclaredResult(result: GameOutcomeDto): string {
 
 /**
  * A online em andamento ou encerrada e tambem do adversario: o servidor nao
- * deixa excluir.
+ * deixa excluir. A importada por outra pessoa (`spectator`) e so dela.
  */
-export function canDeleteGame(game: Pick<GameDto, 'opponentType' | 'status'>): boolean {
+export function canDeleteGame(
+  game: Pick<GameDto, 'opponentType' | 'status' | 'viewerRole'>,
+): boolean {
   return (
-    game.opponentType !== 'online' ||
-    game.status === 'waiting' ||
-    game.status === 'abandoned'
+    game.viewerRole === 'participant' &&
+    (game.opponentType !== 'online' ||
+      game.status === 'waiting' ||
+      game.status === 'abandoned')
   );
+}
+
+/** Identifica a mesma partida entre as copias importadas por jogadores diferentes. */
+export function matchKey(game: GameDto): string {
+  return game.sourcePgn === null
+    ? game.id
+    : JSON.stringify([game.whiteName, game.blackName, game.initialFen, game.currentFen]);
 }
 
 const END_REASONS: Readonly<Record<GameEndReasonDto, string>> = {
@@ -189,10 +200,12 @@ export function gameSide(
     return { name: describeOpponent(game), elo: null, avatarUrl: null };
   }
   const sideName = isWhite ? 'Brancas' : 'Pretas';
+  // Importada entre duas contas traz o jogador de cada lado; o nome e o do PGN.
+  const player = isWhite ? game.whitePlayer : game.blackPlayer;
   return {
     name: (isWhite ? game.whiteName : game.blackName) ?? owner?.name ?? sideName,
     elo: isWhite ? game.whiteElo : game.blackElo,
-    avatarUrl: owner?.avatarUrl ?? null,
+    avatarUrl: player?.avatarUrl ?? owner?.avatarUrl ?? null,
   };
 }
 
@@ -238,9 +251,8 @@ export function removeGameRow(games: GameDto[], id: string): GameDto[] {
 }
 
 /** A pagina seguinte no fim da lista, sem repetir o que ja esta nela. */
-export function appendGames(games: GameDto[], page: GameDto[]): GameDto[] {
-  const known = new Set(games.map((game) => game.id));
-  return [...games, ...page.filter((game) => !known.has(game.id))];
+export function sortByPlayed(games: readonly GameDto[]): GameDto[] {
+  return [...games].sort((a, b) => Date.parse(playedAt(b)) - Date.parse(playedAt(a)));
 }
 
 /** Data e hora em pt-BR a partir de um ISO 8601. Entrada invalida devolve `''`. */
