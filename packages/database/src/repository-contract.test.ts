@@ -884,6 +884,42 @@ export function defineGameRepositoryContract(
       );
     });
 
+    it('importada entre dois nomes declarados conta para os dois', async () => {
+      // Nomes unicos: o banco de teste pode ter sobras de outras execucoes.
+      const [anaName, biaName] = [`ana-${randomUUID()}`, `bia-${randomUUID()}`];
+      const [ana, bia] = [randomUUID(), randomUUID()];
+      await repository.upsertPlayer(ana);
+      await repository.upsertPlayer(bia);
+      await repository.updateProfile(ana, { importNames: [anaName] });
+      const imported = async (owner: string, whiteName: string, blackName: string) => {
+        const seed = buildSeed({
+          whiteName,
+          blackName,
+          sourcePgn: '1. e4 *',
+          status: 'finished',
+          result: '1-0',
+        });
+        return (await repository.importGame(owner, seed, [])).game.id;
+      };
+      const ids = async (player: string, options?: ListGamesOptions) =>
+        (await repository.listGames(player, options)).map((game) => game.id);
+
+      const shared = await imported(ana, anaName, biaName);
+      const stranger = await imported(ana, anaName, 'estranho');
+      expect(await ids(bia)).toEqual([]);
+
+      await repository.updateProfile(bia, { importNames: [biaName] });
+      expect(await ids(bia)).toEqual([shared]);
+      expect(await ids(bia, { against: ana })).toEqual([shared]);
+      expect(await ids(ana, { against: bia })).toEqual([shared]);
+      expect((await ids(ana)).sort()).toEqual([shared, stranger].sort());
+      expect(await repository.deleteGame(bia, shared)).toBe(false);
+
+      const own = await imported(bia, anaName, biaName);
+      expect(await ids(bia)).toEqual([own]);
+      expect(await ids(ana, { against: bia })).toEqual([shared]);
+    });
+
     it('estudo: soma tentativas e o primeiro acerto nao se perde', async () => {
       const playerId = randomUUID();
       await repository.upsertPlayer(playerId);

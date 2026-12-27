@@ -4,6 +4,7 @@
  */
 import type { AccountProfile, GameRepository, PlayerProfile } from '@bechess/database';
 import {
+  importedSide,
   noRatings,
   oppositeColor,
   participantColor,
@@ -83,6 +84,51 @@ export function seats(game: GameRecord): Record<Color, PlayerId | null> {
   return bySide;
 }
 
+type Seats = Record<Color, PlayerId | null>;
+
+/**
+ * Como `seats`, mais a importada entre duas contas: o lado de quem importou e o
+ * de outra conta que declarou o nome do outro lado.
+ */
+async function loadSeats(
+  repository: GameRepository,
+  games: readonly GameRecord[],
+): Promise<(game: GameRecord) => Seats> {
+  const imports = games.filter(
+    (game) => game.sourcePgn !== null && game.status === 'finished',
+  );
+  if (imports.length === 0) {
+    return seats;
+  }
+  const importers = await repository.findPlayers([
+    ...new Set(imports.map((game) => game.playerId)),
+  ]);
+  const owners = await repository.findImportNameOwners([
+    ...new Set(
+      imports
+        .flatMap((game) => [game.whiteName, game.blackName])
+        .filter((name) => name !== null),
+    ),
+  ]);
+  const paired = new Map<GameRecord, Seats>();
+  for (const game of imports) {
+    const side = importedSide(game, importers.get(game.playerId)?.importNames ?? []);
+    if (side === null) {
+      continue;
+    }
+    const otherName = side === 'w' ? game.blackName : game.whiteName;
+    const other = otherName === null ? undefined : owners.get(otherName);
+    if (other === undefined || other === game.playerId) {
+      continue;
+    }
+    const bySide: Seats = { w: null, b: null };
+    bySide[side] = game.playerId;
+    bySide[oppositeColor(side)] = other;
+    paired.set(game, bySide);
+  }
+  return (game) => paired.get(game) ?? seats(game);
+}
+
 export function toMoveDto(move: MoveRecord) {
   return {
     ply: move.ply,
@@ -94,22 +140,41 @@ export function toMoveDto(move: MoveRecord) {
   };
 }
 
+/**
+ * Na importada, o lado vem dos nomes de quem se olha. A cor gravada e de quem
+ * importou, e so vale para os outros quando os nomes nao decidem.
+ */
+function colorFor(
+  game: GameRecord,
+  perspectiveId: PlayerId,
+  names: readonly string[],
+): Color | null {
+  if (game.opponentType === 'online') {
+    return participantColor(game, perspectiveId);
+  }
+  if (game.sourcePgn === null || game.status !== 'finished') {
+    return game.playerColor;
+  }
+  const side = importedSide(game, names);
+  return game.playerId === perspectiveId
+    ? (game.playerColor ?? side)
+    : (side ?? game.playerColor);
+}
+
 /** `perspectiveId` e de quem e `playerColor`: o proprio leitor ou o perfil visitado. */
 function toGameDto(
   game: GameRecord,
   viewerId: PlayerId,
   perspectiveId: PlayerId,
   player: PlayerDirectory,
+  names: readonly string[],
+  { w, b }: Seats,
 ) {
-  const { w, b } = seats(game);
   return {
     id: game.id,
     playerId: game.playerId,
     opponentType: game.opponentType,
-    playerColor:
-      game.opponentType === 'online'
-        ? participantColor(game, perspectiveId)
-        : game.playerColor,
+    playerColor: colorFor(game, perspectiveId, names),
     viewerRole:
       game.playerId === viewerId || game.opponentId === viewerId
         ? ('participant' as const)
@@ -152,11 +217,18 @@ export async function toGameDtos(
   games: readonly GameRecord[],
   perspectiveId: PlayerId = viewerId,
 ) {
+  const seatsOf = await loadSeats(repository, games);
   const player = await loadPlayers(
     repository,
-    games.flatMap((game) => Object.values(seats(game))),
+    games.flatMap((game) => Object.values(seatsOf(game))),
   );
-  return games.map((game) => toGameDto(game, viewerId, perspectiveId, player));
+  const profile = games.some((game) => game.sourcePgn !== null)
+    ? (await repository.findPlayers([perspectiveId])).get(perspectiveId)
+    : undefined;
+  const names = profile?.importNames ?? [];
+  return games.map((game) =>
+    toGameDto(game, viewerId, perspectiveId, player, names, seatsOf(game)),
+  );
 }
 
 /** Itens de listagem: o DTO mais a precisao do ponto de vista escolhido. */

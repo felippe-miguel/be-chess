@@ -21,7 +21,7 @@ import type {
   PlayerId,
   RatedGame,
 } from '@bechess/game-domain';
-import { oppositeColor, publicName } from '@bechess/game-domain';
+import { importedSide, oppositeColor, publicName } from '@bechess/game-domain';
 
 import type {
   Account,
@@ -37,6 +37,7 @@ import type {
   StoredAnalysis,
   StudyItem,
 } from './repository.js';
+import { uniqueOwners } from './repository.js';
 
 interface StoredGame {
   game: GameRecord;
@@ -292,6 +293,35 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
     return { game: cloneGame(game), moves: stored.moves.map((move) => ({ ...move })) };
   }
 
+  private isImportBetween(game: GameRecord, a: PlayerId, b: PlayerId): boolean {
+    const side = importedSide(game, this.players.get(a)?.importNames ?? []);
+    const other = importedSide(game, this.players.get(b)?.importNames ?? []);
+    return (
+      game.sourcePgn !== null &&
+      game.status === 'finished' &&
+      side !== null &&
+      other !== null &&
+      side !== other
+    );
+  }
+
+  /** Importada de outro jogador, entre ele e `playerId`, que este nao importou. */
+  private isSharedImport(game: GameRecord, playerId: PlayerId): boolean {
+    return (
+      game.playerId !== playerId &&
+      this.isImportBetween(game, playerId, game.playerId) &&
+      ![...this.games.values()].some(
+        ({ game: own }) =>
+          own.playerId === playerId &&
+          own.sourcePgn !== null &&
+          own.whiteName === game.whiteName &&
+          own.blackName === game.blackName &&
+          own.initialFen === game.initialFen &&
+          own.currentFen === game.currentFen,
+      )
+    );
+  }
+
   async listGames(
     playerId: PlayerId,
     options: ListGamesOptions = {},
@@ -305,11 +335,13 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
     const matching = [...this.games.values()]
       .filter(
         ({ game, analyses }) =>
-          isParticipant(game, playerId) &&
+          (isParticipant(game, playerId) || this.isSharedImport(game, playerId)) &&
           !(game.opponentType === 'online' && game.status === 'abandoned') &&
           (!options.finished || game.status === 'finished') &&
           (against === undefined ||
-            (game.opponentType === 'online' && isParticipant(game, against))) &&
+            (game.opponentType === 'online' && isParticipant(game, against)) ||
+            ([playerId, against].includes(game.playerId) &&
+              this.isImportBetween(game, playerId, against))) &&
           (!options.analyzed || analyses.size > 0),
       )
       .map((stored) => cloneGame(stored.game))
@@ -529,6 +561,13 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
         return player ? [[id, toProfile(id, player)] as const] : [];
       }),
     );
+  }
+
+  async findImportNameOwners(names: readonly string[]): Promise<Map<string, PlayerId>> {
+    const accounts = [...this.players]
+      .filter(([, player]) => player.email !== null)
+      .map(([id, player]) => ({ id, importNames: player.importNames }));
+    return uniqueOwners(names, accounts);
   }
 
   async searchPlayers(query: string, limit: number): Promise<PlayerProfile[]> {

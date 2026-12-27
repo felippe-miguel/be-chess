@@ -23,6 +23,7 @@ import { Icon, type IconName } from '../ui/Icon.js';
 import { Panel } from '../ui/Panel.js';
 import { compareSides, type ComparisonSection } from './comparison.js';
 import { VersusList } from './VersusList.js';
+import { matchKey } from '../history/historyRows.js';
 
 /** As duas tabelas do lado do confronto; o resto vai embaixo. */
 const FEATURED: Readonly<Record<string, { icon: IconName; subtitle: string }>> = {
@@ -112,11 +113,11 @@ export function CompareView({ client, viewerId, a, b, onOpenGame }: CompareViewP
   // As partidas do confronto vem do ponto de vista de `a`.
   const score = computeStats(loaded.versus, []);
   const { wins, draws, losses } = score.total;
-  const versusIds = new Set(loaded.versus.map((game) => game.id));
+  const versusKeys = new Set(loaded.versus.map(matchKey));
   // Entre os dois, cada lado usa a sua propria copia da partida.
   const considered = (games: readonly GameDto[]) =>
     filter === 'versus'
-      ? games.filter((game) => versusIds.has(game.id))
+      ? games.filter((game) => versusKeys.has(matchKey(game)))
       : filterGames(games, filter);
   const sections = compareSides(
     { games: considered(loaded.a.games), names: loaded.a.player.importNames },

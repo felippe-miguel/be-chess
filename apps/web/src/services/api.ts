@@ -177,7 +177,7 @@ export interface GameDto {
   timeControl: TimeControlDto | null;
   /** null = partida sem relogio. */
   clock: ClockDto | null;
-  /** Preenchidos so em partida online. */
+  /** Em partida online, e na importada entre duas contas. */
   whitePlayer: GamePlayerDto | null;
   blackPlayer: GamePlayerDto | null;
   /** `spectator`: partida encerrada de outros, so leitura. */

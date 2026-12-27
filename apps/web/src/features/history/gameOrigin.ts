@@ -4,7 +4,7 @@ import { describeTimeControl } from '../game/timeControl.js';
 
 type Imported = Pick<GameDto, 'sourcePgn' | 'whiteName' | 'blackName' | 'createdAt'>;
 
-function header(pgn: string, name: string): string | null {
+export function pgnHeader(pgn: string, name: string): string | null {
   return new RegExp(`^\\[${name} "([^"]*)"\\]`, 'm').exec(pgn)?.[1] ?? null;
 }
 
@@ -14,7 +14,7 @@ export function gameOrigin(game: Imported): string | null {
     // Importacoes antigas nao guardavam o PGN, so os nomes.
     return game.whiteName === null && game.blackName === null ? null : 'Importada';
   }
-  const site = `${header(game.sourcePgn, 'Site') ?? ''} ${header(game.sourcePgn, 'Link') ?? ''}`;
+  const site = `${pgnHeader(game.sourcePgn, 'Site') ?? ''} ${pgnHeader(game.sourcePgn, 'Link') ?? ''}`;
   if (/chess\.com/i.test(site)) {
     return 'Chess.com';
   }
@@ -24,10 +24,10 @@ export function gameOrigin(game: Imported): string | null {
 /** Quando a partida foi jogada: a data do PGN, ou a de quando entrou aqui. */
 export function playedAt(game: Imported): string {
   const pgn = game.sourcePgn ?? '';
-  const date = header(pgn, 'UTCDate') ?? header(pgn, 'Date');
+  const date = pgnHeader(pgn, 'UTCDate') ?? pgnHeader(pgn, 'Date');
   const iso = date?.replaceAll('.', '-') ?? '';
   return /^\d{4}-\d{2}-\d{2}$/.test(iso)
-    ? `${iso}T${header(pgn, 'UTCTime') ?? '12:00:00'}Z`
+    ? `${iso}T${pgnHeader(pgn, 'UTCTime') ?? '12:00:00'}Z`
     : game.createdAt;
 }
 
@@ -44,7 +44,7 @@ export function describeGameSpeed(
   if (game.timeControl !== null || gameOrigin(game) === null) {
     return describeTimeControl(game.timeControl);
   }
-  const declared = header(game.sourcePgn ?? '', 'TimeControl') ?? '';
+  const declared = pgnHeader(game.sourcePgn ?? '', 'TimeControl') ?? '';
   const perMove = /^1\/(\d+)$/.exec(declared);
   if (perMove !== null) {
     const days = Math.max(1, Math.round(Number(perMove[1]) / 86_400));

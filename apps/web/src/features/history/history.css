@@ -295,3 +295,18 @@
     padding: 1rem 0.75rem;
   }
 }
+
+.chesscom-games {
+  list-style: none;
+  padding: 0;
+  max-height: 20rem;
+  overflow-y: auto;
+}
+
+.chesscom-games label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+  cursor: pointer;
+}

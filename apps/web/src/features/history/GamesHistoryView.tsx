@@ -1,6 +1,6 @@
 /**
- * Tela de historico de partidas: lista as partidas salvas (mais recente
- * primeiro, exatamente como a API devolve — nao reordenamos), com os tres
+ * Tela de historico de partidas: lista as partidas salvas (a jogada
+ * mais recentemente primeiro, e nao a importada por ultimo), com os tres
  * estados visiveis de carregamento, e as acoes "Abrir", "Copiar PGN" e
  * "Excluir" por linha. A exclusao pede confirmacao na propria linha, em dois
  * passos, em vez de um dialogo do navegador.
@@ -9,9 +9,11 @@ import { useEffect, useState } from 'react';
 
 import { readActiveGameId } from '../../services/activeGame.js';
 import type { AccountDto, ApiClient, GameDto } from '../../services/api.js';
+import { loadAllPages } from '../profile/loadGames.js';
+import { ChessComImport } from './ChessComImport.js';
 import { GameRow } from './GameRow.js';
 import { Icon, IconButton } from '../ui/Icon.js';
-import { appendGames, canDeleteGame, removeGameRow } from './historyRows.js';
+import { canDeleteGame, removeGameRow, sortByPlayed } from './historyRows.js';
 
 const PAGE_SIZE = 50;
 
@@ -19,6 +21,7 @@ interface GamesHistoryViewProps {
   client: ApiClient;
   account: AccountDto;
   onOpenGame(id: string): void;
+  onAccountChange(account: AccountDto): void;
   /**
    * Chamado quando a partida excluida era a partida ativa. O `App` limpa o
    * id ativo do storage e remonta o `GameView`, para a tela de jogo nao
@@ -48,6 +51,7 @@ export function GamesHistoryView({
   client,
   account,
   onOpenGame,
+  onAccountChange,
   onActiveGameDeleted,
 }: GamesHistoryViewProps) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
@@ -59,48 +63,27 @@ export function GamesHistoryView({
   // dois DELETE para a mesma partida.
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteFeedback, setDeleteFeedback] = useState<DeleteFeedback | null>(null);
-  const [hasMore, setHasMore] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useState<string | null>(null);
+  const [visible, setVisible] = useState(PAGE_SIZE);
   const activeGameId = readActiveGameId();
 
-  function load(): void {
-    setState({ status: 'loading' });
-    client
-      .listGames({ limit: PAGE_SIZE })
-      .then((games) => {
-        setState({ status: 'loaded', games });
-        setHasMore(games.length === PAGE_SIZE);
-      })
-      .catch(() => {
+  // Carrega tudo: a API pagina por data de importacao, e a ordem aqui e outra.
+  function refresh(): void {
+    loadAllPages((page) => client.listGames(page)).then(
+      (games) => {
+        setState({ status: 'loaded', games: sortByPlayed(games) });
+      },
+      () => {
         setState({
           status: 'error',
           message: 'Não foi possível carregar o histórico de partidas.',
         });
-      });
+      },
+    );
   }
 
-  function loadMore(offset: number): void {
-    setLoadingMore(true);
-    setMoreError(null);
-    client
-      .listGames({ limit: PAGE_SIZE, offset })
-      .then(
-        (page) => {
-          setState((current) =>
-            current.status === 'loaded'
-              ? { status: 'loaded', games: appendGames(current.games, page) }
-              : current,
-          );
-          setHasMore(page.length === PAGE_SIZE);
-        },
-        () => {
-          setMoreError('Não foi possível carregar mais partidas.');
-        },
-      )
-      .finally(() => {
-        setLoadingMore(false);
-      });
+  function load(): void {
+    setState({ status: 'loading' });
+    refresh();
   }
 
   useEffect(() => {
@@ -179,13 +162,23 @@ export function GamesHistoryView({
         </div>
       ) : null}
 
+      {state.status === 'loaded' ? (
+        <ChessComImport
+          client={client}
+          account={account}
+          games={state.games}
+          onAccountChange={onAccountChange}
+          onImported={refresh}
+        />
+      ) : null}
+
       {state.status === 'loaded' && state.games.length === 0 ? (
         <p className="history-empty">Nenhuma partida salva ainda.</p>
       ) : null}
 
       {state.status === 'loaded' && state.games.length > 0 ? (
         <ul className="history-list history-cards">
-          {state.games.map((game) => (
+          {state.games.slice(0, visible).map((game) => (
             <GameRow
               key={game.id}
               game={game}
@@ -253,15 +246,13 @@ export function GamesHistoryView({
         </ul>
       ) : null}
 
-      {moreError !== null ? <p className="history-row-error">{moreError}</p> : null}
-      {state.status === 'loaded' && hasMore ? (
+      {state.status === 'loaded' && state.games.length > visible ? (
         <button
           type="button"
           className="history-more"
-          disabled={loadingMore}
-          onClick={() => loadMore(state.games.length)}
+          onClick={() => setVisible(visible + PAGE_SIZE)}
         >
-          {loadingMore ? 'Carregando...' : 'Carregar mais'}
+          Carregar mais
         </button>
       ) : null}
     </div>

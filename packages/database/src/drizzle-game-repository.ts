@@ -19,9 +19,11 @@ import {
   isNull,
   lte,
   ne,
+  notExists,
   or,
   sql,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Color, Fen } from '@bechess/chess-core';
 import type {
   ClockState,
@@ -63,6 +65,7 @@ import type {
   StoredAnalysis,
   StudyItem,
 } from './repository.js';
+import { uniqueOwners } from './repository.js';
 
 /** Desfaz a transacao do lance quando a partida mudou desde a leitura. */
 class StaleGameError extends Error {}
@@ -300,6 +303,16 @@ function stateToColumns(state: GameStateFields) {
 function participant(playerId: PlayerId) {
   return or(eq(games.playerId, playerId), eq(games.opponentId, playerId));
 }
+
+/** Os nomes declarados pelos dois aparecem em lados opostos do cabecalho. */
+function oppositeSides(mine: string[], theirs: string[]) {
+  return or(
+    and(inArray(games.whiteName, mine), inArray(games.blackName, theirs)),
+    and(inArray(games.blackName, mine), inArray(games.whiteName, theirs)),
+  );
+}
+
+const finishedImport = and(isNotNull(games.sourcePgn), eq(games.status, 'finished'));
 
 const profileColumns = {
   id: players.id,
@@ -558,17 +571,28 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
     options: ListGamesOptions = {},
   ): Promise<GameRecord[]> {
     const { against } = options;
+    const names = await this.findImportNames(
+      against === undefined ? [playerId] : [playerId, against],
+    );
+    const mine = names.get(playerId) ?? [];
     const query = this.db
       .select()
       .from(games)
       .where(
         and(
-          participant(playerId),
+          or(participant(playerId), this.sharedImport(playerId, mine)),
           or(ne(games.opponentType, 'online'), ne(games.status, 'abandoned')),
           options.finished ? eq(games.status, 'finished') : undefined,
           against === undefined
             ? undefined
-            : and(eq(games.opponentType, 'online'), participant(against)),
+            : or(
+                and(eq(games.opponentType, 'online'), participant(against)),
+                and(
+                  finishedImport,
+                  inArray(games.playerId, [playerId, against]),
+                  oppositeSides(mine, names.get(against) ?? []),
+                ),
+              ),
           options.analyzed
             ? exists(
                 this.db
@@ -584,6 +608,54 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
       .$dynamic();
     const rows = await (options.limit === undefined ? query : query.limit(options.limit));
     return rows.map(rowToGameRecord);
+  }
+
+  private async findImportNames(ids: PlayerId[]): Promise<Map<PlayerId, string[]>> {
+    const rows = await this.db
+      .select({ id: players.id, importNames: players.importNames })
+      .from(players)
+      .where(inArray(players.id, ids));
+    return new Map(rows.map((row) => [row.id, row.importNames]));
+  }
+
+  /** Importada de outro jogador, entre ele e `playerId`, que este nao importou. */
+  private sharedImport(playerId: PlayerId, mine: string[]) {
+    if (mine.length === 0) {
+      return undefined;
+    }
+    const own = alias(games, 'own');
+    const ownerDeclared = (column: typeof games.whiteName | typeof games.blackName) =>
+      exists(
+        this.db
+          .select({ one: sql`1` })
+          .from(players)
+          .where(
+            and(eq(players.id, games.playerId), sql`${players.importNames} ? ${column}`),
+          ),
+      );
+    return and(
+      finishedImport,
+      ne(games.playerId, playerId),
+      or(
+        and(inArray(games.whiteName, mine), ownerDeclared(games.blackName)),
+        and(inArray(games.blackName, mine), ownerDeclared(games.whiteName)),
+      ),
+      notExists(
+        this.db
+          .select({ one: sql`1` })
+          .from(own)
+          .where(
+            and(
+              eq(own.playerId, playerId),
+              isNotNull(own.sourcePgn),
+              eq(own.whiteName, games.whiteName),
+              eq(own.blackName, games.blackName),
+              eq(own.initialFen, games.initialFen),
+              eq(own.currentFen, games.currentFen),
+            ),
+          ),
+      ),
+    );
   }
 
   async findFinishedGame(
@@ -856,6 +928,22 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
       .leftJoin(playerAvatars, eq(playerAvatars.playerId, players.id))
       .where(inArray(players.id, [...ids]));
     return new Map(rows.map((row) => [row.id, rowToProfile(row)]));
+  }
+
+  async findImportNameOwners(names: readonly string[]): Promise<Map<string, PlayerId>> {
+    if (names.length === 0) {
+      return new Map();
+    }
+    const rows = await this.db
+      .select({ id: players.id, importNames: players.importNames })
+      .from(players)
+      .where(
+        and(
+          isNotNull(players.email),
+          or(...names.map((name) => sql`${players.importNames} ? ${name}`)),
+        ),
+      );
+    return uniqueOwners(names, rows);
   }
 
   async searchPlayers(query: string, limit: number): Promise<PlayerProfile[]> {

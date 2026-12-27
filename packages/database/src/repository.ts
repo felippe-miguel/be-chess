@@ -105,7 +105,7 @@ export interface ListGamesOptions {
   offset?: number;
   /** So encerradas. */
   finished?: boolean;
-  /** So partidas online entre o jogador e este. */
+  /** So partidas entre o jogador e este: online, ou importadas por um dos dois. */
   against?: PlayerId;
   /** So com alguma analise salva. */
   analyzed?: boolean;
@@ -162,6 +162,18 @@ export interface AccountRepository {
   deleteSession(tokenHash: string): Promise<void>;
 }
 
+export function uniqueOwners(
+  names: readonly string[],
+  accounts: readonly { id: PlayerId; importNames: readonly string[] }[],
+): Map<string, PlayerId> {
+  return new Map(
+    names.flatMap((name) => {
+      const owners = accounts.filter((account) => account.importNames.includes(name));
+      return owners.length === 1 ? [[name, owners[0]!.id] as const] : [];
+    }),
+  );
+}
+
 export interface GameRepository {
   /** Jogador anonimo (ADR-011), que hoje so existe no historico: nao sobrescreve um existente. */
   upsertPlayer(id: PlayerId, displayName?: string | null): Promise<void>;
@@ -179,6 +191,9 @@ export interface GameRepository {
   /**
    * Lista as partidas que o jogador criou ou aceitou, da mais recente para a
    * mais antiga. Online abortada fica de fora.
+   *
+   * Entra tambem a importada encerrada de outro jogador com um `importNames` de
+   * cada um em lados opostos, a menos que este ja tenha importado a mesma.
    */
   listGames(playerId: PlayerId, options?: ListGamesOptions): Promise<GameRecord[]>;
 
@@ -260,6 +275,9 @@ export interface GameRepository {
   searchPlayers(query: string, limit: number): Promise<PlayerProfile[]>;
 
   findAvatar(id: PlayerId): Promise<Avatar | null>;
+
+  /** A conta que declarou cada nome em `importNames`; nome de duas fica de fora. */
+  findImportNameOwners(names: readonly string[]): Promise<Map<string, PlayerId>>;
 
   /** Partidas online encerradas, com so o que o rating precisa. */
   listRatedGames(): Promise<RatedGame[]>;
