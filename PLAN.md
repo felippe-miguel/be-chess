@@ -19,7 +19,6 @@ Identidade pixel art e dark fantasy, sem tocar em backend, regras ou contratos, 
 sem exibir dado que não existe. O tabuleiro nunca fica menor que o anterior ao
 redesign. Cada etapa é um PR reversível; há revisão visual após as etapas 1, 4 e 5.
 
-- [ ] 5. Conferir na tela o novo enquadramento da análise
 - [ ] 8. Faltam conta e convite (pedem referência). O tabuleiro do exercício ainda
       reserva largura de uma barra de vantagem que não tem
 - [ ] 10. Refinamento, acessibilidade e fim do `legacy.css`. Decidir se o menu fica
