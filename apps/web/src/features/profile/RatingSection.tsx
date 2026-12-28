@@ -1,11 +1,10 @@
-/** Ratings por ritmo, a variacao recente e a evolucao dos tres. */
+/** Ratings por ritmo, a variacao recente e a evolucao dos tres, no topo do perfil. */
 import boltIcon from '../../assets/stats/bolt.png';
 import flameIcon from '../../assets/stats/flame.png';
 import timerIcon from '../../assets/stats/timer.png';
 import type { PlayerDetailsDto, Speed } from '../../services/api.js';
 import { formatPlayedAt } from '../history/historyRows.js';
 import { ratingChange } from '../home/home.js';
-import { Panel } from '../ui/Panel.js';
 import { gridValues, ratingDomain, shortDate, timeFraction } from './chart.js';
 import { LineChart, type Series } from './LineChart.js';
 
@@ -51,11 +50,8 @@ export function RatingSection({ details, onOpenGame }: RatingSectionProps) {
     : null;
 
   return (
-    <Panel
-      title="Rating"
-      icon="trend"
-      subtitle="Sua evolução de rating ao longo do tempo."
-    >
+    <div className="profile-rating">
+      <h3>Rating</h3>
       <div className="rating-body">
         <ul className="rating-list">
           {SPEEDS.map(({ id, label }) => {
@@ -96,11 +92,7 @@ export function RatingSection({ details, onOpenGame }: RatingSectionProps) {
           })}
         </ul>
 
-        {domain === null ? (
-          <p className="panel-section-note">
-            O gráfico aparece depois de duas partidas online com relógio num mesmo ritmo.
-          </p>
-        ) : (
+        {domain === null ? null : (
           <div className="chart-with-legend">
             <LineChart
               series={series}
@@ -122,6 +114,6 @@ export function RatingSection({ details, onOpenGame }: RatingSectionProps) {
           </div>
         )}
       </div>
-    </Panel>
+    </div>
   );
 }

@@ -241,7 +241,8 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   A chave no topo da análise alterna entre **Clássico** (o descrito acima) e
   **Mentor**, para quem está aprendendo: categorias mais simples, o que o lance fez, uma
   alternativa que abre no tabuleiro, o conceito por trás e a aba Aprendizado, sem
-  gráfico nem precisão. O modo em que a análise abre se escolhe no perfil (ADR-058).
+  gráfico nem precisão. O modo em que a análise abre se escolhe na aba
+  Configuração do perfil (ADR-058).
   Nos dois modos, o tabuleiro destaca as peças de que a etiqueta do lance fala.
 
   A análise roda **no próprio navegador** e, numa partida salva na sua conta, é
@@ -251,8 +252,8 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
 - **Seus padrões**: em Estudos, o que se repete nas últimas partidas analisadas, o
   que melhorar e o que vai bem, com a lição que ajuda (ADR-059).
 
-- **Perfil**: números, gráficos de resultado e de precisão e as últimas
-  partidas. No histórico, cada partida mostra a origem (Chess.com, Lichess) e,
+- **Perfil**: rating, números, gráficos de resultado e de precisão e as últimas
+  partidas. Dados da conta, aparência e modo de análise ficam na aba Configuração. No histórico, cada partida mostra a origem (Chess.com, Lichess) e,
   se analisada, a precisão das brancas e das pretas. O perfil também soma os
   seus lances por classificação e os erros por partida (partida analisada antes
   disso entra ao ser reaberta).

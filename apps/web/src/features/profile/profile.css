@@ -110,8 +110,17 @@
 
 /* Topo do perfil */
 
-.profile-card.profile-hero {
+/* Quem e o jogador e, ao lado, o rating; sem largura, um embaixo do outro. */
+.profile-card.profile-top {
   flex-direction: row;
+  flex-wrap: wrap;
+  gap: 1.25rem 2rem;
+}
+
+.profile-hero {
+  flex: 1 1 22rem;
+  min-width: 0;
+  display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 1.25rem;
@@ -130,7 +139,7 @@
 }
 
 .profile-hero-text {
-  flex: 1 1 16rem;
+  flex: 1 1 10rem;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -144,6 +153,7 @@
 }
 
 .profile-action {
+  align-self: flex-start;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -261,14 +271,27 @@ button.mode-option {
 
 /* Rating */
 
+.profile-rating {
+  flex: 1.5 1 24rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
 .rating-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
 }
 
+.rating-body .chart-with-legend {
+  flex: 2 1 18rem;
+}
+
 .rating-list {
+  flex: 1 1 15rem;
   margin: 0;
   padding: 0 0.75rem;
   list-style: none;
@@ -576,12 +599,6 @@ button.mode-option {
 
 .result-loss {
   color: var(--color-danger);
-}
-
-@media (min-width: 900px) {
-  .rating-body {
-    grid-template-columns: minmax(15rem, 1fr) minmax(0, 3fr);
-  }
 }
 
 @media (min-width: 1100px) {
