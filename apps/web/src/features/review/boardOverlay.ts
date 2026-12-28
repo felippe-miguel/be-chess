@@ -115,6 +115,43 @@ export function boardOverlay({
   };
 }
 
+/**
+ * As bordas do tabuleiro em que a casa encosta, das duas para onde o selo
+ * transborda: ali ele seria cortado e tem de ficar dentro da casa.
+ */
+export function markEdges(
+  square: Square,
+  orientation: 'white' | 'black',
+): { readonly top: boolean; readonly right: boolean } {
+  const [topRank, rightFile] = orientation === 'white' ? ['8', 'h'] : ['1', 'a'];
+  return { top: square.endsWith(topRank), right: square.startsWith(rightFile) };
+}
+
+/** Seta no formato do `react-chessboard`. */
+export interface BoardArrow {
+  readonly startSquare: string;
+  readonly endSquare: string;
+  readonly color: string;
+}
+
+/**
+ * Tira as setas que o usuario ja desenhou com o botao direito. A biblioteca usa
+ * origem e destino como `key`: duas iguais deixam uma orfa no tabuleiro, que
+ * nenhuma navegacao apaga.
+ */
+export function withoutDrawn(
+  arrows: readonly BoardArrow[],
+  drawn: readonly BoardArrow[],
+): BoardArrow[] {
+  return arrows.filter(
+    (arrow) =>
+      !drawn.some(
+        (other) =>
+          other.startSquare === arrow.startSquare && other.endSquare === arrow.endSquare,
+      ),
+  );
+}
+
 function destinationOf(uci: Uci, classification: MoveLabel): ClassificationMark | null {
   const parsed = parseUci(uci);
   return parsed === null ? null : { square: parsed.to, classification };
