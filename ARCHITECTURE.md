@@ -231,7 +231,7 @@ apontado. O `squareRenderer` substitui a casa inteira, então precisa reaplicar 
 ## ADR-022 — A análise toma as duas colunas, sem mover o tabuleiro
 
 Sobra largura e falta altura. A análise ocupa o espaço da lateral e do resto à
-direita, em quatro abas (lances, visão geral, estatísticas, momentos-chave), com
+direita, em abas que dependem do modo (ADR-058), com
 o cabeçalho dentro dela: acima do tabuleiro ele custaria altura. O tamanho do
 tabuleiro sai das mesmas variáveis com ou sem análise, então nada se move ao
 abri-la.
@@ -242,6 +242,50 @@ Explica todo lance comparando a linha jogada com a melhor. Tática só explica u
 erro se a linha da engine mostrar o material caindo; defeito posicional só se o
 melhor lance não o tivesse. Sem causa concreta, diz apenas como a avaliação mudou.
 LLM, se um dia entrar, só redige.
+
+## ADR-058 — Modo Mentor: outra leitura da mesma análise
+
+Clássico e Mentor leem as mesmas posições salvas. Trocar de modo só troca rótulos
+e painéis: a engine não roda e nada novo é gravado (ADR-044). Perfil, estudos e
+estatísticas continuam no Clássico, que é o que o resumo salvo conta.
+
+- Cinco categorias: Lendário (brilhante), Excelente ("great"), Sólido, Deslize e
+  Desastre. Melhor lance e teoria continuam com o rótulo e o ícone do Clássico: se
+  virassem Sólido, a lista esconderia que a pessoa acertou ou seguiu a abertura.
+  Forçado, astuto e imprecisão leve são Sólidos.
+- Deslize é perder mais de 10 pontos de chance de vitória ou uma peça leve;
+  Desastre, mais de 20. Perder dama ou torre, ou permitir mate, é **sempre**
+  Desastre, mesmo com a partida decidida: ali a chance de vitória quase não muda e
+  esconderia o erro que mais ensina. A avaliação precisa cair junto, para
+  sacrifício não contar.
+- Devolver o presente do adversário é só Deslize. A melhor jogada nunca é culpada.
+- O Mentor não mostra gráfico, precisão nem centipeões. A barra de vantagem fica,
+  sem número.
+- O padrão se escolhe no perfil e fica na conta, com cópia no navegador para quem
+  sai ou joga sem conta; sem escolha, é Mentor. A chave no cabeçalho da análise vale
+  só para aquela partida.
+
+## ADR-059 — Etiquetas dizem o que o lance fez, e na dúvida se calam
+
+`insights.ts` junta os detectores do coach em etiquetas, iguais nos dois modos e
+também derivadas na tela. Peça atacada só pela geometria era alarme falso em 72%
+dos lances apontados: perda de material exige a linha da engine e a avaliação
+concordando, e defeito posicional só aparece em lance ruim, que o melhor não teria
+e que não derrubou a partida. Bateria, desvio, sobrecarga, casa forte e espaço
+ficaram de fora por falta de detector confiável.
+
+O tabuleiro contorna as casas de que a etiqueta fala, com a seta do lance que
+explica a ameaça. Só entra o que vale na posição da tela: chance perdida fala da
+anterior e não tem destaque.
+
+A aba Aprendizado soma as etiquetas de uma partida e um lado. O corriqueiro exige
+duas ocorrências; erro concreto entra com uma.
+
+"Seus padrões", em Estudos, soma as últimas 20 partidas analisadas. A contagem por
+etiqueta vai no resumo da análise (ADR-044), e é por partidas, não por lances: dez
+descuidos num dia ruim não são um hábito. Análise anterior às etiquetas é
+completada ao abrir Estudos, das posições salvas e sem engine; só a própria é
+regravada (ADR-052).
 
 ## ADR-038 — Linha alternativa é um ramo linear, em memória
 

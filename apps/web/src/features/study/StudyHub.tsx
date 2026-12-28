@@ -5,7 +5,10 @@ import mistakesArt from '../../assets/study/mistakes.png';
 import todo from '../../assets/study/todo.png';
 import { Icon } from '../ui/Icon.js';
 import { ProgressBar } from '../ui/ProgressBar.js';
+import type { BackfillProgress } from './backfill.js';
 import { LESSONS, TRACK_LABELS, type Lesson, type Track } from './lessons.js';
+import { PatternsCard } from './PatternsCard.js';
+import type { PlayerPatterns } from './patterns.js';
 import type { Recommendation } from './recommend.js';
 import { TRACK_ART, TRACK_BADGES } from './trackArt.js';
 
@@ -19,6 +22,9 @@ interface StudyHubProps {
   suggestions: readonly Recommendation[];
   /** Por que nenhuma sugestao tem motivo; `null` quando alguma tem. */
   note: string | null;
+  patterns: PlayerPatterns;
+  /** Partidas antigas sendo lidas; `null` quando nao ha. */
+  reading: BackfillProgress | null;
   /** Percentual resolvido do conjunto de licoes. */
   percentOf(lessons: readonly Lesson[]): number;
   onOpen(item: string): void;
@@ -28,6 +34,8 @@ interface StudyHubProps {
 export function StudyHub({
   suggestions,
   note,
+  patterns,
+  reading,
   percentOf,
   onOpen,
   onOpenMistakes,
@@ -88,6 +96,8 @@ export function StudyHub({
             );
           })}
         </section>
+
+        <PatternsCard patterns={patterns} reading={reading} onOpen={onOpen} />
 
         {(Object.keys(TRACK_LABELS) as Track[]).map((track) => {
           const lessons = LESSONS.filter((lesson) => lesson.track === track);

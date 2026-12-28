@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
 import { chessRules } from '@bechess/chess-core';
+import type { AppliedMove } from '@bechess/chess-core';
 
 import type { CandidateMove } from './candidates.js';
 import type { MoveClassification } from './classification.js';
-import { explainCorrection, explainMove, keyMoments, type Explanation } from './coach.js';
+import {
+  describeWin,
+  explainCorrection,
+  explainMove,
+  findRescue,
+  keyMoments,
+  type Explanation,
+} from './coach.js';
 import { MATE_SCORE_CP } from './evaluation.js';
+import { findTactic } from './tactics.js';
 import type { MoveReview, PositionAnalysis } from './reviewModel.js';
 
 interface Scenario {
@@ -426,7 +435,7 @@ describe('explainMove: sem motivo concreto', () => {
 
   it('says how the standing changed', () => {
     expect(explain({ ...quiet, cpBefore: 150, cpAfter: 0 })).toBe(
-      'A posição passa de uma vantagem para a posição equilibrada.',
+      'A posição passa de uma vantagem para o equilíbrio.',
     );
   });
 });
@@ -452,6 +461,38 @@ describe('explainMove: taticas e posicao', () => {
         best: 'Kf1 Kd7',
       }),
     ).toBe('Deixa peões dobrados na coluna d.');
+  });
+});
+
+describe('explainMove: rotulo do modo', () => {
+  // O mesmo lance lido com outro rotulo: a explicacao acompanha a tela.
+  const fen = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1';
+  const move = chessRules.createGame({ fen }).move('Kd1')!;
+  const position = { bestMove: null, candidates: [], cpWhitePov: 0, depth: 12 };
+  const analyses = [
+    { ...position, ply: 0, fen },
+    { ...position, ply: 1, fen: move.fenAfter },
+  ];
+  const review = {
+    ply: 1,
+    san: move.san,
+    color: 'w',
+    cpBefore: 0,
+    cpAfter: 0,
+    bestMove: null,
+    classification: 'inaccuracy',
+    opening: null,
+  } as unknown as MoveReview;
+
+  it('does not speak of a mistake when the label is solid', () => {
+    expect(explainMove(review, analyses)?.reason).toBe(NO_CONCRETE_REASON);
+    expect(explainMove(review, analyses, 'solid')?.reason).toBe(
+      'Mantém a posição equilibrada.',
+    );
+  });
+
+  it('explains the mistake when the label is a slip', () => {
+    expect(explainMove(review, analyses, 'slip')?.reason).toBe(NO_CONCRETE_REASON);
   });
 });
 
@@ -498,5 +539,54 @@ describe('keyMoments', () => {
       classification: 'blunder',
     } as Parameters<typeof keyMoments>[0][number];
     expect(keyMoments([review], [])).toEqual([]);
+  });
+});
+
+describe('describeWin: peca presa', () => {
+  const [b3, kd2] = ((): AppliedMove[] => {
+    const game = chessRules.createGame({ fen: '4k3/8/8/1p6/b7/8/1PP5/4K3 w - - 0 1' });
+    return ['b3', 'Kd7', 'Kd2'].flatMap((san) => game.move(san) ?? []);
+  })().filter((move) => move.color === 'w') as [AppliedMove, AppliedMove];
+  const gain = {
+    event: kd2,
+    fork: null,
+    tactic: findTactic(b3),
+    wonCp: 300,
+    totalCp: 300,
+  };
+
+  it('traps a piece instead of "making" a trapped one', () => {
+    expect(describeWin({ ...gain, first: b3 })).toMatch(/^Prende uma peça: /);
+    expect(describeWin({ ...gain, first: kd2 })).toMatch(/^Prepara uma peça presa: /);
+  });
+});
+
+describe('findRescue', () => {
+  const rescue = (fen: string, san: string) => {
+    const move = chessRules.createGame({ fen }).move(san);
+    if (move === null) {
+      throw new Error(`lance ilegal no cenario: ${san}`);
+    }
+    return findRescue(move);
+  };
+
+  it('does not save a piece that a check only postpones losing', () => {
+    expect(rescue('4k3/8/8/8/3b4/8/6RK/N7 w - - 0 30', 'Re2+')).toBeNull();
+  });
+
+  it('does not call a defended piece attacked because its side is in check', () => {
+    // O cavalo de a1 tem a torre de a5; o xeque so impede a recaptura agora.
+    expect(rescue('4r1k1/8/8/R7/3b4/8/8/N3K3 w - - 0 30', 'Kf1')).toBeNull();
+  });
+
+  it('keeps a real escape that happens to give check', () => {
+    expect(rescue('4k3/8/8/8/3b4/8/8/R6K w - - 0 30', 'Re1+')).toMatchObject({
+      escaped: true,
+      square: 'e1',
+    });
+    expect(rescue('4k3/8/8/8/3b4/8/4R3/N6K w - - 0 30', 'Re1+')).toMatchObject({
+      escaped: false,
+      square: 'a1',
+    });
   });
 });

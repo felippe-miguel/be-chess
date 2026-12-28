@@ -68,6 +68,11 @@ export interface AccuracyDto {
     white: Readonly<Record<string, number>>;
     black: Readonly<Record<string, number>>;
   };
+  /** Lances por etiqueta (`insights.ts`), sem as neutras; falta em analise antiga. */
+  insights?: {
+    white: Readonly<Record<string, number>>;
+    black: Readonly<Record<string, number>>;
+  };
   opening?: { eco: string; name: string } | null;
 }
 
@@ -245,6 +250,7 @@ export interface AccountDto {
   importNames: string[];
   boardTheme: string | null;
   pieceSet: string | null;
+  classificationMode: string | null;
 }
 
 export interface ProfilePatch {
@@ -253,6 +259,7 @@ export interface ProfilePatch {
   importNames?: string[];
   boardTheme?: string;
   pieceSet?: string;
+  classificationMode?: string;
 }
 
 export type AvatarMime = 'image/webp' | 'image/jpeg' | 'image/png';

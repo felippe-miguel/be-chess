@@ -11,19 +11,16 @@ import { useEffect, useRef } from 'react';
 import type { AppliedMove } from '@bechess/chess-core';
 
 import { withFigurines } from '../review/candidates.js';
-import {
-  CLASSIFICATION_DISPLAY,
-  type MoveClassification,
-} from '../review/classification.js';
 import { ClassificationIcon } from '../review/ClassificationIcon.js';
+import { LABEL_DISPLAY, type MoveLabel } from '../review/moveLabel.js';
 import { groupMovesByTurn } from './moveResolution.js';
 
 interface MoveListProps {
   history: AppliedMove[];
   viewPly: number;
   goToPly: (ply: number) => void;
-  /** Classificacao por ply; vazio enquanto o review nao rodou. */
-  classifications?: ReadonlyMap<number, MoveClassification>;
+  /** Rotulo por ply, no modo atual; vazio enquanto o review nao rodou. */
+  classifications?: ReadonlyMap<number, MoveLabel>;
 }
 
 export function MoveList({ history, viewPly, goToPly, classifications }: MoveListProps) {
@@ -46,8 +43,7 @@ export function MoveList({ history, viewPly, goToPly, classifications }: MoveLis
   function renderMoveButton(move: AppliedMove) {
     const isActive = move.ply === viewPly;
     const classification = classifications?.get(move.ply);
-    const display =
-      classification === undefined ? null : CLASSIFICATION_DISPLAY[classification];
+    const display = classification === undefined ? null : LABEL_DISPLAY[classification];
     return (
       <button
         type="button"

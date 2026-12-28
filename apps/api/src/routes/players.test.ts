@@ -103,6 +103,7 @@ describe('perfis e partidas de outros jogadores', () => {
       importNames: [],
       boardTheme: null,
       pieceSet: null,
+      classificationMode: null,
     });
     expect((await get(eva, '/auth/me')).account.name).toBe(
       `Jogador ${eva.id.slice(0, 4)}`,
@@ -131,9 +132,20 @@ describe('perfis e partidas de outros jogadores', () => {
       { importNames: ['1', '2', '3', '4', '5', '6'] },
       { importNames: [''] },
       { boardTheme: 'Madeira!' },
+      { classificationMode: 'expert' },
+      { classificationMode: null },
     ]) {
       expect((await call(ana, 'PATCH', '/me', body)).statusCode).toBe(400);
     }
+  });
+
+  it('conta: o modo de analise e salvo e so o dono o ve', async () => {
+    const patched = await call(ana, 'PATCH', '/me', { classificationMode: 'classic' });
+    expect(patched.json().account.classificationMode).toBe('classic');
+    expect((await get(ana, '/auth/me')).account.classificationMode).toBe('classic');
+    expect((await get(eva, `/players/${ana.id}`)).player).not.toHaveProperty(
+      'classificationMode',
+    );
   });
 
   it('avatar: grava, serve e apaga; recusa conteudo invalido ou grande', async () => {

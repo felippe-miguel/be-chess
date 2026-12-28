@@ -6,6 +6,7 @@ import { LessonView } from './LessonView.js';
 import { Crumbs } from './Crumbs.js';
 import { LESSONS, MISTAKES_ITEM, type Lesson } from './lessons.js';
 import { MistakesView } from './MistakesView.js';
+import { playerPatterns } from './patterns.js';
 import {
   percentSolved,
   toProgress,
@@ -15,7 +16,11 @@ import {
 import { fetchPuzzles, type PuzzleSet } from './puzzles.js';
 import { recommendLessons } from './recommend.js';
 import { StudyHub } from './StudyHub.js';
+import { useInsightBackfill } from './useInsightBackfill.js';
 
+/** O maximo da API: os padroes pedem 20 partidas analisadas. */
+const LISTED_GAMES = 100;
+/** A janela do recomendado. */
 const RECENT_GAMES = 30;
 const RECOMMENDED = 3;
 
@@ -32,6 +37,7 @@ export function StudyView({ client, account, open, onOpen }: StudyViewProps) {
   const [progress, setProgress] = useState<StudyProgress | null>(null);
   const [recent, setRecent] = useState<readonly GameDto[] | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
+  const backfill = useInsightBackfill(client, account, recent);
 
   useEffect(() => {
     void fetchPuzzles().then(setPuzzles);
@@ -43,7 +49,7 @@ export function StudyView({ client, account, open, onOpen }: StudyViewProps) {
       },
     );
     client
-      .listPlayerGames(account.id, { limit: RECENT_GAMES })
+      .listPlayerGames(account.id, { limit: LISTED_GAMES })
       .then(setRecent, () => setRecent([]));
   }, [client, account.id]);
 
@@ -64,7 +70,12 @@ export function StudyView({ client, account, open, onOpen }: StudyViewProps) {
 
   const exercisesOf = (lesson: Lesson) => puzzles?.get(lesson.id) ?? [];
   const lesson = LESSONS.find((candidate) => candidate.id === open);
-  const recommended = recommendLessons(recent, account.importNames, LESSONS);
+  const recommended = recommendLessons(
+    recent.slice(0, RECENT_GAMES),
+    account.importNames,
+    LESSONS,
+  );
+  const patterns = playerPatterns(backfill.games, account.importNames);
   const withReason = recommended.lessons.filter((entry) => entry.reason !== null);
   const suggestions = (withReason.length > 0 ? withReason : recommended.lessons).slice(
     0,
@@ -109,6 +120,8 @@ export function StudyView({ client, account, open, onOpen }: StudyViewProps) {
           ) : null}
           <StudyHub
             suggestions={suggestions}
+            patterns={patterns}
+            reading={backfill.progress}
             note={
               withReason.length > 0
                 ? null

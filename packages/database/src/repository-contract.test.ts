@@ -787,6 +787,10 @@ export function defineGameRepositoryContract(
       await repository.updateProfile(id, {});
       await repository.updateProfile(id, { bio: 'oi', importNames: ['ana99'] });
       await repository.updateProfile(id, { boardTheme: 'wood' });
+      expect((await repository.findProfile(id))?.classificationMode).toBeNull();
+      await repository.updateProfile(id, { classificationMode: 'classic' });
+      // Outro PATCH nao apaga o modo.
+      await repository.updateProfile(id, { bio: 'oi' });
 
       expect(await repository.findProfile(id)).toMatchObject({
         email,
@@ -795,6 +799,7 @@ export function defineGameRepositoryContract(
         importNames: ['ana99'],
         boardTheme: 'wood',
         pieceSet: null,
+        classificationMode: 'classic',
       });
       const profile = (await repository.findPlayers([id])).get(id)!;
       expect(profile.hasAccount).toBe(true);

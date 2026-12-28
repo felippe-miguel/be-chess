@@ -11,9 +11,9 @@ import { Chessboard } from 'react-chessboard';
 import { chessRules } from '@bechess/chess-core';
 import type { Color, Piece, Square } from '@bechess/chess-core';
 
-import { CLASSIFICATION_DISPLAY } from '../review/classification.js';
 import { ClassificationIcon } from '../review/ClassificationIcon.js';
 import type { BoardOverlay } from '../review/boardOverlay.js';
+import { LABEL_DISPLAY } from '../review/moveLabel.js';
 import { PIECES } from '../theme/pieces.js';
 import { useTheme } from '../theme/ThemeContext.js';
 import { boardThemeOf, pieceSetOf } from '../theme/themes.js';
@@ -67,6 +67,9 @@ const CHECK_STYLE: CSSProperties = { backgroundColor: 'var(--board-check)' };
  */
 const REVIEW_ARROW_COLOR = 'rgba(96, 165, 250, 0.85)';
 
+/** A seta da ameaca que a etiqueta em foco descreve. */
+const THREAT_ARROW_COLOR = 'rgba(239, 68, 68, 0.7)';
+
 const NO_OVERLAY: BoardOverlay = { mark: null, arrow: null };
 
 /** Localiza a casa do rei de `color` num tabuleiro no formato de `ChessGame.board()`. */
@@ -119,6 +122,8 @@ export function BoardPanel({
   const theme = useTheme();
   const colors = boardThemeOf(theme.boardTheme);
 
+  const { mark, arrow, highlight = null, threat = null } = overlay;
+
   const squareStyles = useMemo(() => {
     const styles: Record<string, CSSProperties> = {};
 
@@ -153,10 +158,19 @@ export function BoardPanel({
       }
     }
 
-    return styles;
-  }, [displayedFen, selectedSquare, legalDestinations, lastMove]);
+    // Contorno, e nao fundo: convive com ultimo lance, xeque e selecao.
+    if (highlight !== null) {
+      const tone = highlight.tone === 'bad' ? 'bad' : 'good';
+      for (const square of highlight.squares) {
+        styles[square] = {
+          ...styles[square],
+          boxShadow: `inset 0 0 0 4px var(--board-highlight-${tone})`,
+        };
+      }
+    }
 
-  const { mark, arrow } = overlay;
+    return styles;
+  }, [displayedFen, selectedSquare, legalDestinations, lastMove, highlight]);
 
   /**
    * O selo da classificacao na casa de destino do lance.
@@ -170,7 +184,7 @@ export function BoardPanel({
     if (mark === null) {
       return undefined;
     }
-    const display = CLASSIFICATION_DISPLAY[mark.classification];
+    const display = LABEL_DISPLAY[mark.classification];
     return ({ square, children }: { square: string; children?: ReactNode }) => (
       <div
         className="board-square"
@@ -192,16 +206,13 @@ export function BoardPanel({
 
   const arrows = useMemo(
     () =>
-      arrow === null
-        ? []
-        : [
-            {
-              startSquare: arrow.from,
-              endSquare: arrow.to,
-              color: arrowColor,
-            },
-          ],
-    [arrow, arrowColor],
+      [
+        { move: threat, color: THREAT_ARROW_COLOR },
+        { move: arrow, color: arrowColor },
+      ].flatMap(({ move, color }) =>
+        move === null ? [] : [{ startSquare: move.from, endSquare: move.to, color }],
+      ),
+    [threat, arrow, arrowColor],
   );
 
   return (

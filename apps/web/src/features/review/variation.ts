@@ -3,7 +3,7 @@
  * partida e vive so na aba (ADR-038). Puro e testavel em Node (ADR-008).
  */
 import { chessRules } from '@bechess/chess-core';
-import type { AppliedMove, Fen, MoveInput } from '@bechess/chess-core';
+import type { AppliedMove, Fen, MoveInput, San } from '@bechess/chess-core';
 
 export interface Variation {
   readonly moves: readonly AppliedMove[];
@@ -36,4 +36,21 @@ export function playInVariation(
     return { moves, cursor: cursor + 1 };
   }
   return { moves: [...moves.slice(0, cursor), applied], cursor: cursor + 1 };
+}
+
+/**
+ * O ramo de uma linha pronta, com o cursor no primeiro lance para ser seguida
+ * passo a passo. Para no primeiro lance ilegal; `null` se nenhum valer.
+ */
+export function variationFromLine(baseFen: Fen, line: readonly San[]): Variation | null {
+  const game = chessRules.createGame({ fen: baseFen });
+  const moves: AppliedMove[] = [];
+  for (const san of line) {
+    const applied = game.move(san);
+    if (applied === null) {
+      break;
+    }
+    moves.push(applied);
+  }
+  return moves.length === 0 ? null : { moves, cursor: 1 };
 }

@@ -31,7 +31,6 @@ import {
 
 import { ENGINE_WORKER_URL } from '../engine/useEngine.js';
 import { buildCandidates, CANDIDATE_COUNT } from './candidates.js';
-import type { MoveClassification } from './classification.js';
 import { sideToMoveFromFen, terminalScore, toWhitePovCp } from './evaluation.js';
 import { openingsByPly, type OpeningBook, type OpeningEntry } from './openingBook.js';
 import { fetchOpeningBook } from './openingBookSource.js';
@@ -186,8 +185,6 @@ export interface UseGameReviewResult {
   bestAnalyses: readonly PositionAnalysis[];
   /** Avaliacao por lance jogado. Vazio enquanto nao ha duas posicoes prontas. */
   reviews: readonly MoveReview[];
-  /** Classificacao indexada por ply, para a lista de lances. */
-  classificationByPly: ReadonlyMap<number, MoveClassification>;
   /**
    * Linha de abertura por ply, so enquanto a partida esteve na teoria. Vazio
    * ate a base terminar de carregar, ou se ela falhar.
@@ -547,17 +544,11 @@ export function useGameReview({
     [history, settled, forcedPlies, openings],
   );
 
-  const classificationByPly = useMemo(
-    () => new Map(reviews.map((review) => [review.ply, review.classification])),
-    [reviews],
-  );
-
   return {
     status,
     analyses: settled,
     bestAnalyses,
     reviews,
-    classificationByPly,
     openings,
     summary: reviews.length === 0 ? null : summarizeReviews(reviews),
     progress,

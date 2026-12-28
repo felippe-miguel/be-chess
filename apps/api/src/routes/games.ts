@@ -89,7 +89,7 @@ const phaseSchema = z.object({
   endgame: accuracySchema.nullable(),
 });
 
-const mistakesSchema = z.record(z.string().max(30), z.number().int().min(0));
+const tallySchema = z.record(z.string().max(30), z.number().int().min(0));
 
 const saveAnalysisBodySchema = z.object({
   accuracy: z
@@ -98,7 +98,8 @@ const saveAnalysisBodySchema = z.object({
       black: accuracySchema,
       counts: z.object({ white: countsSchema, black: countsSchema }).optional(),
       phases: z.object({ white: phaseSchema, black: phaseSchema }).optional(),
-      mistakes: z.object({ white: mistakesSchema, black: mistakesSchema }).optional(),
+      mistakes: z.object({ white: tallySchema, black: tallySchema }).optional(),
+      insights: z.object({ white: tallySchema, black: tallySchema }).optional(),
       opening: z
         .object({ eco: z.string().max(3), name: z.string().max(120) })
         .nullable()

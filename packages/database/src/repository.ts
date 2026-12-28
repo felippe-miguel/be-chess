@@ -54,6 +54,13 @@ export interface AnalysisAccuracy {
         black: Readonly<Record<string, number>>;
       }
     | undefined;
+  /** Lances de cada lado por etiqueta (ADR-059); sem as neutras. */
+  insights?:
+    | {
+        white: Readonly<Record<string, number>>;
+        black: Readonly<Record<string, number>>;
+      }
+    | undefined;
   opening?: { eco: string; name: string } | null | undefined;
 }
 
@@ -81,11 +88,20 @@ export interface AccountProfile extends PlayerProfile {
   email: string;
   boardTheme: string | null;
   pieceSet: string | null;
+  /** Modo em que a analise abre; null para quem nunca escolheu. */
+  classificationMode: string | null;
 }
 
 export type ProfilePatch = {
-  [K in 'displayName' | 'bio' | 'importNames' | 'boardTheme' | 'pieceSet']?:
-    AccountProfile[K] | undefined;
+  [
+    K in
+      | 'displayName'
+      | 'bio'
+      | 'importNames'
+      | 'boardTheme'
+      | 'pieceSet'
+      | 'classificationMode'
+  ]?: AccountProfile[K] | undefined;
 };
 
 export interface Avatar {

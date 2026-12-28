@@ -55,6 +55,7 @@ export function toAccountDto(profile: AccountProfile) {
     importNames: profile.importNames,
     boardTheme: profile.boardTheme,
     pieceSet: profile.pieceSet,
+    classificationMode: profile.classificationMode,
   };
 }
 

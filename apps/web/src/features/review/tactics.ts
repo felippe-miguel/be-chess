@@ -4,7 +4,13 @@
  * tatica rendeu alguma coisa e o coach, pela linha da analise.
  */
 import { chessRules } from '@bechess/chess-core';
-import type { AppliedMove, Color, PieceType, Square } from '@bechess/chess-core';
+import type {
+  AppliedMove,
+  ChessGame,
+  Color,
+  PieceType,
+  Square,
+} from '@bechess/chess-core';
 
 import {
   attackedSquares,
@@ -33,8 +39,48 @@ export function valueOf(type: PieceType): number {
   return PIECE_VALUE_CP[type] ?? Infinity;
 }
 
+/** Carregar a FEN e caro, e a mesma posicao e consultada dezenas de vezes. */
+const boards = new Map<string, Board>();
+const MAX_BOARDS = 5000;
+
 export function boardOf(fen: string): Board {
-  return chessRules.createGame({ fen }).board();
+  const placement = fen.slice(0, fen.indexOf(' '));
+  let board = boards.get(placement);
+  if (board === undefined) {
+    board = chessRules.createGame({ fen }).board();
+    if (boards.size >= MAX_BOARDS) {
+      boards.clear();
+    }
+    boards.set(placement, board);
+  }
+  return board;
+}
+
+/** A casa do rei de `color`. */
+export function kingSquare(board: Board, color: Color): Square | undefined {
+  return ALL_SQUARES.find((square) => {
+    const piece = pieceAt(board, square);
+    return piece?.type === 'k' && piece.color === color;
+  });
+}
+
+/** As casas das pecas adversarias que atacam o rei de `color`. */
+function checkers(board: Board, color: Color): readonly Square[] {
+  const king = kingSquare(board, color);
+  return king === undefined
+    ? []
+    : ALL_SQUARES.filter((square) => {
+        const enemy = pieceAt(board, square);
+        return (
+          enemy !== null &&
+          enemy.color !== color &&
+          attackedSquares(board, square).includes(king)
+        );
+      });
+}
+
+export function isInCheck(board: Board, color: Color): boolean {
+  return checkers(board, color).length > 0;
 }
 
 /** "a torre de a8"; o rei dispensa a casa. */
@@ -59,57 +105,71 @@ function moved(board: Board, from: Square, to: Square): Board {
   return next;
 }
 
-/** `true` quando a peca de `from` pode tomar em `to` sem expor o proprio rei. */
-function canCapture(board: Board, from: Square, to: Square): boolean {
+/**
+ * `true` quando a peca de `from` pode tomar em `to` sem expor o proprio rei.
+ * Com `ignoreCheck`, o xeque que ja existe nao conta: a pergunta e se a casa
+ * esta sob ataque, e nao se da para capturar agora.
+ */
+function canCapture(
+  board: Board,
+  from: Square,
+  to: Square,
+  ignoreCheck: boolean,
+): boolean {
   const piece = pieceAt(board, from);
   if (piece === null || !attackedSquares(board, from).includes(to)) {
     return false;
   }
-  const next = moved(board, from, to);
-  const king = ALL_SQUARES.find((square) => {
-    const candidate = pieceAt(next, square);
-    return candidate?.type === 'k' && candidate.color === piece.color;
-  });
-  return (
-    king === undefined ||
-    !ALL_SQUARES.some((square) => {
-      const enemy = pieceAt(next, square);
-      return (
-        enemy !== null &&
-        enemy.color !== piece.color &&
-        attackedSquares(next, square).includes(king)
-      );
-    })
-  );
+  const after = checkers(moved(board, from, to), piece.color);
+  if (after.length === 0) {
+    return true;
+  }
+  if (!ignoreCheck || piece.type === 'k') {
+    return false;
+  }
+  const already = checkers(board, piece.color);
+  return after.every((square) => already.includes(square));
 }
 
 /** As casas das pecas de `color` que podem de fato tomar em `square`. */
-function capturers(board: Board, square: Square, color: Color): readonly Square[] {
+export function capturers(
+  board: Board,
+  square: Square,
+  color: Color,
+  ignoreCheck = false,
+): readonly Square[] {
   return ALL_SQUARES.filter(
-    (from) => pieceAt(board, from)?.color === color && canCapture(board, from, square),
+    (from) =>
+      pieceAt(board, from)?.color === color &&
+      canCapture(board, from, square, ignoreCheck),
   );
 }
 
 /** `true` quando ha recaptura legal depois que a peca de `from` toma em `square`. */
-function canRecapture(board: Board, from: Square, square: Square): boolean {
+function canRecapture(
+  board: Board,
+  from: Square,
+  square: Square,
+  ignoreCheck = false,
+): boolean {
   const owner = pieceAt(board, square)?.color ?? 'w';
-  return capturers(moved(board, from, square), square, owner).length > 0;
+  return capturers(moved(board, from, square), square, owner, ignoreCheck).length > 0;
 }
 
 /**
  * Algum atacante a ganha: porque vale menos que ela ou porque, tomando, nao ha
  * recaptura legal. Atacante e defensor cravados nao contam.
  */
-export function isHanging(board: Board, square: Square): boolean {
+export function isHanging(board: Board, square: Square, ignoreCheck = false): boolean {
   const piece = pieceAt(board, square);
   if (piece === null) {
     return false;
   }
   const enemy: Color = piece.color === 'w' ? 'b' : 'w';
-  return capturers(board, square, enemy).some(
+  return capturers(board, square, enemy, ignoreCheck).some(
     (from) =>
       valueOf(pieceAt(board, from)?.type ?? 'k') < valueOf(piece.type) ||
-      !canRecapture(board, from, square),
+      !canRecapture(board, from, square, ignoreCheck),
   );
 }
 
@@ -128,14 +188,24 @@ export interface Tactic {
   readonly past: string;
   /** As casas em que a tatica pode render material. */
   readonly targets: readonly Square[];
+  /** As pecas que a frase cita, para destacar no tabuleiro. */
+  readonly marks: readonly Square[];
 }
+
+const tactics = new WeakMap<AppliedMove, Tactic | null>();
 
 /** A tatica que o lance montou, ou `null`. */
 export function findTactic(move: AppliedMove): Tactic | null {
-  const board = boardOf(move.fenAfter);
-  return (
-    findDiscovered(move, board) ?? findLineTactic(move, board) ?? findTrapped(move, board)
-  );
+  let found = tactics.get(move);
+  if (found === undefined) {
+    const board = boardOf(move.fenAfter);
+    found =
+      findDiscovered(move, board) ??
+      findLineTactic(move, board) ??
+      findTrapped(move, board);
+    tactics.set(move, found);
+  }
+  return found;
 }
 
 function findDiscovered(move: AppliedMove, board: Board): Tactic | null {
@@ -168,6 +238,7 @@ function findDiscovered(move: AppliedMove, board: Board): Tactic | null {
         present: `abre ${path}`,
         past: `abria ${path}`,
         targets: [target],
+        marks: [target],
       };
     }
   }
@@ -206,6 +277,7 @@ function findLineTactic(move: AppliedMove, board: Board): Tactic | null {
         present: `prende ${what}`,
         past: `prendia ${what}`,
         targets: [front],
+        marks: [front, back],
       };
     }
     const skewers =
@@ -220,6 +292,7 @@ function findLineTactic(move: AppliedMove, board: Board): Tactic | null {
         present: `ataca ${what}`,
         past: `atacava ${what}`,
         targets: [back],
+        marks: [front, back],
       };
     }
   }
@@ -228,11 +301,11 @@ function findLineTactic(move: AppliedMove, board: Board): Tactic | null {
 
 /** Peca atacada pelo lance e sem nenhuma casa segura para onde ir. */
 function findTrapped(move: AppliedMove, board: Board): Tactic | null {
-  const position = chessRules.createGame({ fen: move.fenAfter });
   if (move.san.endsWith('+') || move.san.endsWith('#')) {
     return null;
   }
-  const escapes = position.legalMoves();
+  // So carrega a partida quando ha peca pendurada: quase nunca ha.
+  let position: ChessGame | undefined;
   const target = attackedSquares(board, move.to).find((square) => {
     const enemy = pieceAt(board, square);
     if (
@@ -244,15 +317,14 @@ function findTrapped(move: AppliedMove, board: Board): Tactic | null {
     ) {
       return false;
     }
-    return escapes
-      .filter((escape) => escape.from === square)
-      .every((escape) => {
-        const taken = pieceAt(board, escape.to);
-        return (
-          (taken === null || valueOf(taken.type) < valueOf(enemy.type)) &&
-          isHanging(moved(board, square, escape.to), escape.to)
-        );
-      });
+    position ??= chessRules.createGame({ fen: move.fenAfter });
+    return position.legalMoves(square).every((escape) => {
+      const taken = pieceAt(board, escape.to);
+      return (
+        (taken === null || valueOf(taken.type) < valueOf(enemy.type)) &&
+        isHanging(moved(board, square, escape.to), escape.to)
+      );
+    });
   });
   if (target === undefined) {
     return null;
@@ -264,6 +336,7 @@ function findTrapped(move: AppliedMove, board: Board): Tactic | null {
     present: `deixa ${what}`,
     past: `deixava ${what}`,
     targets: [target],
+    marks: [target],
   };
 }
 

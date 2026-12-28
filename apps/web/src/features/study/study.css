@@ -70,6 +70,79 @@ button.study-primary:hover:not(:disabled) {
   filter: brightness(1.1);
 }
 
+/* Seus padroes */
+
+.study-patterns {
+  grid-column: 1 / -1;
+}
+
+.study-pattern-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.study-pattern-column {
+  --tone: var(--color-success);
+}
+
+.study-pattern-bad {
+  --tone: var(--color-warning);
+}
+
+.study-pattern-column h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  color: var(--tone);
+}
+
+.study-pattern-column ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.study-pattern-column li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--color-surface-raised);
+  border: var(--border-width) solid var(--color-border);
+  border-left: 3px solid var(--tone);
+  border-radius: var(--radius-md);
+}
+
+.study-pattern-column small {
+  color: var(--color-text-muted);
+}
+
+.study-pattern-column .progress-bar > span {
+  background: var(--tone);
+}
+
+.study-pattern-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.study-pattern-links a {
+  color: var(--color-accent);
+}
+
+.study-pattern-links button {
+  margin-left: auto;
+}
+
 /* Linhas clicaveis: recomendado e licoes da trilha. */
 
 button.study-suggestion {

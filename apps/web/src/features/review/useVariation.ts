@@ -10,13 +10,19 @@ import type {
   Fen,
   MoveInput,
   PromotionPiece,
+  San,
   Square,
   Uci,
 } from '@bechess/chess-core';
 
 import { destinationSquares, resolveMoveIntent } from '../game/moveResolution.js';
 import type { UseChessGame } from '../game/useChessGame.js';
-import { playInVariation, variationFen, type Variation } from './variation.js';
+import {
+  playInVariation,
+  variationFen,
+  variationFromLine,
+  type Variation,
+} from './variation.js';
 
 export function useVariation(game: UseChessGame, onMove: (move: AppliedMove) => void) {
   // Preso ao historico e ao ply de onde saiu: lance novo, partida nova ou
@@ -46,9 +52,13 @@ export function useVariation(game: UseChessGame, onMove: (move: AppliedMove) => 
   const selectedSquare = selection?.fen === fen ? selection.square : null;
   const pendingPromotion = promotion?.fen === fen ? promotion : null;
 
-  function show(next: Variation): void {
-    setStored({ history: game.history, basePly, variation: next });
+  function store(next: Variation, ply: number): void {
+    setStored({ history: game.history, basePly: ply, variation: next });
     setSelection(null);
+  }
+
+  function show(next: Variation): void {
+    store(next, basePly);
     const move = next.moves[next.cursor - 1];
     if (move !== undefined) {
       onMove(move);
@@ -126,6 +136,22 @@ export function useVariation(game: UseChessGame, onMove: (move: AppliedMove) => 
       const input = parseUci(uci);
       if (input !== null) {
         play(input);
+      }
+    },
+    /** Abre uma linha pronta saindo de `ply`, levando o tabuleiro ate la. */
+    open(ply: number, plyFen: Fen, line: readonly San[]): void {
+      const next = variationFromLine(plyFen, line);
+      if (next === null) {
+        return;
+      }
+      setPromotion(null);
+      // Mesma atualizacao: o ramo so vale com `viewPly` igual ao ply dele.
+      game.goToPly(ply);
+      store(next, ply);
+      // Mudando de ply, a navegacao ja soa; um segundo som se sobreporia.
+      const move = next.moves[0];
+      if (ply === game.viewPly && move !== undefined) {
+        onMove(move);
       }
     },
     goTo(cursor: number): void {

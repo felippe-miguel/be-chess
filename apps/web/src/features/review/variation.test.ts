@@ -1,7 +1,12 @@
 import { STARTING_FEN, type Square } from '@bechess/chess-core';
 import { describe, expect, it } from 'vitest';
 
-import { playInVariation, variationFen, type Variation } from './variation.js';
+import {
+  playInVariation,
+  variationFen,
+  variationFromLine,
+  type Variation,
+} from './variation.js';
 
 function play(variation: Variation | null, from: Square, to: Square): Variation {
   const next = playInVariation(STARTING_FEN, variation, { from, to });
@@ -51,5 +56,25 @@ describe('variationFen', () => {
 
     expect(variationFen(STARTING_FEN, null)).toBe(STARTING_FEN);
     expect(variationFen(STARTING_FEN, { ...line, cursor: 0 })).toBe(STARTING_FEN);
+  });
+});
+
+describe('variationFromLine', () => {
+  it('cria o ramo com a linha toda e o cursor no primeiro lance', () => {
+    const line = variationFromLine(STARTING_FEN, ['e4', 'e5', 'Nf3']);
+
+    expect(line === null ? null : sans(line)).toEqual(['e4', 'e5', 'Nf3']);
+    expect(line?.cursor).toBe(1);
+  });
+
+  it('para no primeiro lance ilegal', () => {
+    const line = variationFromLine(STARTING_FEN, ['e4', 'e4', 'Nf3']);
+
+    expect(line === null ? null : sans(line)).toEqual(['e4']);
+  });
+
+  it('e null quando nenhum lance vale', () => {
+    expect(variationFromLine(STARTING_FEN, ['Ke2'])).toBeNull();
+    expect(variationFromLine(STARTING_FEN, [])).toBeNull();
   });
 });

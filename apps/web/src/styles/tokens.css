@@ -66,12 +66,21 @@
   --class-miss: #f57a12;
   --class-tricky: #a45ae0;
   --class-blunder: #e8404f;
+  /* Modo Mentor: a cor do desenho que cada categoria reaproveita. */
+  --class-legendary: var(--class-brilliant);
+  --class-outstanding: var(--class-great);
+  --class-solid: var(--class-good);
+  --class-slip: var(--class-mistake);
+  --class-disaster: var(--class-blunder);
 
   --board-selected: rgba(96, 165, 250, 0.55);
   --board-destination: rgba(74, 222, 128, 0.65);
   --board-capture: rgba(248, 113, 113, 0.65);
   --board-last-move: rgba(250, 204, 21, 0.35);
   --board-check: rgba(239, 68, 68, 0.8);
+  /* Contorno das casas de que uma etiqueta fala. */
+  --board-highlight-bad: rgba(220, 38, 38, 0.95);
+  --board-highlight-good: rgba(22, 163, 74, 0.95);
 
   --border-width: 2px;
 

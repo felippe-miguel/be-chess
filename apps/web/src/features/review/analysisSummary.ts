@@ -1,12 +1,13 @@
 /**
- * O que a analise gravada leva alem da precisao: fases, tipos de erro e
- * abertura. Puro (ADR-008).
+ * O que a analise gravada leva alem da precisao: fases, tipos de erro,
+ * etiquetas de lance e abertura. Puro (ADR-008).
  */
 import type { Color, Fen } from '@bechess/chess-core';
 
 import type { AccuracyDto, PhaseAccuracy } from '../../services/api.js';
 import { gameAccuracy } from './classification.js';
 import { mistakeKind } from './coach.js';
+import { INSIGHTS, moveInsights } from './insights.js';
 import { openingAtPly, type OpeningEntry } from './openingBook.js';
 import {
   analysisAtPly,
@@ -23,9 +24,61 @@ export function completeAccuracy(
   openings: ReadonlyMap<number, OpeningEntry>,
 ): AccuracyDto | null {
   const summary = summarizeReviews(reviews);
-  return summary.white.moves > 0 && summary.black.moves > 0
-    ? buildAccuracy(summary, reviews, analyses, openings)
-    : null;
+  if (summary.white.moves === 0 || summary.black.moves === 0) {
+    return null;
+  }
+  return {
+    ...buildAccuracy(summary, reviews, analyses, openings),
+    // So aqui: as etiquetas custam caro, e `buildAccuracy` serve a tela das fases.
+    insights: {
+      white: insightsOf(reviews, analyses, 'w'),
+      black: insightsOf(reviews, analyses, 'b'),
+    },
+  };
+}
+
+const SLICE_MS = 30;
+
+function yieldToScreen(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/**
+ * `completeAccuracy` sem travar a tela: antes, etiqueta os lances em fatias, e
+ * a memoria de `moveInsights` aproveita o trabalho.
+ */
+export async function completeAccuracyInSlices(
+  reviews: readonly MoveReview[],
+  analyses: readonly PositionAnalysis[],
+  openings: ReadonlyMap<number, OpeningEntry>,
+): Promise<AccuracyDto | null> {
+  await yieldToScreen();
+  let since = performance.now();
+  for (const review of reviews) {
+    if (performance.now() - since > SLICE_MS) {
+      await yieldToScreen();
+      since = performance.now();
+    }
+    moveInsights(review, analyses);
+  }
+  return completeAccuracy(reviews, analyses, openings);
+}
+
+/** Em quantos lances do lado cada etiqueta apareceu; as neutras nao ensinam. */
+function insightsOf(
+  reviews: readonly MoveReview[],
+  analyses: readonly PositionAnalysis[],
+  color: Color,
+): Record<string, number> {
+  const totals: Record<string, number> = {};
+  for (const review of reviews.filter((move) => move.color === color)) {
+    for (const { id } of moveInsights(review, analyses)) {
+      if (INSIGHTS[id]?.tone !== 'neutral') {
+        totals[id] = (totals[id] ?? 0) + 1;
+      }
+    }
+  }
+  return totals;
 }
 
 export type Phase = keyof PhaseAccuracy;

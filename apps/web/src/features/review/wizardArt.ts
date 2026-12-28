@@ -11,9 +11,9 @@ import inaccuracy from '../../assets/wizard/inaccuracy.png';
 import miss from '../../assets/wizard/miss.png';
 import mistake from '../../assets/wizard/mistake.png';
 import tricky from '../../assets/wizard/tricky.png';
-import type { MoveClassification } from './classification.js';
+import type { MoveLabel } from './moveLabel.js';
 
-export const WIZARD_ART: Readonly<Record<MoveClassification, string>> = {
+export const WIZARD_ART: Readonly<Record<MoveLabel, string>> = {
   brilliant,
   great,
   best,
@@ -26,4 +26,10 @@ export const WIZARD_ART: Readonly<Record<MoveClassification, string>> = {
   mistake,
   miss,
   blunder,
+  // Modo Mentor. O deslize usa a reacao mais branda, a da imprecisao.
+  legendary: brilliant,
+  outstanding: great,
+  solid: good,
+  slip: inaccuracy,
+  disaster: blunder,
 };

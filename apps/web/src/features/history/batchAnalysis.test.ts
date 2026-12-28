@@ -46,7 +46,10 @@ describe('analyzeGame', () => {
     expect(client.saveAnalysis).toHaveBeenCalledWith(
       'g1',
       expect.objectContaining({ length: 4 }),
-      expect.objectContaining({ white: expect.any(Number) }),
+      expect.objectContaining({
+        white: expect.any(Number),
+        insights: { white: expect.any(Object), black: expect.any(Object) },
+      }),
     );
   });
 

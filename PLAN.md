@@ -1,6 +1,6 @@
 # BeChess — Plano
 
-**Atualizado em:** 2026-12-26
+**Atualizado em:** 2026-12-28
 
 O **porquê** das decisões está no [`ARCHITECTURE.md`](./ARCHITECTURE.md); como
 rodar, no [`README.md`](./README.md). Item concluído sai daqui: o contrato passa a
@@ -9,8 +9,8 @@ ser o código.
 # 1. O que existe
 
 Home com atalhos; jogo local, contra o Stockfish e online por convite, com relógio, revanche e empate
-por acordo; importação e exportação de PGN; review no navegador com classificação,
-coach e uma análise por jogador; perfis públicos, filtros por origem, comparação,
+por acordo; importação e exportação de PGN; review no navegador com classificação
+clássica ou Mentor, coach, etiquetas e uma análise por jogador; perfis públicos, filtros por origem, comparação,
 rating e ranking; temas; ala de estudos; e os arquivos de deploy para a nuvem.
 
 # 2. Redesign visual
@@ -26,7 +26,7 @@ redesign. Cada etapa é um PR reversível; há revisão visual após as etapas 1
 
 # 3. Próximos passos
 
-- [ ] Atualizar o homelab, com backup antes: há três migrations novas
+- [ ] Atualizar o homelab, com backup antes: há quatro migrations novas
 - [ ] Escolher o provedor da VM, conferindo os limites do plano gratuito na hora
 - [ ] Primeiro deploy, seguindo `infrastructure/deploy/README.md`, e lá conferir:
       certificado, imagem ARM, workflow de release e cópia do backup com `rclone`
