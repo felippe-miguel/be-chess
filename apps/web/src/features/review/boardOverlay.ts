@@ -18,13 +18,15 @@
 import { parseUci } from '@bechess/chess-core';
 import type { Square, Uci } from '@bechess/chess-core';
 
-import type { MoveClassification } from './classification.js';
+import type { InsightTone } from './insights.js';
+import type { MoveLabel } from './moveLabel.js';
+import type { HighlightAtPly } from './ReviewPanel.js';
 import type { MoveReview, PositionAnalysis } from './reviewModel.js';
 
 /** Selo de classificacao ancorado numa casa. */
 export interface ClassificationMark {
   readonly square: Square;
-  readonly classification: MoveClassification;
+  readonly classification: MoveLabel;
 }
 
 /** Seta do melhor lance, nas casas de origem e destino. */
@@ -38,6 +40,13 @@ export interface BoardOverlay {
   readonly mark: ClassificationMark | null;
   /** Melhor lance **na** posicao exibida. */
   readonly arrow: BestMoveArrow | null;
+  /** As casas de que fala a etiqueta em foco. */
+  readonly highlight?: {
+    readonly squares: readonly Square[];
+    readonly tone: InsightTone;
+  } | null;
+  /** O lance do adversario que explica a etiqueta. */
+  readonly threat?: BestMoveArrow | null;
 }
 
 const EMPTY: BoardOverlay = { mark: null, arrow: null };
@@ -54,6 +63,10 @@ export interface BoardOverlayInput {
    * pedido explicito de ver aquela seta, inclusive com o preview desligado.
    */
   readonly previewMove?: Uci | null;
+  /** Rotulo por ply do modo atual; sem ele, vale a categoria do review. */
+  readonly labels?: ReadonlyMap<number, MoveLabel>;
+  /** Destaque de uma etiqueta; so vale no ply dele. */
+  readonly highlight?: HighlightAtPly | null;
 }
 
 /**
@@ -66,6 +79,8 @@ export function boardOverlay({
   viewPly,
   showBestMove,
   previewMove = null,
+  labels,
+  highlight = null,
 }: BoardOverlayInput): BoardOverlay {
   if (reviews.length === 0 && analyses.length === 0) {
     return EMPTY;
@@ -77,17 +92,30 @@ export function boardOverlay({
   const bestMove = analysis?.bestMove ?? null;
   const arrowMove = previewMove ?? (showBestMove ? bestMove : null);
 
+  // Ao vivo o painel ainda fala do lance anterior: as casas dele nao valem aqui.
+  const shown = highlight?.ply === viewPly ? highlight : null;
+  const threat = shown?.highlight.arrow ?? null;
+  const best = arrowMove === null ? null : arrowOf(arrowMove);
+  // Nas mesmas casas fica so a da ameaca: uma seta cobriria a outra.
+  const covered = best?.from === threat?.from && best?.to === threat?.to;
+
   return {
     // O selo vai na casa de destino: e onde a peca jogada esta agora.
-    mark: review === undefined ? null : destinationOf(review.uci, review.classification),
-    arrow: arrowMove === null ? null : arrowOf(arrowMove),
+    mark:
+      review === undefined
+        ? null
+        : destinationOf(review.uci, labels?.get(viewPly) ?? review.classification),
+    arrow: threat !== null && covered ? null : best,
+    ...(shown === null
+      ? {}
+      : {
+          highlight: { squares: shown.highlight.squares, tone: shown.tone },
+          threat,
+        }),
   };
 }
 
-function destinationOf(
-  uci: Uci,
-  classification: MoveClassification,
-): ClassificationMark | null {
+function destinationOf(uci: Uci, classification: MoveLabel): ClassificationMark | null {
   const parsed = parseUci(uci);
   return parsed === null ? null : { square: parsed.to, classification };
 }

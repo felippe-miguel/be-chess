@@ -465,6 +465,7 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
         ...profileColumns,
         boardTheme: players.boardTheme,
         pieceSet: players.pieceSet,
+        classificationMode: players.classificationMode,
       })
       .from(players)
       .leftJoin(playerAvatars, eq(playerAvatars.playerId, players.id))
@@ -477,6 +478,7 @@ export class DrizzleGameRepository implements GameRepository, AccountRepository 
       email: row.email,
       boardTheme: row.boardTheme,
       pieceSet: row.pieceSet,
+      classificationMode: row.classificationMode,
     };
   }
 

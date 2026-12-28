@@ -17,6 +17,7 @@ import { GameView } from './features/game/GameView.js';
 import { InviteView } from './features/online/InviteView.js';
 import { OnlineGameView } from './features/online/OnlineGameView.js';
 import { opensInOnlineView } from './features/online/onlineSync.js';
+import type { ClassificationMode } from './features/review/moveLabel.js';
 import { StudyView } from './features/study/StudyView.js';
 import { ThemeContext } from './features/theme/ThemeContext.js';
 import {
@@ -27,6 +28,11 @@ import {
 } from './features/theme/themes.js';
 import { createApiClient, type AccountDto } from './services/api.js';
 import { clearActiveGameId, writeActiveGameId } from './services/activeGame.js';
+import {
+  readClassificationMode,
+  resolveClassificationMode,
+  writeClassificationMode,
+} from './services/classificationMode.js';
 import { adoptLegacyName } from './services/legacyName.js';
 
 export function App() {
@@ -70,6 +76,26 @@ export function App() {
       setAccount({ ...account, ...patch });
       // Falhou: segue valendo neste navegador.
       client.updateProfile(patch).catch(() => undefined);
+    }
+  }
+
+  const [localMode, setLocalMode] = useState(() => readClassificationMode());
+  const classificationMode = resolveClassificationMode(account ?? null, localMode);
+
+  useEffect(() => {
+    if (account) {
+      writeClassificationMode(classificationMode);
+      setLocalMode(classificationMode);
+    }
+  }, [classificationMode]);
+
+  function changeClassificationMode(mode: ClassificationMode): void {
+    setLocalMode(mode);
+    writeClassificationMode(mode);
+    if (account) {
+      setAccount({ ...account, classificationMode: mode });
+      // Falhou: segue valendo neste navegador.
+      client.updateProfile({ classificationMode: mode }).catch(() => undefined);
     }
   }
 
@@ -233,6 +259,8 @@ export function App() {
               account={current}
               owner={{
                 onAccountChange: setAccount,
+                classificationMode,
+                onClassificationModeChange: changeClassificationMode,
                 onSignedOut: () => {
                   clearActiveGameId();
                   setAccount(null);
@@ -301,6 +329,7 @@ export function App() {
         onOpenOnline={openOnlineGame}
         onSignIn={openProfile}
         onGameOpened={handleGameOpened}
+        defaultMode={classificationMode}
         {...(route.name === 'newGame' ? { setupFirst: { invite: route.invite } } : {})}
         {...(watch === null ? {} : { watch: { id: watch.id, from: watch.from } })}
       />

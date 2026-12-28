@@ -56,6 +56,7 @@ describe('createApiClient', () => {
     importNames: [],
     boardTheme: null,
     pieceSet: null,
+    classificationMode: null,
   };
   const credentials = { email: account.email, password: 'senha-de-teste' };
 

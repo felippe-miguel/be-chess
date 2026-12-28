@@ -21,6 +21,7 @@ import {
 } from './classification.js';
 import { alternativeWinDrop, formatLine, type CandidateMove } from './candidates.js';
 import { centipawnLoss, EVAL_CLAMP_CP, MATE_SCORE_CP } from './evaluation.js';
+import type { MoveLabel } from './moveLabel.js';
 import { offeredCp, threatOf } from './tactics.js';
 import type { OpeningEntry } from './openingBook.js';
 
@@ -417,7 +418,7 @@ export function analysisAtPly(
 export interface MoveVerdict {
   readonly uci: Uci;
   readonly san: San;
-  readonly classification: MoveClassification;
+  readonly classification: MoveLabel;
   /** Avaliacao que o lance deixa, convencao das brancas. */
   readonly cpWhitePov: number;
   /** Como a partida seguiria depois dele, ja numerada. Vazia no mate. */
@@ -425,10 +426,13 @@ export interface MoveVerdict {
 }
 
 /** Rotulos em que apontar um lance melhor nao diz nada ao jogador. */
-const WITHOUT_BETTER: ReadonlySet<MoveClassification> = new Set([
+const WITHOUT_BETTER: ReadonlySet<MoveLabel> = new Set<MoveLabel>([
   'brilliant',
   'book',
   'forced',
+  'legendary',
+  'outstanding',
+  'solid',
 ]);
 
 /**
@@ -442,6 +446,7 @@ const WITHOUT_BETTER: ReadonlySet<MoveClassification> = new Set([
 export function moveVerdicts(
   review: MoveReview,
   analyses: readonly PositionAnalysis[],
+  label: MoveLabel = review.classification,
 ): { readonly played: MoveVerdict; readonly better: MoveVerdict | null } | null {
   const before = analysisAtPly(analyses, review.ply - 1);
   const after = analysisAtPly(analyses, review.ply);
@@ -452,16 +457,12 @@ export function moveVerdicts(
   const played: MoveVerdict = {
     uci: review.uci,
     san: review.san,
-    classification: review.classification,
+    classification: label,
     cpWhitePov: review.cpAfter,
     line: formatLine(after.fen, after.candidates[0]?.continuationSan ?? []),
   };
   const best = before.candidates.find((candidate) => candidate.uci === review.bestMove);
-  if (
-    best === undefined ||
-    review.playedBest ||
-    WITHOUT_BETTER.has(review.classification)
-  ) {
+  if (best === undefined || review.playedBest || WITHOUT_BETTER.has(label)) {
     return { played, better: null };
   }
   return {

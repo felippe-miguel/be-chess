@@ -944,6 +944,26 @@ h3 {
   --class-badge-bg: var(--class-blunder);
 }
 
+.class-badge-legendary {
+  --class-badge-bg: var(--class-legendary);
+}
+
+.class-badge-outstanding {
+  --class-badge-bg: var(--class-outstanding);
+}
+
+.class-badge-solid {
+  --class-badge-bg: var(--class-solid);
+}
+
+.class-badge-slip {
+  --class-badge-bg: var(--class-slip);
+}
+
+.class-badge-disaster {
+  --class-badge-bg: var(--class-disaster);
+}
+
 /* O simbolo acompanha o SAN na lista de lances sem empurrar a coluna. */
 /* O selo acompanha o SAN na lista de lances sem empurrar a coluna.
    `min-width` em vez de `width` porque "??" e "?!" ocupam duas letras. */

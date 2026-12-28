@@ -15,7 +15,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { chessRules } from '@bechess/chess-core';
-import type { Color, Fen, Uci } from '@bechess/chess-core';
+import type { Color, Fen, San, Uci } from '@bechess/chess-core';
 import { findLevel, STRENGTH_LEVELS } from '@bechess/chess-engine';
 import type { StrengthLevel } from '@bechess/chess-engine';
 
@@ -61,7 +61,13 @@ import { PlayerBar } from './PlayerBar.js';
 import { clockAtPly } from './material.js';
 import { boardOverlay } from '../review/boardOverlay.js';
 import { EvalBar } from '../review/EvalBar.js';
-import { ReviewPanel, type MoveAtPly } from '../review/ReviewPanel.js';
+import { labelsByPly } from '../review/mentor.js';
+import type { ClassificationMode } from '../review/moveLabel.js';
+import {
+  ReviewPanel,
+  type HighlightAtPly,
+  type MoveAtPly,
+} from '../review/ReviewPanel.js';
 import { evalBarReading } from '../review/reviewModel.js';
 import { useGameReview } from '../review/useGameReview.js';
 import { AnalysisSource } from '../review/AnalysisSource.js';
@@ -196,6 +202,8 @@ export interface GameViewProps {
   /** Sem conta se joga, mas nada vai para o servidor (ADR-039). */
   signedIn: boolean;
   accountId: string | null;
+  /** Modo em que a analise abre, da conta ou deste navegador. */
+  defaultMode: ClassificationMode;
   onOpenOnline(id: string): void;
   /** Abre em "Novo jogo"; `invite` ja escolhe convidar. */
   setupFirst?: { invite: boolean };
@@ -209,6 +217,7 @@ export function GameView({
   watch,
   signedIn,
   accountId,
+  defaultMode,
   onOpenOnline,
   setupFirst,
   onGameOpened,
@@ -371,6 +380,14 @@ export function GameView({
   );
   const viewingOther = saved.source !== 'mine';
 
+  // Modo desta tela: nasce do padrao do perfil, e trocar aqui nao o grava. So
+  // muda rotulos, nunca roda a engine (ADR-058).
+  const [classificationMode, setClassificationMode] = useState(defaultMode);
+  const labels = useMemo(
+    () => labelsByPly(classificationMode, review.reviews, review.analyses),
+    [classificationMode, review.reviews, review.analyses],
+  );
+
   // Preview do melhor lance no tabuleiro. Ligado por default: quem roda o
   // review quer justamente ver a alternativa. O estado mora aqui porque o
   // checkbox esta no painel de review e a seta, no tabuleiro.
@@ -400,6 +417,8 @@ export function GameView({
   const hoverMove =
     branch === null && hover !== null && hover.ply === game.viewPly ? hover.uci : null;
   const arrowMove = hoverMove ?? previewMove;
+  // Casas da etiqueta em foco no painel; `boardOverlay` confere o ply.
+  const [highlight, setHighlight] = useState<HighlightAtPly | null>(null);
 
   // No inicio do ramo a posicao ainda e a da partida, e o review pode ja ter
   // a analise dela.
@@ -470,6 +489,8 @@ export function GameView({
                 viewPly: game.viewPly,
                 showBestMove,
                 previewMove: arrowMove,
+                labels,
+                highlight,
               },
       ),
     [
@@ -481,8 +502,17 @@ export function GameView({
       game.viewPly,
       showBestMove,
       arrowMove,
+      labels,
+      highlight,
     ],
   );
+
+  function showLine(ply: number, line: readonly San[]): void {
+    const fen = ply === 0 ? game.initialFen : game.history[ply - 1]?.fenAfter;
+    if (fen !== undefined) {
+      variation.open(ply, fen, line);
+    }
+  }
 
   // Navegar pela partida larga o ramo; com ele aberto, as setas andam nele.
   function goToPly(ply: number): void {
@@ -694,6 +724,7 @@ export function GameView({
     setWantsClock(resolved.timeControl !== null);
     applyRules(setup);
     setResignedColor(null);
+    setClassificationMode(defaultMode);
     const nextHumanColor = resolveHumanColor(setup.humanSide);
     setHumanColor(nextHumanColor);
     setGeneration((value) => value + 1);
@@ -735,6 +766,7 @@ export function GameView({
     // Partida importada e para estudar: review e desfazer liberados.
     applyRules({ liveReview: true, allowUndo: true });
     setResignedColor(null);
+    setClassificationMode(defaultMode);
     setGeneration((value) => value + 1);
     void persistenceRef.current.importGame(pgn);
     return result;
@@ -881,6 +913,15 @@ export function GameView({
   // tamanho nem de lugar (ADR-022).
   const isAnalysis = activeTab === 'review';
 
+  // De que lado jogou quem esta vendo. Com partida no servidor, a API ja
+  // responde na perspectiva do leitor; hot-seat e partida alheia nao tem lado.
+  let playerColor: Color | null = null;
+  if (remoteGame !== null) {
+    playerColor = remoteGame.viewerRole === 'participant' ? remoteGame.playerColor : null;
+  } else if (mode === 'vs-engine' && !watching) {
+    playerColor = humanColor;
+  }
+
   const humanCanMove = game.isLive && !isFinished && canHumanMove(game.snapshot.turn);
   const banners = (mascot: boolean) => (
     <>
@@ -930,7 +971,7 @@ export function GameView({
       history={game.history}
       viewPly={game.viewPly}
       goToPly={goToPly}
-      {...(reviewUnlocked ? { classifications: review.classificationByPly } : {})}
+      {...(reviewUnlocked ? { classifications: labels } : {})}
     />
   );
 
@@ -976,6 +1017,7 @@ export function GameView({
           cpWhitePov={reviewUnlocked ? evalBar.cpWhitePov : null}
           isStale={evalBar.isStale}
           orientation={game.orientation}
+          showValue={classificationMode === 'classic'}
         />
         <div className="board-stack">
           {playerBar(topColor)}
@@ -1012,6 +1054,7 @@ export function GameView({
                   onPreviewMoveChange={onPreviewMoveChange}
                   onPlayMove={variation.playUci}
                   goTo={variation.goTo}
+                  showEvaluation={classificationMode === 'classic'}
                 />
               )
             }
@@ -1040,7 +1083,13 @@ export function GameView({
             previewMove={previewMove}
             onPreviewMoveChange={onPreviewMoveChange}
             onHoverMoveChange={setHover}
+            onHighlightChange={setHighlight}
             onPlayMove={variation.playUci}
+            mode={classificationMode}
+            onModeChange={setClassificationMode}
+            labels={labels}
+            playerColor={playerColor}
+            onShowLine={showLine}
           />
           {footer}
         </div>

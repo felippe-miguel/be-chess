@@ -43,6 +43,7 @@ export const players = pgTable(
     importNames: jsonb('import_names').$type<string[]>().notNull().default([]),
     boardTheme: text('board_theme'),
     pieceSet: text('piece_set'),
+    classificationMode: text('classification_mode'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex('players_email_idx').on(table.email)],

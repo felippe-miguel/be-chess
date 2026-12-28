@@ -10,9 +10,11 @@ import type {
   PlayerDetailsDto,
 } from '../../services/api.js';
 import { routeToHash } from '../navigation/route.js';
+import type { ClassificationMode } from '../review/moveLabel.js';
 import { playerNames } from '../stats/stats.js';
 import { AppearancePicker } from '../theme/AppearancePicker.js';
 import { AccountEditor } from './AccountEditor.js';
+import { ClassificationModePicker } from './ClassificationModePicker.js';
 import { Avatar } from '../ui/Avatar.js';
 import { Icon } from '../ui/Icon.js';
 import { loadPlayerGames } from './loadGames.js';
@@ -24,7 +26,12 @@ interface ProfileViewProps {
   playerId: string;
   account: AccountDto;
   /** Presente so no proprio perfil. */
-  owner?: { onAccountChange(account: AccountDto): void; onSignedOut(): void };
+  owner?: {
+    onAccountChange(account: AccountDto): void;
+    onSignedOut(): void;
+    classificationMode: ClassificationMode;
+    onClassificationModeChange(mode: ClassificationMode): void;
+  };
   onOpenGame(id: string): void;
 }
 
@@ -122,7 +129,15 @@ export function ProfileView({
         <p className="history-row-error">{loaded.error}</p>
       ) : null}
 
-      {owner === undefined ? null : <AppearancePicker />}
+      {owner === undefined ? null : (
+        <>
+          <AppearancePicker />
+          <ClassificationModePicker
+            mode={owner.classificationMode}
+            onChange={owner.onClassificationModeChange}
+          />
+        </>
+      )}
 
       {data === null || shown === undefined ? null : (
         <>

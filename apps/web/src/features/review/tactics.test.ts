@@ -47,6 +47,7 @@ describe('findTactic', () => {
     // b3 fecha o bispo: b5 e do proprio peao e b3 cai na recaptura.
     expect(tacticOf('4k3/8/8/1p6/b7/8/1PP5/4K3 w - - 0 1', 'b3')).toMatchObject({
       targets: ['a4'],
+      marks: ['a4'],
     });
     expect(tacticOf('4k3/8/8/8/8/1P6/b7/2K5 w - - 0 1', 'Kb2')).toMatchObject({
       label: 'uma peça presa',

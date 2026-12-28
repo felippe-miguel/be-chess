@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { chessRules } from '@bechess/chess-core';
 
-import { buildAccuracy, phaseOf } from './analysisSummary.js';
+import { buildAccuracy, completeAccuracy, phaseOf } from './analysisSummary.js';
 import { mistakeKind } from './coach.js';
+import { INSIGHTS } from './insights.js';
 import {
   buildMoveReviews,
   summarizeReviews,
@@ -69,5 +70,15 @@ describe('buildAccuracy', () => {
     expect(accuracy.phases?.white.opening).toBeLessThan(100);
     expect(accuracy.phases?.white.endgame).toBeNull();
     expect(accuracy.opening).toEqual({ eco: 'A00', name: 'Barnes Opening' });
+    expect(accuracy.insights).toBeUndefined();
+  });
+
+  it('completa conta as etiquetas de cada lado, sem as neutras', () => {
+    const insights = completeAccuracy(reviews, analyses, openings)?.insights;
+    expect(insights?.white['allowed-mate']).toBe(1);
+    expect(insights?.black['allowed-mate']).toBeUndefined();
+    for (const id of Object.keys({ ...insights?.white, ...insights?.black })) {
+      expect(INSIGHTS[id]?.tone).not.toBe('neutral');
+    }
   });
 });

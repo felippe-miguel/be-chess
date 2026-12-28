@@ -238,9 +238,18 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   uma explicação do coach: táticas, o que muda na posição e o contraste com o
   melhor lance. Quem a conta é o mago, que reage à categoria do lance.
 
+  A chave no topo da análise alterna entre **Clássico** (o descrito acima) e
+  **Mentor**, para quem está aprendendo: categorias mais simples, o que o lance fez, uma
+  alternativa que abre no tabuleiro, o conceito por trás e a aba Aprendizado, sem
+  gráfico nem precisão. O modo em que a análise abre se escolhe no perfil (ADR-058).
+  Nos dois modos, o tabuleiro destaca as peças de que a etiqueta do lance fala.
+
   A análise roda **no próprio navegador** e, numa partida salva na sua conta, é
   gravada junto com ela (ADR-044): dar F5 ou reabrir pelo histórico não refaz
   o que já foi avaliado. O servidor não roda engine (ADR-049).
+
+- **Seus padrões**: em Estudos, o que se repete nas últimas partidas analisadas, o
+  que melhorar e o que vai bem, com a lição que ajuda (ADR-059).
 
 - **Perfil**: números, gráficos de resultado e de precisão e as últimas
   partidas. No histórico, cada partida mostra a origem (Chess.com, Lichess) e,

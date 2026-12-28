@@ -14,7 +14,7 @@ import {
   type AnalysisChoice,
   type AnalysisSourceId,
 } from './analysisChoice.js';
-import { completeAccuracy } from './analysisSummary.js';
+import { completeAccuracyInSlices } from './analysisSummary.js';
 import type { UseGameReviewResult } from './useGameReview.js';
 
 export interface UseSavedAnalysisResult {
@@ -43,6 +43,10 @@ export function useSavedAnalysis(
   const savedRef = useRef<{ analyses: unknown; openings: unknown } | null>(null);
   const latestReviewRef = useRef(review);
   latestReviewRef.current = review;
+  const gameIdRef = useRef(gameId);
+  gameIdRef.current = gameId;
+  // Em fila: uma gravacao parcial nao pode chegar depois da completa.
+  const queueRef = useRef(Promise.resolve());
 
   useEffect(() => {
     if (gameId === null) {
@@ -91,12 +95,17 @@ export function useSavedAnalysis(
     savedRef.current = { analyses, openings };
     // Lido pela ref: `summary` e um objeto novo a cada render.
     const { progress, reviews } = latestReviewRef.current;
-    const accuracy =
-      progress.done === progress.total
-        ? completeAccuracy(reviews, analyses, openings)
-        : null;
-    client.saveAnalysis(gameId, analyses, accuracy).then(
-      () => {
+    const complete = progress.done === progress.total;
+    queueRef.current = queueRef.current
+      .then(async () => {
+        // As etiquetas custam centenas de ms: fora do efeito, em fatias.
+        const accuracy = complete
+          ? await completeAccuracyInSlices(reviews, analyses, openings)
+          : null;
+        if (gameIdRef.current !== gameId) {
+          return;
+        }
+        await client.saveAnalysis(gameId, analyses, accuracy);
         const mine = {
           player: { id: accountId ?? '', name: 'Você' },
           positions: [...analyses],
@@ -108,9 +117,8 @@ export function useSavedAnalysis(
             ? { id: gameId, choice: { ...current.choice, mine } }
             : current,
         );
-      },
-      () => undefined,
-    );
+      })
+      .catch(() => undefined);
   }, [client, gameId, isLoaded, source, analyses, openings, status]);
 
   const choice = isLoaded ? loaded.choice : NO_CHOICE;

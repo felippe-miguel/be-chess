@@ -58,6 +58,23 @@ describe('boardOverlay', () => {
     expect(overlay.mark).toEqual({ square: 'e4', classification: 'blunder' });
   });
 
+  it('uses the label of the current mode, falling back to the review', () => {
+    const input = {
+      reviews: [review(1, 'e2e4', 'blunder')],
+      analyses: [],
+      viewPly: 1,
+      ...SHOWING,
+    };
+
+    expect(
+      boardOverlay({ ...input, labels: new Map([[1, 'slip' as const]]) }).mark,
+    ).toEqual({ square: 'e4', classification: 'slip' });
+    expect(boardOverlay({ ...input, labels: new Map() }).mark).toEqual({
+      square: 'e4',
+      classification: 'blunder',
+    });
+  });
+
   it('points the arrow at the best move in the displayed position', () => {
     // E o melhor lance *a partir* dali, nao a alternativa ao lance jogado: as
     // pecas na tela ja sao as de depois do lance.
@@ -128,6 +145,42 @@ describe('boardOverlay', () => {
     });
 
     expect(overlay).toEqual({ mark: null, arrow: null });
+  });
+});
+
+describe('boardOverlay com destaque de etiqueta', () => {
+  const highlight = {
+    ply: 4,
+    tone: 'bad' as const,
+    highlight: { squares: ['e4'], arrow: { from: 'd3', to: 'e4' } },
+  };
+  const input = {
+    reviews: [],
+    analyses: [analysis(4, 'd2d4')],
+    viewPly: 4,
+    showBestMove: true,
+    highlight,
+  };
+
+  it('shows the squares and the threat next to the best move', () => {
+    const overlay = boardOverlay(input);
+
+    expect(overlay.highlight).toEqual({ squares: ['e4'], tone: 'bad' });
+    expect(overlay.threat).toEqual({ from: 'd3', to: 'e4' });
+    expect(overlay.arrow).toEqual({ from: 'd2', to: 'd4' });
+  });
+
+  it('keeps only the threat when both arrows join the same squares', () => {
+    const overlay = boardOverlay({ ...input, analyses: [analysis(4, 'd3e4')] });
+
+    expect(overlay.arrow).toBeNull();
+    expect(overlay.threat).toEqual({ from: 'd3', to: 'e4' });
+  });
+
+  it('ignores a highlight of another ply', () => {
+    const overlay = boardOverlay({ ...input, highlight: { ...highlight, ply: 3 } });
+
+    expect(overlay).toEqual({ mark: null, arrow: { from: 'd2', to: 'd4' } });
   });
 });
 

@@ -78,6 +78,13 @@
       "when": 1798205846352,
       "tag": "0010_wooden_diamondback",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798467708950,
+      "tag": "0011_melted_lucky_pierre",
+      "breakpoints": true
     }
   ]
 }

@@ -1,13 +1,13 @@
 /**
- * A analise da partida em quatro abas: dispara a analise (pelo botao ou a cada
- * lance, com o review ao vivo ligado) e mostra lances, visao geral,
- * estatisticas e momentos-chave.
+ * A analise da partida em abas: dispara a analise (pelo botao ou a cada lance,
+ * com o review ao vivo ligado) e mostra os lances. O modo Classico traz visao
+ * geral, estatisticas e momentos-chave; o Mentor, aprendizado e momentos-chave.
  *
  * Nenhum calculo aqui — tudo vem pronto de `useGameReview` e `reviewModel`.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import type { Fen, Uci } from '@bechess/chess-core';
+import type { Color, Fen, San, Uci } from '@bechess/chess-core';
 
 import { buildAccuracy, PHASE_LABELS, type Phase } from './analysisSummary.js';
 import { ClassificationBreakdown } from './ClassificationBreakdown.js';
@@ -19,12 +19,23 @@ import {
   withFigurines,
   type CandidateMove,
 } from './candidates.js';
-import { CLASSIFICATION_DISPLAY } from './classification.js';
 import { ClassificationIcon } from './ClassificationIcon.js';
 import { explainMove, keyMoments, type KeyMoment } from './coach.js';
 import { EvalGraph } from './EvalGraph.js';
+import { InsightChips, MAX_CHIPS } from './InsightChips.js';
+import {
+  INSIGHTS,
+  moveInsights,
+  type InsightHighlight,
+  type InsightTone,
+} from './insights.js';
+import { LearningPanel } from './LearningPanel.js';
+import { LABEL_DISPLAY, type ClassificationMode, type MoveLabel } from './moveLabel.js';
+import { ConceptCard, MoveInsightPanel } from './MoveInsightPanel.js';
+import { moveNumberLabel } from './moveNumber.js';
 import { openingAtPly, type OpeningEntry } from './openingBook.js';
 import {
+  analysisAtPly,
   formatEvaluation,
   moveVerdicts,
   type MoveReview,
@@ -36,14 +47,20 @@ import { CHAR_MS, typingSchedule } from './typing.js';
 import type { ReviewStatus } from './useGameReview.js';
 import { WIZARD_ART } from './wizardArt.js';
 
-const TABS = [
+const CLASSIC_TABS = [
   { id: 'moves', label: 'Lances' },
   { id: 'overview', label: 'Visão geral' },
   { id: 'stats', label: 'Estatísticas' },
   { id: 'moments', label: 'Momentos-chave' },
 ] as const;
 
-type Tab = (typeof TABS)[number]['id'];
+const MENTOR_TABS = [
+  { id: 'moves', label: 'Lances' },
+  { id: 'learning', label: 'Aprendizado' },
+  { id: 'moments', label: 'Momentos-chave' },
+] as const;
+
+type Tab = (typeof CLASSIC_TABS | typeof MENTOR_TABS)[number]['id'];
 
 interface ReviewPanelProps {
   header: GameHeaderProps;
@@ -82,6 +99,20 @@ interface ReviewPanelProps {
   onPreviewMoveChange: (previewMove: Uci | null) => void;
   /** Comeca uma linha alternativa com um dos melhores lances. */
   onPlayMove: (uci: Uci) => void;
+  /** Modo de classificacao desta tela; trocar aqui nao muda o padrao do perfil. */
+  mode: ClassificationMode;
+  onModeChange: (mode: ClassificationMode) => void;
+  /** O rotulo de cada lance no modo atual (`labelsByPly`). */
+  labels: ReadonlyMap<number, MoveLabel>;
+  /** De que lado jogou quem esta vendo; `null` quando nao se sabe. */
+  playerColor: Color | null;
+  /** Abre `line` no tabuleiro como linha alternativa, saindo da posicao de `ply`. */
+  onShowLine: (ply: number, line: readonly San[]) => void;
+  /**
+   * O destaque da etiqueta que esta em foco; `null` sem nenhuma. Precisa ser
+   * estavel: e dependencia de efeito.
+   */
+  onHighlightChange: (highlight: HighlightAtPly | null) => void;
   /** Lance do resumo sob o mouse. Precisa ser estavel: e dependencia de efeito. */
   onHoverMoveChange: (hoverMove: MoveAtPly | null) => void;
 }
@@ -90,6 +121,13 @@ interface ReviewPanelProps {
 export interface MoveAtPly {
   readonly ply: number;
   readonly uci: Uci;
+}
+
+/** O destaque de uma etiqueta, preso ao ply em que as casas fazem sentido. */
+export interface HighlightAtPly {
+  readonly ply: number;
+  readonly tone: InsightTone;
+  readonly highlight: InsightHighlight;
 }
 
 export function ReviewPanel({
@@ -119,9 +157,21 @@ export function ReviewPanel({
   previewMove,
   onPreviewMoveChange,
   onHoverMoveChange,
+  onHighlightChange,
   onPlayMove,
+  mode,
+  onModeChange,
+  labels,
+  playerColor,
+  onShowLine,
 }: ReviewPanelProps) {
   const [tab, setTab] = useState<Tab>('moves');
+  const isMentor = mode === 'mentor';
+  const tabs = isMentor ? MENTOR_TABS : CLASSIC_TABS;
+  // Trocou de modo numa aba que o outro nao tem: cai em Lances.
+  if (!tabs.some(({ id }) => id === tab)) {
+    setTab('moves');
+  }
   const isRunning = status === 'running';
   const currentReview = reviews.find((review) => review.ply === viewPly);
   const currentAnalysis = bestAnalyses.find((analysis) => analysis.ply === viewPly);
@@ -151,25 +201,83 @@ export function ReviewPanel({
   const held = isLive && currentAnalysis === undefined ? heldRef.current : null;
   const viewedAnalysis = currentAnalysis ?? held?.analysis;
   const viewedReview = currentAnalysis === undefined ? held?.review : currentReview;
+  // O rotulo do modo atual; segue o lance congelado junto com o resto.
+  const label =
+    viewedReview === undefined
+      ? undefined
+      : (labels.get(viewedReview.ply) ?? viewedReview.classification);
+  const isMistake = label !== undefined && LABEL_DISPLAY[label].isMistake;
   const verdicts =
-    viewedReview === undefined ? null : moveVerdicts(viewedReview, analyses);
-  // Memorizado porque rejoga as duas linhas, e o painel renderiza a cada avanco
-  // da analise funda.
+    viewedReview === undefined ? null : moveVerdicts(viewedReview, analyses, label);
+  // Memorizados porque rejogam as linhas, e o painel renderiza a cada avanco da
+  // analise funda.
   const explanation = useMemo(
-    () => (viewedReview === undefined ? null : explainMove(viewedReview, analyses)),
+    () =>
+      viewedReview === undefined ? null : explainMove(viewedReview, analyses, label),
+    [viewedReview, analyses, label],
+  );
+  const insights = useMemo(
+    () => (viewedReview === undefined ? [] : moveInsights(viewedReview, analyses)),
     [viewedReview, analyses],
   );
-  const moments = useMemo(() => keyMoments(reviews, analyses), [reviews, analyses]);
+  const [showHighlights, setShowHighlights] = useState(true);
+  // Preso ao ply: a etiqueta some sem `mouseleave` quando o lance muda.
+  const [pointed, setPointed] = useState<{ ply: number; id: string } | null>(null);
+  const shownPly = viewedReview?.ply;
+  const onPoint = (id: string | null) => {
+    setPointed(id === null || shownPly === undefined ? null : { ply: shownPly, id });
+  };
+  // A apontada ou, sem nenhuma, a primeira que tem o que mostrar.
+  // No Classico so as do cartao estao na tela; o Mentor lista todas.
+  const listed = isMentor ? insights : insights.slice(0, MAX_CHIPS);
+  const marked = listed.filter(({ highlight }) => highlight !== undefined);
+  const featured =
+    !showHighlights || variation !== null
+      ? undefined
+      : (marked.find(({ id }) => pointed?.ply === shownPly && id === pointed?.id) ??
+        marked[0]);
+  // A etiqueta e o mesmo objeto enquanto a analise nao muda: sem laco de render.
+  useEffect(() => {
+    const tone = INSIGHTS[featured?.id ?? '']?.tone;
+    if (
+      shownPly === undefined ||
+      featured?.highlight === undefined ||
+      tone === undefined
+    ) {
+      return;
+    }
+    onHighlightChange({ ply: shownPly, tone, highlight: featured.highlight });
+    return () => {
+      onHighlightChange(null);
+    };
+  }, [shownPly, featured, onHighlightChange]);
+  // So com a aba aberta: rejogam a partida toda, e a analise em curso chega
+  // posicao a posicao.
+  const moments = useMemo(
+    () => (tab === 'moments' ? keyMoments(reviews, analyses, labels) : []),
+    [tab, reviews, analyses, labels],
+  );
+  // No Mentor a alternativa mora em "Sobre este lance", e o complemento vai junto.
+  const better = verdicts?.better ?? null;
+  const spoken =
+    verdicts === null
+      ? null
+      : speech(
+          isMentor ? { ...verdicts, better: null } : verdicts,
+          explanation?.reason ?? '',
+          isMentor && better !== null ? '' : (explanation?.detail ?? ''),
+          viewedReview?.ply ?? 0,
+        );
   // Carrega para tras: no lance 20 de uma Siciliana a partida ainda e uma
   // Siciliana, mesmo que a teoria tenha acabado no lance 8.
   const viewedOpening = openingAtPly(openings, viewPly);
 
   const phases = useMemo(
     () =>
-      summary === null
+      summary === null || tab !== 'stats'
         ? null
         : buildAccuracy(summary, reviews, analyses, openings).phases,
-    [summary, reviews, analyses, openings],
+    [tab, summary, reviews, analyses, openings],
   );
 
   // A analise sobrevive a lances novos (ver `useGameReview`): o que falta sao
@@ -213,9 +321,25 @@ export function ReviewPanel({
       </div>
     );
 
+  let alternative = null;
+  if (better !== null && viewedReview !== undefined) {
+    const from = viewedReview.ply - 1;
+    const line = analysisAtPly(analyses, from)?.candidates.find(
+      (candidate) => candidate.uci === better.uci,
+    )?.continuationSan;
+    alternative = {
+      san: better.san,
+      color: viewedReview.color,
+      detail: explanation?.detail ?? '',
+      onShow: () => {
+        onShowLine(from, line ?? [better.san]);
+      },
+    };
+  }
+
   return (
     <section className="analysis-body">
-      <GameHeader {...header}>
+      <GameHeader {...header} mode={mode} onModeChange={onModeChange}>
         {isRunning && !isLive ? (
           <IconButton icon="close" label="Interromper" onClick={cancel} />
         ) : analyses.length === 0 ? (
@@ -249,24 +373,18 @@ export function ReviewPanel({
             key={
               viewedReview === undefined
                 ? 'idle'
-                : `${String(viewedReview.ply)}-${viewedReview.classification}`
+                : `${String(viewedReview.ply)}-${String(label)}`
             }
             className="coach-enter"
-            src={
-              viewedReview === undefined
-                ? WIZARD_ART.good
-                : WIZARD_ART[viewedReview.classification]
-            }
+            src={label === undefined ? WIZARD_ART.good : WIZARD_ART[label]}
             alt=""
           />
           {/* Sempre no DOM, com altura reservada: o texto muda a cada lance. Ao
               vivo, o que aparece aqui e o conteudo congelado (ver `heldRef`). */}
           <div className="review-verdicts">
-            {verdicts !== null ? (
+            {spoken !== null ? (
               <Verdicts
-                verdicts={verdicts}
-                reason={explanation?.reason ?? ''}
-                detail={explanation?.detail ?? ''}
+                speech={spoken}
                 ply={viewedReview?.ply ?? 0}
                 onHoverMoveChange={onHoverMoveChange}
               />
@@ -284,12 +402,31 @@ export function ReviewPanel({
                         : 'Posição ainda não analisada'}
               </p>
             )}
+            {isMentor &&
+            viewedReview?.playedBest === true &&
+            viewedReview.classification !== 'forced' &&
+            label !== 'best' ? (
+              <p
+                key={`best-${String(viewedReview.ply)}`}
+                className="coach-best coach-drop"
+                style={{ animationDelay: `${String(spoken?.end ?? 0)}ms` }}
+              >
+                É também a melhor jogada da posição.
+              </p>
+            ) : null}
+            {/* A `key` refaz a queda a cada lance, mesmo repetindo a etiqueta. */}
+            <InsightChips
+              key={`chips-${String(viewedReview?.ply ?? 0)}`}
+              insights={insights}
+              delay={spoken?.end ?? 0}
+              onPoint={onPoint}
+            />
           </div>
         </div>
       )}
 
       <div className="side-tabs" role="tablist" aria-label="Seções da análise">
-        {TABS.map(({ id, label }) => (
+        {tabs.map(({ id, label }) => (
           <button
             key={id}
             type="button"
@@ -312,9 +449,19 @@ export function ReviewPanel({
       {errorMessage !== null ? <p className="review-error">{errorMessage}</p> : null}
 
       {tab === 'moves' ? (
-        <div className="analysis-moves">
+        <div
+          className={isMentor ? 'analysis-moves analysis-moves-mentor' : 'analysis-moves'}
+        >
           {moveList}
-          {variation === null ? (
+          {variation !== null ? null : isMentor ? (
+            <MoveInsightPanel
+              hasReview={viewedReview !== undefined}
+              insights={insights}
+              alternative={alternative}
+              opening={opening}
+              onPoint={onPoint}
+            />
+          ) : (
             <div className="analysis-card analysis-eval">
               <h3>Avaliação da posição</h3>
               <div className="analysis-eval-top">
@@ -337,11 +484,26 @@ export function ReviewPanel({
               />
               {opening}
             </div>
-          ) : null}
+          )}
         </div>
       ) : null}
 
-      {tab === 'moves' || tab === 'overview' ? summaryCard : null}
+      {isMentor && tab === 'moves' && variation === null ? (
+        <ConceptCard insights={insights} isMistake={isMistake} />
+      ) : null}
+
+      {!isMentor && (tab === 'moves' || tab === 'overview') ? summaryCard : null}
+
+      {tab === 'learning' ? (
+        <LearningPanel
+          key={playerColor ?? 'unknown'}
+          reviews={reviews}
+          analyses={analyses}
+          progress={progress}
+          playerColor={playerColor}
+          onSelectPly={goToPly}
+        />
+      ) : null}
 
       {tab === 'overview' ? (
         analyses.length === 0 ? (
@@ -396,14 +558,7 @@ export function ReviewPanel({
           </p>
         ) : (
           <div className="analysis-card">
-            <KeyMoments
-              moments={moments}
-              goToPly={(ply) => {
-                goToPly(ply);
-                // A explicacao do lance escolhido mora na outra aba.
-                setTab('moves');
-              }}
-            />
+            <KeyMoments moments={moments} goToPly={goToPly} />
           </div>
         )
       ) : null}
@@ -429,6 +584,18 @@ export function ReviewPanel({
               }}
             />
             Mostrar a seta do melhor lance no tabuleiro
+          </label>
+        ) : null}
+        {analyses.length > 0 && variation === null ? (
+          <label className="review-toggle">
+            <input
+              type="checkbox"
+              checked={showHighlights}
+              onChange={(event) => {
+                setShowHighlights(event.target.checked);
+              }}
+            />
+            Destacar as etiquetas no tabuleiro
           </label>
         ) : null}
         <p className="review-progress" role="status">
@@ -491,21 +658,16 @@ function formatAccuracy(accuracy: number): string {
   return `${accuracy.toFixed(1)}%`;
 }
 
-/** O lance jogado e, depois dele, o melhor: um so comeca quando o outro acaba. */
-function Verdicts({
-  verdicts,
-  reason,
-  detail,
-  ply,
-  onHoverMoveChange,
-}: {
-  verdicts: NonNullable<ReturnType<typeof moveVerdicts>>;
-  reason: string;
-  detail: string;
-  ply: number;
-  onHoverMoveChange: (hoverMove: MoveAtPly | null) => void;
-}) {
-  const { played, better } = verdicts;
+/**
+ * O que o mago diz e quando: o lance jogado e, depois dele, o melhor. Um so
+ * comeca quando o outro acaba, e as etiquetas esperam pelo `end`.
+ */
+function speech(
+  { played, better }: NonNullable<ReturnType<typeof moveVerdicts>>,
+  reason: string,
+  detail: string,
+  ply: number,
+) {
   // O detalhe fala do melhor lance; sem um, fica junto do jogado.
   const playedWhy = better === null ? [reason, detail] : [reason];
   const playedSchedule = typingSchedule(0, [verdictTitle(played, ply), ...playedWhy]);
@@ -513,7 +675,26 @@ function Verdicts({
     better === null
       ? null
       : typingSchedule(playedSchedule.end, [verdictTitle(better, ply), detail]);
+  return {
+    played,
+    better,
+    detail,
+    playedWhy,
+    playedSchedule,
+    betterSchedule,
+    end: (betterSchedule ?? playedSchedule).end,
+  };
+}
 
+function Verdicts({
+  speech: { played, better, detail, playedWhy, playedSchedule, betterSchedule },
+  ply,
+  onHoverMoveChange,
+}: {
+  speech: ReturnType<typeof speech>;
+  ply: number;
+  onHoverMoveChange: (hoverMove: MoveAtPly | null) => void;
+}) {
   return (
     <>
       <VerdictRow
@@ -540,7 +721,7 @@ function Verdicts({
 
 function verdictTitle({ san, classification }: MoveVerdict, ply: number): string {
   const move = withFigurines(san, ply % 2 === 1 ? 'w' : 'b');
-  return `${move} ${CLASSIFICATION_DISPLAY[classification].phrase}`;
+  return `${move} ${LABEL_DISPLAY[classification].phrase}`;
 }
 
 /**
@@ -657,6 +838,7 @@ export function CandidateMoves({
   previewMove,
   onPreviewMoveChange,
   onPlayMove,
+  showEvaluation = true,
 }: {
   /** Posicao de onde as linhas partem, para numerar os lances. */
   fen: Fen | null;
@@ -665,6 +847,7 @@ export function CandidateMoves({
   previewMove: Uci | null;
   onPreviewMoveChange: (previewMove: Uci | null) => void;
   onPlayMove: (uci: Uci) => void;
+  showEvaluation?: boolean;
 }) {
   if (candidates.length === 0 && !reserveSpace) {
     return null;
@@ -691,7 +874,7 @@ export function CandidateMoves({
                 onPreviewMoveChange(previewMove === candidate.uci ? null : candidate.uci);
               }}
             >
-              <EvalChip cpWhitePov={candidate.cpWhitePov} />
+              {showEvaluation ? <EvalChip cpWhitePov={candidate.cpWhitePov} /> : null}
               <span className="review-candidate-line">
                 {fen === null
                   ? candidate.san
@@ -730,7 +913,7 @@ function KeyMoments({
   return (
     <div className="review-moments">
       <ul>
-        {moments.map(({ review, reason }) => (
+        {moments.map(({ review, label, reason }) => (
           <li key={review.ply}>
             <button
               type="button"
@@ -739,8 +922,8 @@ function KeyMoments({
                 goToPly(review.ply);
               }}
             >
-              <span className={`class-badge class-badge-${review.classification}`}>
-                <ClassificationIcon classification={review.classification} />
+              <span className={`class-badge class-badge-${label}`}>
+                <ClassificationIcon classification={label} />
               </span>
               <span>
                 <strong>
@@ -755,10 +938,4 @@ function KeyMoments({
       </ul>
     </div>
   );
-}
-
-/** "12." para lance das brancas, "12..." para as pretas — convencao do PGN. */
-function moveNumberLabel(ply: number): string {
-  const moveNumber = Math.ceil(ply / 2);
-  return ply % 2 === 1 ? `${moveNumber}. ` : `${moveNumber}... `;
 }

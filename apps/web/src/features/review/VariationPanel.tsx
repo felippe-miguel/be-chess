@@ -19,6 +19,8 @@ interface VariationPanelProps {
   onPreviewMoveChange: (previewMove: Uci | null) => void;
   onPlayMove: (uci: Uci) => void;
   goTo: (cursor: number) => void;
+  /** Falso no modo Mentor, que nao mostra numeros de avaliacao. */
+  showEvaluation?: boolean;
 }
 
 export function VariationPanel({
@@ -31,6 +33,7 @@ export function VariationPanel({
   onPreviewMoveChange,
   onPlayMove,
   goTo,
+  showEvaluation = true,
 }: VariationPanelProps) {
   return (
     <section className="review-panel">
@@ -73,6 +76,7 @@ export function VariationPanel({
         previewMove={previewMove}
         onPreviewMoveChange={onPreviewMoveChange}
         onPlayMove={onPlayMove}
+        showEvaluation={showEvaluation}
       />
     </section>
   );

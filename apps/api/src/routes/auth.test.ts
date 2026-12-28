@@ -56,6 +56,7 @@ describe('auth routes', () => {
         importNames: [],
         boardTheme: null,
         pieceSet: null,
+        classificationMode: null,
       },
     });
     const header = String(response.headers['set-cookie']);

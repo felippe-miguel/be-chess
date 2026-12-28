@@ -53,6 +53,7 @@ interface StoredPlayer {
   importNames: string[];
   boardTheme: string | null;
   pieceSet: string | null;
+  classificationMode: string | null;
   createdAt: Date;
   avatar: (Avatar & { version: number }) | null;
 }
@@ -66,6 +67,7 @@ function newPlayer(displayName: string | null): StoredPlayer {
     importNames: [],
     boardTheme: null,
     pieceSet: null,
+    classificationMode: null,
     createdAt: new Date(),
     avatar: null,
   };
@@ -213,8 +215,14 @@ export class InMemoryGameRepository implements GameRepository, AccountRepository
     if (player === undefined || player.email === null) {
       return null;
     }
-    const { email, boardTheme, pieceSet } = player;
-    return { ...toProfile(id, player), email, boardTheme, pieceSet };
+    const { email, boardTheme, pieceSet, classificationMode } = player;
+    return {
+      ...toProfile(id, player),
+      email,
+      boardTheme,
+      pieceSet,
+      classificationMode,
+    };
   }
 
   async updateProfile(id: PlayerId, patch: ProfilePatch): Promise<void> {

@@ -631,6 +631,32 @@ describe('games routes — analise salva', () => {
     expect((await list()).json().games[0].accuracy).toEqual(accuracy);
   });
 
+  it('guarda as etiquetas de cada lado, que sao opcionais', async () => {
+    const save = (accuracy: unknown) =>
+      app.inject({
+        method: 'PUT',
+        url,
+        headers: { cookie },
+        payload: { positions: [position], accuracy },
+      });
+    const listed = async () =>
+      (
+        await app.inject({ method: 'GET', url: '/api/v1/games', headers: { cookie } })
+      ).json().games[0].accuracy;
+    const accuracy = {
+      white: 88,
+      black: 71,
+      insights: { white: { developed: 3 }, black: { 'hanging-piece': 1 } },
+    };
+
+    expect((await save(accuracy)).statusCode).toBe(204);
+    expect(await listed()).toEqual(accuracy);
+    expect((await save({ white: 88, black: 71 })).statusCode).toBe(204);
+    expect(await listed()).toEqual({ white: 88, black: 71 });
+    const negative = { white: { developed: -1 }, black: {} };
+    expect((await save({ ...accuracy, insights: negative })).statusCode).toBe(400);
+  });
+
   it('400 para posicao fora do formato', async () => {
     expect((await put([{ ply: 0 }])).statusCode).toBe(400);
   });

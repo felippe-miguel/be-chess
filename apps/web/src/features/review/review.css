@@ -62,6 +62,59 @@
   gap: 0.4rem;
 }
 
+/* Chavinha Classico/Mentor, no cabecalho. */
+.mode-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-right: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.mode-switch span[data-on='true'] {
+  color: var(--color-text);
+}
+
+.analysis-actions .mode-switch button {
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 1.5rem;
+  min-height: 0;
+  padding: 0;
+  background: var(--color-surface-raised);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: 1rem;
+}
+
+.analysis-actions .mode-switch button::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 1rem;
+  height: 1rem;
+  background: var(--color-text);
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+
+.analysis-actions .mode-switch button[aria-checked='true'] {
+  background: var(--color-border-selected);
+  border-color: var(--color-accent);
+}
+
+.analysis-actions .mode-switch button[aria-checked='true']::after {
+  transform: translateX(1.25rem);
+}
+
+.analysis-actions .mode-switch button:focus-visible {
+  outline: var(--border-width) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .analysis-card {
   display: flex;
   flex-direction: column;
@@ -106,6 +159,16 @@
 @container (min-width: 32rem) {
   .analysis-moves {
     grid-template-columns: minmax(12rem, 2fr) minmax(0, 3fr);
+  }
+
+  /* Altura fixa no Mentor: o texto muda a cada lance e rola por dentro. */
+  .analysis-moves-mentor .move-list,
+  .analysis-moves-mentor .about-move {
+    height: 19rem;
+  }
+
+  .analysis-moves-mentor .about-move {
+    overflow-y: auto;
   }
 
   /* A linha toda e da lista enquanto se explora uma linha alternativa. */
@@ -242,6 +305,208 @@
   font-style: italic;
 }
 
+.coach-best {
+  margin: -0.4rem 0 0;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+/* Etiquetas do lance: a cor repete o que o sinal e o texto ja dizem. */
+.insight-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-height: 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.insight-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--color-surface-raised);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: 1rem;
+}
+
+.insight-chip.insight-good {
+  border-color: var(--color-success);
+}
+
+.insight-chip.insight-bad {
+  border-color: var(--color-danger);
+}
+
+.insight-mark {
+  flex: none;
+  width: 1rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.insight-good .insight-mark {
+  color: var(--color-success);
+}
+
+.insight-bad .insight-mark {
+  color: var(--color-danger);
+}
+
+/* Mentor: "Sobre este lance", conceito e aprendizado. */
+.about-move,
+.concept-card,
+.learning-panel .analysis-card {
+  border-color: var(--color-border-button);
+}
+
+.about-move {
+  min-width: 0;
+}
+
+.about-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding-top: 0.6rem;
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.about-section h4,
+.about-section p,
+.about-section ul {
+  margin: 0;
+  padding: 0;
+}
+
+.about-section h4 {
+  font-size: 0.9rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.about-section.about-does h4 {
+  color: var(--color-success);
+}
+
+.about-does ul {
+  list-style: none;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.about-does li {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.about-section.about-alternative h4 {
+  color: var(--color-warning);
+}
+
+.about-alternative p {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.85rem;
+}
+
+.about-alternative strong {
+  flex: none;
+  padding: 0.2rem 0.7rem;
+  font-size: 1.05rem;
+  border: var(--border-width) solid var(--color-warning);
+  border-radius: var(--radius-md);
+}
+
+.about-alternative button {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.concept-card {
+  gap: 0.35rem;
+}
+
+.concept-card h4 {
+  margin: 0.2rem 0 0;
+  font-size: 1rem;
+  color: var(--color-warning);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.concept-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.learning-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.learning-sides {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.learning-sides button {
+  flex: 1;
+}
+
+.learning-sides button[aria-pressed='true'] {
+  background: var(--color-selected);
+  border-color: var(--color-border-selected);
+}
+
+.analysis-card.learning-strengths h3 {
+  color: var(--color-success);
+}
+
+.analysis-card.learning-weaknesses h3,
+.analysis-card.learning-challenge h3 {
+  color: var(--color-warning);
+}
+
+.learning-panel ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learning-panel li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.learning-panel p {
+  margin: 0;
+}
+
+.learning-plies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.learning-plies button {
+  padding: 0.15rem 0.6rem;
+  font-size: 0.85rem;
+}
+
 /* Numa area estreita o texto vale mais que o desenho. */
 @container (max-width: 30rem) {
   .coach-card > img {
@@ -328,4 +593,16 @@
     flex: none;
     width: var(--side-width);
   }
+}
+
+/* Etiqueta com casa para mostrar no tabuleiro. */
+.insight-chip[tabindex],
+.about-does li[tabindex] {
+  cursor: pointer;
+}
+
+.insight-chip[tabindex]:hover,
+.about-does li[tabindex]:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }

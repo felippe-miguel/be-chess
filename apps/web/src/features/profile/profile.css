@@ -244,6 +244,21 @@ button.appearance-option[aria-pressed='true']::after {
   place-items: center;
 }
 
+/* Modo de analise */
+
+button.mode-option {
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.6rem 0.9rem;
+  text-align: left;
+}
+
+.mode-option span {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
 /* Rating */
 
 .rating-body {

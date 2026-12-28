@@ -11,6 +11,7 @@
 import { chessRules } from '@bechess/chess-core';
 import type {
   AppliedMove,
+  ChessGame,
   Color,
   Fen,
   PieceType,
@@ -23,6 +24,7 @@ import { positionalNotes, type Note } from './positional.js';
 import {
   ALL_SQUARES,
   boardOf,
+  capturers,
   findTactic,
   forkTargets,
   threatOf,
@@ -34,6 +36,7 @@ import {
 import { withFigurines, type CandidateMove } from './candidates.js';
 import type { MoveClassification } from './classification.js';
 import type { MistakeKind } from './mistakeKinds.js';
+import { LABEL_DISPLAY, type MoveLabel } from './moveLabel.js';
 import {
   analysisAtPly,
   mateInFromCp,
@@ -70,7 +73,7 @@ const CLEAR_CP = 300;
 const STALEMATE_SAVES = 'Força o afogamento e garante o empate.';
 
 /** O lance de uma linha em que um dos lados ganha material de vez. */
-interface MaterialGain {
+export interface MaterialGain {
   /** Primeiro lance desse lado na linha. */
   readonly first: AppliedMove;
   /** A captura ou promocao que rendeu o material. */
@@ -101,11 +104,13 @@ interface BadExplanation extends Explanation {
  * analisadas.
  *
  * Recebe as analises da passada rapida, as mesmas do rotulo, como
- * `moveVerdicts` (ADR-032).
+ * `moveVerdicts` (ADR-032). `label` e o rotulo na tela: a explicacao acompanha o
+ * modo escolhido.
  */
 export function explainMove(
   review: MoveReview,
   analyses: readonly PositionAnalysis[],
+  label: MoveLabel = review.classification,
 ): Explanation | null {
   const before = analysisAtPly(analyses, review.ply - 1);
   const after = analysisAtPly(analyses, review.ply);
@@ -114,12 +119,19 @@ export function explainMove(
   }
   // A posicao de antes do lance do adversario distingue recaptura de ganho.
   const previousFen = analysisAtPly(analyses, review.ply - 2)?.fen;
+  if (LABEL_DISPLAY[label].isMistake) {
+    // Peao isolado nao explica um desastre: sem perda concreta, diz so o que mudou.
+    const { reason, detail } = explainBad(
+      review,
+      before,
+      after,
+      previousFen,
+      label !== 'disaster',
+    );
+    return { reason, detail };
+  }
   if (review.classification === 'tricky') {
     return explainTricky(review, before, after);
-  }
-  if (BAD.has(review.classification)) {
-    const { reason, detail } = explainBad(review, before, after, previousFen);
-    return { reason, detail };
   }
   return explainGood(review, before, after, previousFen);
 }
@@ -204,6 +216,7 @@ function explainBad(
   before: PositionAnalysis,
   after: PositionAnalysis,
   previousFen: Fen | undefined,
+  citesFlaw = true,
 ): BadExplanation {
   const mover = review.color;
   const opponent: Color = mover === 'w' ? 'b' : 'w';
@@ -254,31 +267,22 @@ function explainBad(
     };
   }
 
-  // As duas linhas partem da mesma posicao, para os ganhos serem comparaveis.
   const playedLine = replay(before.fen, [review.san, ...(reply?.continuationSan ?? [])]);
-
-  // So e culpa do lance o que o melhor lance teria evitado, e so foi perdido o
-  // que o lance jogado tambem nao ganhou.
-  const threat = findMaterialGain(playedLine, opponent);
-  if (threat !== null && isExclusive(threat, findMaterialGain(bestLine, opponent))) {
-    return {
-      reason: describeThreat(threat),
-      detail: better,
-      kind: threatKind(threat),
-    };
+  const { lost, missed } = compareLines(playedLine, bestLine, mover, opponent);
+  if (lost !== null) {
+    return { reason: describeThreat(lost), detail: better, kind: threatKind(lost) };
   }
-  const missed = findMaterialGain(bestLine, mover);
-  if (missed !== null && isExclusive(missed, findMaterialGain(playedLine, mover))) {
+  if (missed !== null) {
     return { reason: describeMissed(missed), detail: null, kind: 'missed-win' };
   }
 
-  const flaw = exclusiveFlaw(playedLine[0], bestLine[0]);
+  const flaw = citesFlaw ? (exclusiveFlaws(playedLine[0], bestLine[0])[0] ?? null) : null;
   const from = standing(review.cpBefore, mover);
   const to = standing(review.cpAfter, mover);
   const shift =
     from === to
       ? 'Piora a posição, sem perda imediata de material.'
-      : `A posição passa de ${from} para ${to}.`;
+      : `A posição passa ${from === BALANCED ? 'do equilíbrio' : `de ${from}`} para ${to === BALANCED ? 'o equilíbrio' : to}.`;
   return {
     reason: flaw?.text ?? shift,
     detail: better,
@@ -294,7 +298,7 @@ const TACTIC_KINDS: Readonly<Record<string, MistakeKind>> = {
 };
 
 /** A mesma ordem de casos de `describeThreat`. */
-function threatKind(gain: MaterialGain): MistakeKind {
+export function threatKind(gain: MaterialGain): MistakeKind {
   if (gain.event.promotion !== undefined) {
     return 'promotion';
   }
@@ -307,16 +311,22 @@ function threatKind(gain: MaterialGain): MistakeKind {
   return winsPiece(gain) ? 'hanging-piece' : 'lost-material';
 }
 
-/** O primeiro defeito do lance jogado que o melhor lance nao teria. */
-function exclusiveFlaw(
+/** Os defeitos do lance jogado que o melhor lance nao teria. */
+export function exclusiveFlaws(
   played: AppliedMove | undefined,
   best: AppliedMove | undefined,
-): Note | null {
+): readonly Note[] {
   if (played === undefined || best === undefined) {
-    return null;
+    return [];
   }
   const shared = positionalNotes(best).flaws.map((note) => note.id);
-  return positionalNotes(played).flaws.find((note) => !shared.includes(note.id)) ?? null;
+  // Mover a peca nao foi o problema se ela estava atacada ou se o melhor lance
+  // tambem a move.
+  const excused =
+    best.from === played.from || isHanging(boardOf(played.fenBefore), played.from);
+  return positionalNotes(played).flaws.filter(
+    ({ id }) => !shared.includes(id) && !(excused && (id === 'queen' || id === 'twice')),
+  );
 }
 
 function explainGood(
@@ -414,9 +424,9 @@ function describeMerit(
   if (findMaterialGain(line, mover === 'w' ? 'b' : 'w') !== null) {
     return null;
   }
-  const saved = describeRescue(move);
+  const saved = findRescue(move);
   if (saved !== null) {
-    return saved;
+    return saved.text;
   }
   const tactic = findTactic(move);
   // Peca presa sem captura na linha e promessa que a engine nao confirmou.
@@ -426,7 +436,7 @@ function describeMerit(
   return positionalNotes(move).merits[0]?.text ?? null;
 }
 
-function describeWin(gain: MaterialGain): string {
+export function describeWin(gain: MaterialGain): string {
   const { first, event, fork } = gain;
   if (event.promotion !== undefined) {
     return event === first
@@ -439,28 +449,43 @@ function describeWin(gain: MaterialGain): string {
   }
   if (gain.tactic !== null) {
     const { label, move, present } = gain.tactic;
-    const verb = move === first ? 'Faz' : 'Prepara';
-    return `${verb} ${label}: ${figurine(move)} ${present}.`;
+    // Ninguem "faz uma peca presa".
+    const faz = label === 'uma peça presa' ? 'Prende uma peça' : `Faz ${label}`;
+    const what = move === first ? faz : `Prepara ${label}`;
+    return `${what}: ${figurine(move)} ${present}.`;
   }
   return event === first
     ? `Ganha ${describeGain(gain)}.`
     : `Começa a sequência que ganha ${describeGain(gain)}.`;
 }
 
+export interface Rescue {
+  readonly text: string;
+  /** A propria peca ameacada saiu de onde estava. */
+  readonly escaped: boolean;
+  /** Onde ela esta depois do lance. */
+  readonly square: Square;
+}
+
 /** A peca que estava para cair e o lance tirou do perigo. */
-function describeRescue(move: AppliedMove): string | null {
+export function findRescue(move: AppliedMove): Rescue | null {
   const before = boardOf(move.fenBefore);
   const after = boardOf(move.fenAfter);
+  const now = (square: Square) => (square === move.from ? move.to : square);
+  // Xeque dado ou recebido so adia a captura: a peca continua sob ataque.
   const rescued = hangingPieces(before, move.color)
-    .filter(({ square }) => !isHanging(after, square === move.from ? move.to : square))
+    .filter(({ square }) => !isHanging(after, now(square), true))
     .sort((a, b) => valueOf(b.type) - valueOf(a.type))[0];
   if (rescued === undefined) {
     return null;
   }
   const name = `${PIECE_NAME[rescued.type]} de ${rescued.square}`;
-  return rescued.square === move.from
-    ? `Tira ${name} do ataque.`
-    : `Defende ${name}, que estava sob ataque.`;
+  const escaped = rescued.square === move.from;
+  return {
+    text: escaped ? `Tira ${name} do ataque.` : `Defende ${name}, que estava sob ataque.`,
+    escaped,
+    square: now(rescued.square),
+  };
 }
 
 /** Pecas de `color`, fora peoes e rei, que o adversario ganharia capturando. */
@@ -473,11 +498,13 @@ function hangingPieces(
     return piece?.color === color &&
       piece.type !== 'p' &&
       piece.type !== 'k' &&
-      isHanging(board, square)
+      isHanging(board, square, true)
       ? [{ square, type: piece.type }]
       : [];
   });
 }
+
+const BALANCED = 'a posição equilibrada';
 
 /** A posicao em palavras, do ponto de vista de `color`. */
 function standing(cpWhitePov: number, color: Color): string {
@@ -489,7 +516,7 @@ function standing(cpWhitePov: number, color: Color): string {
     return 'uma vantagem';
   }
   if (own > -SLIGHT_CP) {
-    return 'a posição equilibrada';
+    return BALANCED;
   }
   return own > -CLEAR_CP ? 'uma desvantagem' : 'uma posição perdida';
 }
@@ -503,17 +530,22 @@ function uncapitalize(sentence: string): string {
 }
 
 /** Rotulos que entram no resumo da partida: os que decidiram alguma coisa. */
-const KEY: ReadonlySet<MoveClassification> = new Set([
+const KEY: ReadonlySet<MoveLabel> = new Set<MoveLabel>([
   'brilliant',
   'great',
   'tricky',
   'mistake',
   'miss',
   'blunder',
+  'legendary',
+  'outstanding',
+  'slip',
+  'disaster',
 ]);
 
 export interface KeyMoment {
   readonly review: MoveReview;
+  readonly label: MoveLabel;
   readonly reason: string;
 }
 
@@ -521,13 +553,15 @@ export interface KeyMoment {
 export function keyMoments(
   reviews: readonly MoveReview[],
   analyses: readonly PositionAnalysis[],
+  labels?: ReadonlyMap<number, MoveLabel>,
 ): readonly KeyMoment[] {
   return reviews.flatMap((review) => {
-    if (!KEY.has(review.classification)) {
+    const label = labels?.get(review.ply) ?? review.classification;
+    if (!KEY.has(label)) {
       return [];
     }
-    const explanation = explainMove(review, analyses);
-    return explanation === null ? [] : [{ review, reason: explanation.reason }];
+    const explanation = explainMove(review, analyses, label);
+    return explanation === null ? [] : [{ review, label, reason: explanation.reason }];
   });
 }
 
@@ -540,8 +574,61 @@ function isExclusive(gain: MaterialGain, other: MaterialGain | null): boolean {
   return gain.totalCp - (other?.totalCp ?? 0) >= gain.wonCp / 2;
 }
 
+export interface MaterialStakes {
+  /** O que o lance deixou o adversario ganhar e o melhor lance evitava. */
+  readonly lost: MaterialGain | null;
+  /** Quanto a mais o adversario ganhou, em centipeoes; 0 sem `lost`. */
+  readonly lostCp: number;
+  /** O que o melhor lance ganhava e o jogado nao ganhou. */
+  readonly missed: MaterialGain | null;
+}
+
+/** O material em jogo no lance, comparando a linha jogada com a melhor. */
+export function materialStakes(
+  review: MoveReview,
+  analyses: readonly PositionAnalysis[],
+): MaterialStakes {
+  const before = analysisAtPly(analyses, review.ply - 1);
+  const after = analysisAtPly(analyses, review.ply);
+  if (before === undefined || after === undefined || review.playedBest) {
+    return { lost: null, lostCp: 0, missed: null };
+  }
+  const opponent: Color = review.color === 'w' ? 'b' : 'w';
+  const best = before.candidates.find((candidate) => candidate.uci === review.bestMove);
+  return compareLines(
+    replay(before.fen, [review.san, ...(after.candidates[0]?.continuationSan ?? [])]),
+    replay(before.fen, best?.continuationSan ?? []),
+    review.color,
+    opponent,
+  );
+}
+
+/**
+ * So e culpa do lance o que o melhor lance teria evitado, e so foi perdido o que
+ * o lance jogado tambem nao ganhou. As duas linhas partem da mesma posicao.
+ */
+function compareLines(
+  playedLine: readonly AppliedMove[],
+  bestLine: readonly AppliedMove[],
+  mover: Color,
+  opponent: Color,
+): MaterialStakes {
+  const threat = findMaterialGain(playedLine, opponent);
+  const avoided = findMaterialGain(bestLine, opponent);
+  const lost = threat !== null && isExclusive(threat, avoided) ? threat : null;
+  const chance = findMaterialGain(bestLine, mover);
+  return {
+    lost,
+    lostCp: lost === null ? 0 : lost.totalCp - (avoided?.totalCp ?? 0),
+    missed:
+      chance !== null && isExclusive(chance, findMaterialGain(playedLine, mover))
+        ? chance
+        : null,
+  };
+}
+
 /** Em quantos lances `color` da mate, ou `null` se nao for ele quem da. */
-function mateFor(cpWhitePov: number, color: Color): number | null {
+export function mateFor(cpWhitePov: number, color: Color): number | null {
   const mateIn = mateInFromCp(cpWhitePov);
   if (mateIn === null) {
     return null;
@@ -550,16 +637,51 @@ function mateFor(cpWhitePov: number, color: Color): number | null {
   return own > 0 ? own : null;
 }
 
+/**
+ * Jogar um SAN e o passo mais caro daqui, e as linhas se repetem: a melhor de um
+ * lance e a continuacao da jogada no anterior.
+ */
+const steps = new Map<string, AppliedMove>();
+const MAX_STEPS = 10_000;
+
+/**
+ * Ate onde a linha importa: depois da ultima captura ou promocao o saldo nao
+ * muda, e bastam os dois lances que o assentam.
+ */
+function relevant(line: readonly San[]): readonly San[] {
+  const last = line.reduce(
+    (found, san, index) => (san.includes('x') || san.includes('=') ? index : found),
+    -1,
+  );
+  return line.slice(0, Math.max(2, last + 3));
+}
+
 /** Joga a linha a partir da posicao, parando no primeiro lance que nao valida. */
-function replay(fen: Fen, line: readonly San[]): readonly AppliedMove[] {
-  const game = chessRules.createGame({ fen });
+export function replay(fen: Fen, line: readonly San[]): readonly AppliedMove[] {
   const moves: AppliedMove[] = [];
-  for (const san of line) {
-    const applied = game.move(san);
-    if (applied === null) {
-      break;
+  let position = fen;
+  // Carregar a FEN tambem pesa: a mesma partida segue enquanto der.
+  let game: ChessGame | null = null;
+  for (const [index, san] of relevant(line).entries()) {
+    const key = `${position} ${san}`;
+    let applied = steps.get(key);
+    if (applied !== undefined) {
+      game = null;
+    } else {
+      game ??= chessRules.createGame({ fen: position });
+      const played = game.move(san);
+      if (played === null) {
+        break;
+      }
+      applied = played;
+      if (steps.size >= MAX_STEPS) {
+        steps.clear();
+      }
+      steps.set(key, applied);
     }
-    moves.push(applied);
+    // O ply conta a partir do comeco desta linha, nao da que foi guardada.
+    moves.push(applied.ply === index + 1 ? applied : { ...applied, ply: index + 1 });
+    position = applied.fenAfter;
   }
   return moves;
 }
@@ -575,7 +697,7 @@ function replay(fen: Fen, line: readonly San[]): readonly AppliedMove[] {
  * O que mais rendeu, e nao o primeiro: o cavalo que toma um peao atacando dama e
  * torre ganhou a dama, nao o peao.
  */
-function findMaterialGain(
+export function findMaterialGain(
   line: readonly AppliedMove[],
   side: Color,
 ): MaterialGain | null {
@@ -640,13 +762,11 @@ function findPreparation(earlier: readonly AppliedMove[], square: Square): Tacti
 
 /** `true` quando a peca que acabou de jogar pode ser capturada onde esta. */
 function canRecapture(move: AppliedMove): boolean {
-  return chessRules
-    .createGame({ fen: move.fenAfter })
-    .legalMoves()
-    .some((reply) => reply.isCapture && reply.to === move.to);
+  const opponent: Color = move.color === 'w' ? 'b' : 'w';
+  return capturers(boardOf(move.fenAfter), move.to, opponent).length > 0;
 }
 
-function describeThreat(gain: MaterialGain): string {
+export function describeThreat(gain: MaterialGain): string {
   const { first, event, fork } = gain;
   if (event.promotion !== undefined) {
     return `Permite a promoção do peão em ${event.to}.`;
@@ -668,7 +788,7 @@ function describeThreat(gain: MaterialGain): string {
   return `Permite ${figurine(event)}, que ganha ${describeGain(gain)}.`;
 }
 
-function describeMissed(gain: MaterialGain): string {
+export function describeMissed(gain: MaterialGain): string {
   const { first, event, fork } = gain;
   if (event.promotion !== undefined) {
     return `Dava para promover o peão em ${event.to}.`;
@@ -701,13 +821,14 @@ function describeGain(gain: MaterialGain): string {
   return winsPiece(gain) ? describeCaptured(gain.event) : 'material';
 }
 
+/** No en passant o peao capturado esta ao lado da origem, nao no destino. */
+export function capturedSquare(move: AppliedMove): Square {
+  return move.isEnPassant ? `${move.to.charAt(0)}${move.from.charAt(1)}` : move.to;
+}
+
 /** "a torre de a8", na casa em que a peca estava. */
 function describeCaptured(move: AppliedMove): string {
-  // No en passant o peao capturado esta ao lado da origem, nao no destino.
-  const square = move.isEnPassant
-    ? `${move.to.charAt(0)}${move.from.charAt(1)}`
-    : move.to;
-  return `${PIECE_NAME[move.captured ?? 'p']} de ${square}`;
+  return `${PIECE_NAME[move.captured ?? 'p']} de ${capturedSquare(move)}`;
 }
 
 /** "o rei e a torre de a8": do mais valioso ao menos, e o rei sem casa. */

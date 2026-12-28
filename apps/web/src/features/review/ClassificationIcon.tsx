@@ -14,9 +14,9 @@ import inaccuracy from '../../assets/classification/inaccuracy.png';
 import miss from '../../assets/classification/miss.png';
 import mistake from '../../assets/classification/mistake.png';
 import tricky from '../../assets/classification/tricky.png';
-import type { MoveClassification } from './classification.js';
+import type { MoveLabel } from './moveLabel.js';
 
-const ICONS: Readonly<Record<MoveClassification, string>> = {
+const ICONS: Readonly<Record<MoveLabel, string>> = {
   brilliant,
   great,
   best,
@@ -29,10 +29,16 @@ const ICONS: Readonly<Record<MoveClassification, string>> = {
   mistake,
   miss,
   blunder,
+  // Modo Mentor: os mesmos desenhos, sem arte nova.
+  legendary: brilliant,
+  outstanding: great,
+  solid: good,
+  slip: mistake,
+  disaster: blunder,
 };
 
 interface ClassificationIconProps {
-  classification: MoveClassification;
+  classification: MoveLabel;
 }
 
 export function ClassificationIcon({ classification }: ClassificationIconProps) {

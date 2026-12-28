@@ -17,6 +17,9 @@
  * review ao vivo isso era uma piscada por lance. Enquanto a analise da
  * posicao exibida nao chega, mostra a anterior atenuada (`isStale`, ver
  * `evalBarReading`).
+ *
+ * No modo Mentor ela vai sem numero (`showValue`): quem esta melhor, em
+ * palavras, sem centipeoes.
  */
 import type { Orientation } from '../game/useChessGame.js';
 import { evalBarWhiteShare, formatEvaluation } from './reviewModel.js';
@@ -27,9 +30,25 @@ interface EvalBarProps {
   /** `true` quando o numero e da posicao anterior — a atual ainda esta sendo medida. */
   isStale?: boolean;
   orientation: Orientation;
+  showValue?: boolean;
 }
 
-export function EvalBar({ cpWhitePov, isStale = false, orientation }: EvalBarProps) {
+/** Abaixo disto, em centipeoes, ninguem esta melhor o bastante para se dizer. */
+const BALANCED_CP = 100;
+
+function advantageText(cpWhitePov: number): string {
+  if (Math.abs(cpWhitePov) < BALANCED_CP) {
+    return 'Posição equilibrada';
+  }
+  return cpWhitePov > 0 ? 'Vantagem das brancas' : 'Vantagem das pretas';
+}
+
+export function EvalBar({
+  cpWhitePov,
+  isStale = false,
+  orientation,
+  showValue = true,
+}: EvalBarProps) {
   if (cpWhitePov === null) {
     return (
       <div
@@ -64,26 +83,26 @@ export function EvalBar({ cpWhitePov, isStale = false, orientation }: EvalBarPro
     whiteLeading ? 'eval-bar-value-on-white' : 'eval-bar-value-on-black',
   ].join(' ');
 
+  const reading = showValue
+    ? `${text} (ponto de vista das brancas)`
+    : advantageText(cpWhitePov);
+  const title = isStale
+    ? `${showValue ? text : reading} na posição anterior — analisando a atual`
+    : reading;
+  let label = title;
+  if (showValue) {
+    label = isStale
+      ? `Avaliação da posição anterior: ${text} para as brancas; analisando a atual`
+      : `Avaliação da posição: ${text} para as brancas`;
+  }
+
   return (
-    <div
-      className={barClass}
-      role="img"
-      aria-label={
-        isStale
-          ? `Avaliação da posição anterior: ${text} para as brancas; analisando a atual`
-          : `Avaliação da posição: ${text} para as brancas`
-      }
-      title={
-        isStale
-          ? `${text} na posição anterior — analisando a atual`
-          : `${text} (ponto de vista das brancas)`
-      }
-    >
+    <div className={barClass} role="img" aria-label={label} title={title}>
       <div
         className="eval-bar-white"
         style={{ height: `${String(whiteShare * 100)}%` }}
       />
-      <span className={valueClass}>{text}</span>
+      {showValue ? <span className={valueClass}>{text}</span> : null}
     </div>
   );
 }

@@ -2,6 +2,8 @@
 import { useState, type ReactNode } from 'react';
 
 import { IconButton } from '../ui/Icon.js';
+import { ModeSwitch } from './ModeSwitch.js';
+import type { ClassificationMode } from './moveLabel.js';
 
 export interface GameHeaderProps {
   onBack: () => void;
@@ -20,8 +22,14 @@ export function GameHeader({
   details,
   pgn,
   shareUrl,
+  mode,
+  onModeChange,
   children,
-}: GameHeaderProps & { children: ReactNode }) {
+}: GameHeaderProps & {
+  mode: ClassificationMode;
+  onModeChange: (mode: ClassificationMode) => void;
+  children: ReactNode;
+}) {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   function copy(text: string, done: string): void {
@@ -53,6 +61,7 @@ export function GameHeader({
       </div>
       <div className="analysis-actions">
         {feedback === null ? null : <span className="pgn-feedback">{feedback}</span>}
+        <ModeSwitch mode={mode} onModeChange={onModeChange} />
         <IconButton
           icon="download"
           label="Copiar PGN"

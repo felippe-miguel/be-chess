@@ -27,4 +27,7 @@ export const profilePatchSchema = z.object({
     .optional(),
   boardTheme: themeSchema.optional(),
   pieceSet: themeSchema.optional(),
+  classificationMode: z
+    .enum(['classic', 'mentor'], { error: 'Modo de analise invalido.' })
+    .optional(),
 });
