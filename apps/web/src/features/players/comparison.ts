@@ -1,10 +1,11 @@
-/** As linhas da comparacao lado a lado de dois jogadores (puro, ADR-008). */
+/** Os numeros da comparacao lado a lado de dois jogadores (puro, ADR-008). */
 import type { GameDto } from '../../services/api.js';
 import { moveCount } from '../history/historyRows.js';
 import { PHASE_LABELS, type Phase } from '../review/analysisSummary.js';
 import {
   CLASSIFICATION_DISPLAY,
   CLASSIFICATION_ORDER,
+  type MoveClassification,
 } from '../review/classification.js';
 import { mistakeLabel } from '../review/mistakeKinds.js';
 import {
@@ -16,6 +17,8 @@ import {
   phaseAverages,
   scorePercent,
   topOpenings,
+  type OpeningTally,
+  type Outcome,
 } from '../stats/stats.js';
 
 export interface Side {
@@ -23,31 +26,61 @@ export interface Side {
   names: readonly string[];
 }
 
-export interface ComparisonRow {
-  label: string;
-  a: string;
-  b: string;
-  /** Quem vai melhor nesta linha, quando ha melhor e pior. */
-  best?: 'a' | 'b';
+export interface Pair<T = number | null> {
+  readonly a: T;
+  readonly b: T;
 }
 
-export interface ComparisonSection {
-  title: string;
-  rows: readonly ComparisonRow[];
+/** Uma medida dos dois jogadores; `null` quando nao ha partida que a de. */
+export interface ComparedBar<Key extends string = string> extends Pair {
+  readonly key: Key;
+  readonly label: string;
 }
 
-const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+/** As linhas que a tela abre mostrando e as que ficam recolhidas. */
+export interface ComparedBars<Key extends string = string> {
+  readonly main: readonly ComparedBar<Key>[];
+  readonly rest: readonly ComparedBar<Key>[];
+  /** O maior valor de todas: as barras dividem a mesma escala. */
+  readonly max: number;
+}
 
-const percent = (value: number | null) =>
-  value === null ? '—' : `${String(Math.round(value))}%`;
+export interface ComparedOutcome {
+  readonly count: number;
+  /** Fatia das partidas decididas, em %. */
+  readonly share: number | null;
+}
 
-const perGame = (count: number, games: number) =>
-  games === 0 ? '—' : decimal.format(count / games);
+export interface Comparison {
+  readonly games: Pair<number>;
+  readonly outcomes: Readonly<Record<Outcome, Pair<ComparedOutcome>>>;
+  readonly score: Pair;
+  readonly accuracy: Pair;
+  readonly length: Pair;
+  readonly variety: Pair<number>;
+  /** Media por partida analisada. */
+  readonly moves: ComparedBars<MoveClassification>;
+  /** Media por partida analisada, do tipo mais comum ao menos. */
+  readonly mistakes: ComparedBars;
+  readonly phases: readonly ComparedBar<Phase>[];
+  readonly openings: readonly Pair<OpeningTally | null>[];
+}
+
+const MAIN_MOVES: readonly MoveClassification[] = [
+  'excellent',
+  'best',
+  'good',
+  'great',
+  'brilliant',
+];
+
+const MAIN_MISTAKES = 5;
+
+const perGame = (count: number, games: number) => (games === 0 ? null : count / games);
 
 function report({ games, names }: Side) {
-  const { total } = computeStats(games, names);
   return {
-    total,
+    total: computeStats(games, names).total,
     games: games.length,
     accuracy: averageOf(accuracyHistory(games, names).map((point) => point.accuracy)),
     moves: classificationTotals(games, names),
@@ -61,112 +94,72 @@ function report({ games, names }: Side) {
 
 type Report = ReturnType<typeof report>;
 
-export function compareSides(a: Side, b: Side): readonly ComparisonSection[] {
+function outcomeShare({ total }: Report, key: Outcome): ComparedOutcome {
+  const decided = total.wins + total.draws + total.losses;
+  return {
+    count: total[key],
+    share: decided === 0 ? null : (100 * total[key]) / decided,
+  };
+}
+
+function bars<Key extends string>(
+  main: readonly ComparedBar<Key>[],
+  rest: readonly ComparedBar<Key>[],
+): ComparedBars<Key> {
+  const values = [...main, ...rest].flatMap(({ a, b }) => [a ?? 0, b ?? 0]);
+  return { main, rest, max: Math.max(0, ...values) };
+}
+
+export function compareSides(a: Side, b: Side): Comparison {
   const left = report(a);
   const right = report(b);
-  const row = (label: string, value: (side: Report) => string): ComparisonRow => ({
-    label,
+  const pair = <T>(value: (side: Report) => T): Pair<T> => ({
     a: value(left),
     b: value(right),
   });
-  /** Uma linha em que maior (ou menor) e melhor. */
-  const ranked = (
-    label: string,
-    value: (side: Report) => string,
-    score: (side: Report) => number | null,
-    higherIsBetter = true,
-  ): ComparisonRow => {
-    const [x, y] = [score(left), score(right)];
-    if (x === null || y === null || x === y) {
-      return row(label, value);
-    }
-    return { ...row(label, value), best: x > y === higherIsBetter ? 'a' : 'b' };
-  };
-  /** Vitorias, empates ou derrotas, com a fatia que sao das decididas. */
-  const outcome = (side: Report, key: 'wins' | 'draws' | 'losses') => {
-    const { wins, draws, losses } = side.total;
-    const decided = wins + draws + losses;
-    return decided === 0 ? null : (100 * side.total[key]) / decided;
-  };
-  const outcomeText = (side: Report, key: 'wins' | 'draws' | 'losses') =>
-    `${String(side.total[key])} (${percent(outcome(side, key))})`;
+
+  const move = (key: MoveClassification): ComparedBar<MoveClassification> => ({
+    key,
+    label: CLASSIFICATION_DISPLAY[key].label,
+    ...pair(({ moves }) => perGame(moves.counts[key], moves.games)),
+  });
   const kinds = [
     ...new Set([...left.mistakes.kinds, ...right.mistakes.kinds].map((m) => m.kind)),
   ];
-  const openingRows = Array.from(
-    { length: Math.max(left.openings.length, right.openings.length) },
-    (_, index) =>
-      row(`${String(index + 1)}ª`, (side) => {
-        const opening = side.openings[index];
-        return opening === undefined
-          ? '—'
-          : `${opening.label} (${String(opening.games)})`;
-      }),
-  );
+  const mistakes = kinds
+    .map((kind) => ({
+      key: kind,
+      label: mistakeLabel(kind),
+      ...pair(({ mistakes: own }) =>
+        perGame(own.kinds.find((entry) => entry.kind === kind)?.count ?? 0, own.games),
+      ),
+    }))
+    .sort((x, y) => (y.a ?? 0) + (y.b ?? 0) - (x.a ?? 0) - (x.b ?? 0));
 
-  return [
-    {
-      title: 'Comparativo geral',
-      rows: [
-        row('Partidas', (side) => String(side.games)),
-        ranked(
-          'Vitórias',
-          (side) => outcomeText(side, 'wins'),
-          (side) => outcome(side, 'wins'),
-        ),
-        row('Empates', (side) => outcomeText(side, 'draws')),
-        ranked(
-          'Derrotas',
-          (side) => outcomeText(side, 'losses'),
-          (side) => outcome(side, 'losses'),
-          false,
-        ),
-        ranked(
-          'Aproveitamento',
-          (side) => percent(scorePercent(side.total)),
-          (side) => scorePercent(side.total),
-        ),
-      ],
+  return {
+    games: pair((side) => side.games),
+    outcomes: {
+      wins: pair((side) => outcomeShare(side, 'wins')),
+      draws: pair((side) => outcomeShare(side, 'draws')),
+      losses: pair((side) => outcomeShare(side, 'losses')),
     },
-    {
-      title: 'Desempenho médio',
-      rows: [
-        ranked(
-          'Precisão média',
-          (side) => percent(side.accuracy),
-          (side) => side.accuracy,
-        ),
-        row('Lances por partida', (side) =>
-          side.length === null ? '—' : decimal.format(side.length),
-        ),
-        row('Aberturas diferentes', (side) => String(side.variety)),
-      ],
-    },
-    {
-      title: 'Classificações por partida',
-      rows: CLASSIFICATION_ORDER.map((key) =>
-        row(CLASSIFICATION_DISPLAY[key].label, (side) =>
-          perGame(side.moves.counts[key], side.moves.games),
-        ),
-      ),
-    },
-    {
-      title: 'Erros por partida, por tipo',
-      rows: kinds.map((kind) =>
-        row(mistakeLabel(kind), (side) =>
-          perGame(
-            side.mistakes.kinds.find((entry) => entry.kind === kind)?.count ?? 0,
-            side.mistakes.games,
-          ),
-        ),
-      ),
-    },
-    {
-      title: 'Fases',
-      rows: (Object.keys(PHASE_LABELS) as Phase[]).map((phase) =>
-        row(PHASE_LABELS[phase], (side) => percent(side.phases[phase])),
-      ),
-    },
-    { title: 'Aberturas mais jogadas', rows: openingRows },
-  ].filter((section) => section.rows.length > 0);
+    score: pair((side) => scorePercent(side.total)),
+    accuracy: pair((side) => side.accuracy),
+    length: pair((side) => side.length),
+    variety: pair((side) => side.variety),
+    moves: bars(
+      MAIN_MOVES.map(move),
+      CLASSIFICATION_ORDER.filter((key) => !MAIN_MOVES.includes(key)).map(move),
+    ),
+    mistakes: bars(mistakes.slice(0, MAIN_MISTAKES), mistakes.slice(MAIN_MISTAKES)),
+    phases: (Object.keys(PHASE_LABELS) as Phase[]).map((key) => ({
+      key,
+      label: PHASE_LABELS[key],
+      ...pair((side) => side.phases[key]),
+    })),
+    openings: Array.from(
+      { length: Math.max(left.openings.length, right.openings.length) },
+      (_, index) => pair((side) => side.openings[index] ?? null),
+    ),
+  };
 }
