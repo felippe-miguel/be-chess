@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Fen, Uci } from '@bechess/chess-core';
 
-import { boardOverlay } from './boardOverlay.js';
+import { boardOverlay, markEdges, withoutDrawn } from './boardOverlay.js';
 import type { MoveReview, PositionAnalysis } from './reviewModel.js';
 
 function review(
@@ -219,5 +219,35 @@ describe('boardOverlay com candidato escolhido', () => {
     });
 
     expect(overlay.arrow).toEqual({ from: 'd2', to: 'd4' });
+  });
+});
+
+describe('markEdges', () => {
+  it('finds the top and right edges as white sees the board', () => {
+    expect(markEdges('h8', 'white')).toEqual({ top: true, right: true });
+    expect(markEdges('h7', 'white')).toEqual({ top: false, right: true });
+    expect(markEdges('d8', 'white')).toEqual({ top: true, right: false });
+    expect(markEdges('a1', 'white')).toEqual({ top: false, right: false });
+  });
+
+  it('swaps the edges when the board is flipped', () => {
+    expect(markEdges('a1', 'black')).toEqual({ top: true, right: true });
+    expect(markEdges('h8', 'black')).toEqual({ top: false, right: false });
+  });
+});
+
+describe('withoutDrawn', () => {
+  const best = { startSquare: 'g8', endSquare: 'f6', color: 'blue' };
+
+  it('drops the arrow the user already drew, whatever its color', () => {
+    expect(withoutDrawn([best], [{ ...best, color: 'orange' }])).toEqual([]);
+  });
+
+  it('keeps arrows that share only one of the squares', () => {
+    const drawn = [
+      { ...best, endSquare: 'h6' },
+      { ...best, startSquare: 'd7' },
+    ];
+    expect(withoutDrawn([best], drawn)).toEqual([best]);
   });
 });

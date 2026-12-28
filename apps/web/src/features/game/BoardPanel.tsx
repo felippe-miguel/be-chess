@@ -4,7 +4,7 @@
  * movimento vive em `useChessGame`; este componente so traduz eventos do
  * tabuleiro em chamadas do hook e calcula estilos de destaque.
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Chessboard } from 'react-chessboard';
 
@@ -12,7 +12,8 @@ import { chessRules } from '@bechess/chess-core';
 import type { Color, Piece, Square } from '@bechess/chess-core';
 
 import { ClassificationIcon } from '../review/ClassificationIcon.js';
-import type { BoardOverlay } from '../review/boardOverlay.js';
+import { markEdges, withoutDrawn } from '../review/boardOverlay.js';
+import type { BoardArrow, BoardOverlay } from '../review/boardOverlay.js';
 import { LABEL_DISPLAY } from '../review/moveLabel.js';
 import { PIECES } from '../theme/pieces.js';
 import { useTheme } from '../theme/ThemeContext.js';
@@ -185,6 +186,8 @@ export function BoardPanel({
       return undefined;
     }
     const display = LABEL_DISPLAY[mark.classification];
+    const edges = markEdges(mark.square, orientation);
+    const edgeClass = `${edges.top ? ' board-mark-top' : ''}${edges.right ? ' board-mark-right' : ''}`;
     return ({ square, children }: { square: string; children?: ReactNode }) => (
       <div
         className="board-square"
@@ -193,7 +196,7 @@ export function BoardPanel({
         {children}
         {square === mark.square ? (
           <span
-            className={`board-mark class-badge class-badge-${mark.classification}`}
+            className={`board-mark${edgeClass} class-badge class-badge-${mark.classification}`}
             title={display.label}
             aria-label={display.label}
           >
@@ -202,17 +205,22 @@ export function BoardPanel({
         ) : null}
       </div>
     );
-  }, [mark, squareStyles]);
+  }, [mark, squareStyles, orientation]);
 
+  // As que o usuario desenha com o botao direito; o estado delas e da biblioteca.
+  const [drawnArrows, setDrawnArrows] = useState<readonly BoardArrow[]>([]);
   const arrows = useMemo(
     () =>
-      [
-        { move: threat, color: THREAT_ARROW_COLOR },
-        { move: arrow, color: arrowColor },
-      ].flatMap(({ move, color }) =>
-        move === null ? [] : [{ startSquare: move.from, endSquare: move.to, color }],
+      withoutDrawn(
+        [
+          { move: threat, color: THREAT_ARROW_COLOR },
+          { move: arrow, color: arrowColor },
+        ].flatMap(({ move, color }) =>
+          move === null ? [] : [{ startSquare: move.from, endSquare: move.to, color }],
+        ),
+        drawnArrows,
       ),
-    [threat, arrow, arrowColor],
+    [threat, arrow, arrowColor, drawnArrows],
   );
 
   return (
@@ -233,6 +241,9 @@ export function BoardPanel({
           // explicito, e sem a chave ela usa o render default da casa.
           ...(squareRenderer === undefined ? {} : { squareRenderer }),
           arrows,
+          onArrowsChange: ({ arrows: drawn }) => {
+            setDrawnArrows(drawn);
+          },
           canDragPiece: ({ piece }) => {
             if (!isLive || snapshot.isGameOver) {
               return false;

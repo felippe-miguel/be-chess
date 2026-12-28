@@ -1023,7 +1023,7 @@ h3 {
   position: absolute;
   top: 0;
   right: 0;
-  transform: translate(28%, -28%);
+  transform: translate(var(--mark-x, 28%), var(--mark-y, -28%));
   z-index: 3;
   pointer-events: none;
 
@@ -1032,6 +1032,16 @@ h3 {
   width: clamp(1.25rem, 5.6cqw, 2.4rem);
   height: clamp(1.25rem, 5.6cqw, 2.4rem);
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 50%));
+}
+
+/* Na borda o selo fica dentro da casa: o tabuleiro corta o que transborda. A
+   folga e pelo canto arredondado. */
+.board-mark-top {
+  --mark-y: 8%;
+}
+
+.board-mark-right {
+  --mark-x: -8%;
 }
 
 .review-toggle {
