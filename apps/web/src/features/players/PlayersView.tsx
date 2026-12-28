@@ -1,40 +1,45 @@
-/** Busca de jogadores e ranking por ritmo. */
+/** Jogadores: o podio e o ranking de um ritmo, e a busca. */
 import { useEffect, useState } from 'react';
 
+import crownIcon from '../../assets/study/crown.png';
 import type { ApiClient, PlayerDto, RankingRowDto, Speed } from '../../services/api.js';
 import { routeToHash } from '../navigation/route.js';
+import { SPEED_ICONS, SPEEDS } from '../profile/RatingSection.js';
 import { Avatar } from '../ui/Avatar.js';
+import { Icon } from '../ui/Icon.js';
 import { Panel } from '../ui/Panel.js';
-import { SPEEDS } from '../profile/RatingSection.js';
+import { Podium, PODIUM_SIZE, RankingList } from './RankedPlayers.js';
 
 const SEARCH_DELAY_MS = 300;
 
-function PlayerLink({
-  player,
-  detail,
-  rank,
-  rating,
-}: {
-  player: { id: string; name: string; avatarUrl: string | null };
-  detail: string;
-  /** Posicao no ranking; ausente na busca. */
-  rank?: number;
-  rating?: number;
-}) {
+function FoundPlayer({ player }: { player: PlayerDto }) {
   return (
-    <li className="history-row player-row">
-      {rank === undefined ? null : <span className="player-rank">{rank}º</span>}
+    <li className="found-player">
       <a className="player-link" href={routeToHash({ name: 'player', id: player.id })}>
         <Avatar name={player.name} avatarUrl={player.avatarUrl} />
-        {player.name}
+        <div>
+          <strong>{player.name}</strong>
+          {player.bio === null ? null : <small>{player.bio}</small>}
+        </div>
       </a>
-      <span className="history-row-date">{detail}</span>
-      {rating === undefined ? null : <span className="player-rating">{rating}</span>}
+      <ul className="found-ratings">
+        {SPEEDS.map(({ id, label }) => (
+          <li key={id} title={label}>
+            <img src={SPEED_ICONS[id]} alt={label} />
+            {player.ratings[id]?.rating ?? '—'}
+          </li>
+        ))}
+      </ul>
     </li>
   );
 }
 
-export function PlayersView({ client }: { client: ApiClient }) {
+interface PlayersViewProps {
+  client: ApiClient;
+  viewerId: string;
+}
+
+export function PlayersView({ client, viewerId }: PlayersViewProps) {
   const [query, setQuery] = useState('');
   const [players, setPlayers] = useState<PlayerDto[] | null>(null);
   const [speed, setSpeed] = useState<Speed>('blitz');
@@ -73,15 +78,55 @@ export function PlayersView({ client }: { client: ApiClient }) {
     };
   }, [client, speed]);
 
+  const speedLabel = SPEEDS.find(({ id }) => id === speed)?.label ?? '';
+  const others = ranking?.slice(PODIUM_SIZE) ?? [];
+
   return (
-    <div className="history-view history-view-wide">
-      <header className="history-header">
-        <h2>Jogadores</h2>
-      </header>
+    <div className="history-view players-view">
       {error !== null ? <p className="history-row-error">{error}</p> : null}
 
-      <div className="panel-grid">
-        <Panel title="Buscar" icon="users">
+      <header className="profile-card podium-hall">
+        <div className="page-title">
+          <Icon name="users" />
+          <div>
+            <h2>Jogadores</h2>
+            <p>Os melhores do reino</p>
+          </div>
+        </div>
+        <div className="choice-row">
+          {SPEEDS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={id === speed}
+              onClick={() => {
+                setSpeed(id);
+              }}
+            >
+              <img src={SPEED_ICONS[id]} alt="" />
+              {label}
+            </button>
+          ))}
+        </div>
+        <Podium rows={ranking?.slice(0, PODIUM_SIZE) ?? []} viewerId={viewerId} />
+      </header>
+
+      <div className="players-columns">
+        <Panel title={`Ranking ${speedLabel}`} icon="crown" art={crownIcon}>
+          {others.length > 0 ? (
+            <RankingList rows={others} viewerId={viewerId} />
+          ) : (
+            <p className="panel-section-note">
+              {ranking === null
+                ? 'Carregando...'
+                : ranking.length === 0
+                  ? 'Ninguém tem rating neste ritmo ainda.'
+                  : 'Quem tem rating neste ritmo já está no pódio.'}
+            </p>
+          )}
+        </Panel>
+
+        <Panel title="Buscar jogador" icon="search">
           <input
             className="text-input"
             type="search"
@@ -95,52 +140,11 @@ export function PlayersView({ client }: { client: ApiClient }) {
           ) : players.length === 0 ? (
             <p className="panel-section-note">Ninguém encontrado.</p>
           ) : (
-            <ul className="history-list">
+            <ul className="player-list">
               {players.map((player) => (
-                <PlayerLink
-                  key={player.id}
-                  player={player}
-                  detail={SPEEDS.flatMap(({ id, label }) => {
-                    const rating = player.ratings[id];
-                    return rating === null ? [] : [`${label} ${String(rating.rating)}`];
-                  }).join(' · ')}
-                />
+                <FoundPlayer key={player.id} player={player} />
               ))}
             </ul>
-          )}
-        </Panel>
-
-        <Panel title="Ranking" icon="crown">
-          <div className="choice-row">
-            {SPEEDS.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={id === speed}
-                onClick={() => {
-                  setSpeed(id);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {ranking === null ? (
-            <p className="panel-section-note">Carregando...</p>
-          ) : ranking.length === 0 ? (
-            <p className="panel-section-note">Ninguém tem rating neste ritmo ainda.</p>
-          ) : (
-            <ol className="history-list">
-              {ranking.map((row, index) => (
-                <PlayerLink
-                  key={row.player.id}
-                  player={row.player}
-                  rank={index + 1}
-                  rating={row.rating}
-                  detail={`${String(row.games)} partidas`}
-                />
-              ))}
-            </ol>
           )}
         </Panel>
       </div>

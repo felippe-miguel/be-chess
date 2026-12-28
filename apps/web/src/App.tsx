@@ -292,7 +292,7 @@ export function App() {
             />
           );
         case 'players':
-          return <PlayersView client={client} />;
+          return <PlayersView client={client} viewerId={current.id} />;
         case 'compare':
           return (
             <CompareView

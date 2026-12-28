@@ -49,6 +49,7 @@ const PATHS = {
   open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
   filter: 'M3 4h18l-7 8v7l-4-2v-5z',
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  search: 'M10 3a7 7 0 100 14 7 7 0 000-14zM15 15l6 6',
   refresh: 'M20 11a8 8 0 00-14-4L4 9M4 4v5h5M4 13a8 8 0 0014 4l2-2M20 20v-5h-5',
 } as const;
 
