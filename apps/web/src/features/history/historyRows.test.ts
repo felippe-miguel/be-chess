@@ -6,6 +6,7 @@ import {
   canDeleteGame,
   describeOpponent,
   describeResult,
+  formatDayMonth,
   formatPlayedAt,
   gameBadge,
   gameDetails,
@@ -370,5 +371,14 @@ describe('sortByPlayed', () => {
     });
     const recent = makeGame({ id: 'recent', createdAt: '2026-01-01T00:00:00Z' });
     expect(sortByPlayed([old, recent]).map((game) => game.id)).toEqual(['recent', 'old']);
+  });
+});
+
+describe('formatDayMonth', () => {
+  it('so diz o ano quando nao e o corrente', () => {
+    const now = new Date(2026, 11, 28);
+    expect(formatDayMonth('2026-12-24T12:00:00', now)).toBe('24 de dez.');
+    expect(formatDayMonth('2025-12-24T12:00:00', now)).toBe('24/12/2025');
+    expect(formatDayMonth('invalida', now)).toBe('');
   });
 });

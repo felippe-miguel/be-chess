@@ -284,3 +284,17 @@ export function formatPlayedOn(iso: string): string {
     ? ''
     : new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium' }).format(date);
 }
+
+/** Para linha estreita: "24 de dez." no ano corrente, a data curta fora dele. */
+export function formatDayMonth(iso: string, now: Date): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return new Intl.DateTimeFormat(
+    'pt-BR',
+    date.getFullYear() === now.getFullYear()
+      ? { day: 'numeric', month: 'short' }
+      : { dateStyle: 'short' },
+  ).format(date);
+}
