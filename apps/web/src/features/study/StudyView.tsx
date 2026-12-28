@@ -15,6 +15,8 @@ import {
 } from './progress.js';
 import { fetchPuzzles, type PuzzleSet } from './puzzles.js';
 import { recommendLessons } from './recommend.js';
+import { dueReviews, REVIEW_ITEM } from './review.js';
+import { ReviewSession } from './ReviewSession.js';
 import { StudyHub } from './StudyHub.js';
 import { useInsightBackfill } from './useInsightBackfill.js';
 
@@ -89,6 +91,8 @@ export function StudyView({ client, account, open, onOpen }: StudyViewProps) {
     );
   }
 
+  const dueCount = dueReviews(progress, puzzles ?? new Map(), Date.now()).length;
+
   return (
     <div className="history-view history-view-wide study-view">
       {open === MISTAKES_ITEM ? (
@@ -103,6 +107,13 @@ export function StudyView({ client, account, open, onOpen }: StudyViewProps) {
           account={account}
           progress={progress}
           onResult={record}
+        />
+      ) : open === REVIEW_ITEM && puzzles !== null ? (
+        <ReviewSession
+          progress={progress}
+          puzzles={puzzles}
+          onResult={record}
+          onExit={() => onOpen(null)}
         />
       ) : lesson !== undefined ? (
         <LessonView
@@ -132,6 +143,8 @@ export function StudyView({ client, account, open, onOpen }: StudyViewProps) {
             percentOf={percentOf}
             onOpen={onOpen}
             onOpenMistakes={() => onOpen(MISTAKES_ITEM)}
+            dueReviewCount={dueCount}
+            onOpenReview={() => onOpen(REVIEW_ITEM)}
           />
         </>
       )}

@@ -4,7 +4,7 @@
  * movimento vive em `useChessGame`; este componente so traduz eventos do
  * tabuleiro em chamadas do hook e calcula estilos de destaque.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Chessboard } from 'react-chessboard';
 
@@ -18,6 +18,7 @@ import { LABEL_DISPLAY } from '../review/moveLabel.js';
 import { PIECES } from '../theme/pieces.js';
 import { useTheme } from '../theme/ThemeContext.js';
 import { boardThemeOf, pieceSetOf } from '../theme/themes.js';
+import { pieceAt, premoveDestinations } from './premove.js';
 import type { UseChessGame } from './useChessGame.js';
 
 interface BoardPanelProps {
@@ -47,6 +48,13 @@ interface BoardPanelProps {
   overlay?: BoardOverlay;
   /** Cor da seta; a do review quando ausente. */
   arrowColor?: string;
+  /** Lance antecipado; presente so enquanto e a vez do adversario online. */
+  premove?: {
+    color: Color;
+    current: { from: Square; to: Square } | null;
+    onSet(from: Square, to: Square): void;
+    onClear(): void;
+  };
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
@@ -60,6 +68,7 @@ const DEST_CAPTURE_STYLE: CSSProperties = {
 };
 const LAST_MOVE_STYLE: CSSProperties = { backgroundColor: 'var(--board-last-move)' };
 const CHECK_STYLE: CSSProperties = { backgroundColor: 'var(--board-check)' };
+const PREMOVE_STYLE: CSSProperties = { backgroundColor: 'var(--board-premove)' };
 
 /**
  * Cor da seta do review. E uma so, e nao uma por categoria: ha no maximo uma
@@ -107,6 +116,7 @@ export function BoardPanel({
   canHumanMove = ALWAYS_ALLOWED,
   overlay = NO_OVERLAY,
   arrowColor = REVIEW_ARROW_COLOR,
+  premove,
 }: BoardPanelProps) {
   const {
     displayedFen,
@@ -124,6 +134,32 @@ export function BoardPanel({
   const colors = boardThemeOf(theme.boardTheme);
 
   const { mark, arrow, highlight = null, threat = null } = overlay;
+
+  // Selecao do clique-clique do pre-move; separada de `selectedSquare` (que
+  // e do lance normal). Some quando a prop some ou o tabuleiro muda.
+  const [premoveSelected, setPremoveSelected] = useState<Square | null>(null);
+  useEffect(() => {
+    setPremoveSelected(null);
+  }, [premove === undefined, displayedFen]);
+
+  /** Com um pre-move marcado, qualquer clique o cancela; senao, monta um. */
+  function handlePremoveClick(square: Square): void {
+    if (premove === undefined) {
+      return;
+    }
+    if (premove.current !== null) {
+      premove.onClear();
+    } else if (
+      premoveSelected !== null &&
+      premoveDestinations(displayedFen, premoveSelected).includes(square)
+    ) {
+      premove.onSet(premoveSelected, square);
+      setPremoveSelected(null);
+      return;
+    }
+    const isOwnPiece = pieceAt(displayedFen, square)?.color === premove.color;
+    setPremoveSelected(isOwnPiece && square !== premoveSelected ? square : null);
+  }
 
   const squareStyles = useMemo(() => {
     const styles: Record<string, CSSProperties> = {};
@@ -170,8 +206,36 @@ export function BoardPanel({
       }
     }
 
+    if (premove !== undefined && premoveSelected !== null) {
+      styles[premoveSelected] = { ...styles[premoveSelected], ...SELECTED_STYLE };
+      for (const square of premoveDestinations(displayedFen, premoveSelected)) {
+        const isOccupied = pieceAt(displayedFen, square) !== null;
+        styles[square] = {
+          ...styles[square],
+          ...(isOccupied ? DEST_CAPTURE_STYLE : DEST_EMPTY_STYLE),
+        };
+      }
+    }
+
+    // Cor propria, distinta do ultimo lance e da selecao.
+    if (premove !== undefined && premove.current !== null) {
+      styles[premove.current.from] = {
+        ...styles[premove.current.from],
+        ...PREMOVE_STYLE,
+      };
+      styles[premove.current.to] = { ...styles[premove.current.to], ...PREMOVE_STYLE };
+    }
+
     return styles;
-  }, [displayedFen, selectedSquare, legalDestinations, lastMove, highlight]);
+  }, [
+    displayedFen,
+    selectedSquare,
+    legalDestinations,
+    lastMove,
+    highlight,
+    premove,
+    premoveSelected,
+  ]);
 
   /**
    * O selo da classificacao na casa de destino do lance.
@@ -234,7 +298,10 @@ export function BoardPanel({
           lightSquareNotationStyle: { color: colors.dark },
           darkSquareNotationStyle: { color: colors.light },
           boardOrientation: orientation,
-          allowDragging: isLive && !snapshot.isGameOver && canHumanMove(snapshot.turn),
+          allowDragging:
+            isLive &&
+            !snapshot.isGameOver &&
+            (premove !== undefined || canHumanMove(snapshot.turn)),
           squareStyles,
           // Espalhado, e nao `squareRenderer: undefined`: com
           // `exactOptionalPropertyTypes` a lib nao aceita `undefined`
@@ -252,18 +319,39 @@ export function BoardPanel({
             if (color !== 'w' && color !== 'b') {
               return false;
             }
+            if (premove !== undefined) {
+              return color === premove.color;
+            }
             if (!canHumanMove(color)) {
               return false;
             }
             return color === snapshot.turn;
           },
           onSquareClick: ({ square }) => {
+            if (premove !== undefined) {
+              if (isLive && !snapshot.isGameOver) {
+                handlePremoveClick(square);
+              }
+              return;
+            }
             if (!canHumanMove(snapshot.turn)) {
               return;
             }
             selectSquare(square);
           },
           onPieceDrop: ({ sourceSquare, targetSquare }) => {
+            if (premove !== undefined) {
+              if (targetSquare !== null && isLive && !snapshot.isGameOver) {
+                if (
+                  premoveDestinations(displayedFen, sourceSquare).includes(targetSquare)
+                ) {
+                  premove.onSet(sourceSquare, targetSquare);
+                  // Arrastar substitui qualquer selecao de clique pendente.
+                  setPremoveSelected(null);
+                }
+              }
+              return false;
+            }
             if (targetSquare === null || !canHumanMove(snapshot.turn)) {
               return false;
             }

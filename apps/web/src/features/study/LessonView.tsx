@@ -141,7 +141,7 @@ export function LessonView({
               const status = isSolved(progress, itemId)
                 ? { tone: 'solved', label: 'Resolvido' }
                 : progress.has(itemId)
-                  ? { tone: 'unsolved', label: 'A revisar' }
+                  ? { tone: 'unsolved', label: 'Tentar de novo' }
                   : { tone: 'new', label: 'Novo' };
               return (
                 <li key={itemId}>

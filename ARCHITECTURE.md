@@ -355,6 +355,11 @@ A lista de erros é montada e filtrada no front, com as partidas em páginas: o 
 não sabe o que foi erro (ADR-044). Uma tabela de erros exigiria carga inicial e
 reconciliar a cada reanálise; só vale se carregar as páginas ficar lento.
 
+A revisão espaçada usa um intervalo fixo de 7 dias desde a última tentativa, que o
+progresso já guarda. Intervalo crescente pediria migration, e revisar os próprios
+erros pediria carregar as partidas só para saber o que venceu. O gerador de puzzles
+mantém os já versionados: o progresso é gravado pelo id deles.
+
 ---
 
 # Interface
@@ -375,16 +380,15 @@ lance atual. Brancas e pretas (barra, gráfico, capturas) não seguem o tema.
 
 ---
 
-## ADR-056 — Menu lateral sempre aberto (em teste)
+## ADR-056 — Menu lateral sempre aberto, menos no celular
 
-No desktop a lateral fica inteira em todas as telas; até 900px vira barra no
-rodapé. A largura dela é paga pela tela de jogo, que reserva **uma** coluna ao
-lado do tabuleiro em vez de duas: desde o ADR-022 a análise é uma área só e não
-precisa da segunda. Abaixo de uns 1150px de janela o tabuleiro ainda fica menor
-que antes do redesign.
+No desktop a lateral fica inteira em todas as telas e não recolhe. A largura dela
+é paga pela tela de jogo, que reserva **uma** coluna ao lado do tabuleiro em vez de
+duas: desde o ADR-022 a análise é uma área só e não precisa da segunda. Abaixo de
+uns 1150px de janela o tabuleiro ainda fica menor que antes do redesign.
 
-O trilho de 64px que cobria o conteúdo ao expandir foi testado e não agradou; o
-código continua atrás de `KEEP_OPEN`, em `sidebar.ts`, até a decisão firmar.
+Até 900px falta espaço: fica só uma barra fina no topo, e o botão dela abre e
+recolhe a mesma lateral por cima do conteúdo, sem mover o tabuleiro.
 
 ---
 
@@ -394,6 +398,16 @@ O nome antigo ficou só nos identificadores do Postgres (usuário, banco e senha
 padrão). Renomeá-los não muda nada para quem usa e pede migração manual em cada
 instalação, porque o Postgres só os lê ao criar o volume. As chaves do
 `localStorage` mudaram, e `renamedKeys.ts` leva o que já estava salvo.
+
+---
+
+## ADR-060 — O pre-move vive só no navegador
+
+O servidor não sabe que ele existe: quando o lance do adversário chega, o front
+confere a legalidade e envia um lance comum (ADR-012). Fechar a aba o descarta.
+Ele guarda em que ply foi marcado e só sai no seguinte; sem isso, um envio meu que
+falhasse devolveria a vez e o pre-move sairia no lugar do lance perdido. Promoção
+vira dama.
 
 ---
 

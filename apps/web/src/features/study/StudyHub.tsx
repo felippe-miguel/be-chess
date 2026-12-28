@@ -1,5 +1,6 @@
 /** O indice da ala de estudos: os proprios erros, o recomendado e as trilhas. */
 import athena from '../../assets/study/athena-books.png';
+import bulb from '../../assets/study/bulb.png';
 import done from '../../assets/study/done.png';
 import mistakesArt from '../../assets/study/mistakes.png';
 import todo from '../../assets/study/todo.png';
@@ -29,6 +30,9 @@ interface StudyHubProps {
   percentOf(lessons: readonly Lesson[]): number;
   onOpen(item: string): void;
   onOpenMistakes(): void;
+  /** Exercicios resolvidos ha 7 dias ou mais, prontos para revisar. */
+  dueReviewCount: number;
+  onOpenReview(): void;
 }
 
 export function StudyHub({
@@ -39,6 +43,8 @@ export function StudyHub({
   percentOf,
   onOpen,
   onOpenMistakes,
+  dueReviewCount,
+  onOpenReview,
 }: StudyHubProps) {
   return (
     <>
@@ -52,6 +58,23 @@ export function StudyHub({
       </header>
 
       <div className="study-grid">
+        {dueReviewCount > 0 ? (
+          <section className="profile-card study-mistakes study-review">
+            <img src={bulb} alt="" />
+            <div>
+              <h3>Revisar hoje</h3>
+              <p>
+                {dueReviewCount === 1
+                  ? '1 exercício que você resolveu há uma semana ou mais.'
+                  : `${dueReviewCount} exercícios que você resolveu há uma semana ou mais.`}
+              </p>
+              <button type="button" className="study-primary" onClick={onOpenReview}>
+                Revisar
+              </button>
+            </div>
+          </section>
+        ) : null}
+
         <section className="profile-card study-mistakes">
           <img src={mistakesArt} alt="" />
           <div>

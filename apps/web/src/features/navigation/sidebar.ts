@@ -43,21 +43,3 @@ export const NAV_ITEMS: readonly NavItem[] = [
 
 /** O proprio perfil nao e item do menu: e o bloco da conta, no rodape. */
 export const ACCOUNT_ROUTES: readonly RouteName[] = ['profile', 'signup'];
-
-/** Em teste: menu sempre aberto. `false` devolve o trilho (ADR-056). */
-export const KEEP_OPEN: boolean = true;
-
-/** Onde ha tabuleiro grande, o menu vira trilho para nao tomar largura dele. */
-export function sidebarMode(route: Route): 'full' | 'rail' {
-  switch (route.name) {
-    case 'game':
-    case 'newGame':
-    case 'online':
-    case 'watch':
-      return 'rail';
-    case 'study':
-      return route.item === null ? 'full' : 'rail';
-    default:
-      return 'full';
-  }
-}

@@ -12,7 +12,7 @@
  * Os ids das licoes sao os de `src/features/study/lessons.ts`.
  */
 import { createRequire } from 'node:module';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { zstdDecompressSync } from 'node:zlib';
@@ -25,7 +25,7 @@ const { Chess } = await import(
 );
 
 const SOURCE_URL = 'https://database.lichess.org/lichess_db_puzzle.csv.zst';
-const PER_LESSON = 12;
+const PER_LESSON = 50;
 const MIN_POPULARITY = 90;
 const MIN_PLAYS = 1000;
 const MAX_DEVIATION = 90;
@@ -60,6 +60,22 @@ function isPlayable(fen, moves) {
 }
 
 const chosen = new Map(LESSONS.map((lesson) => [lesson.id, []]));
+// Um id so pode ir para uma licao: global, nao por licao, senao um id
+// preservado (ja reservado numa licao) pode casar com outra na releitura.
+const usedIds = new Set();
+
+// Preserva os exercicios ja versionados (progresso gravado por `puzzle:<id>`).
+const target = join(scriptDir, '..', 'public', 'puzzles.json');
+if (existsSync(target)) {
+  const previous = JSON.parse(readFileSync(target, 'utf8'));
+  for (const lesson of LESSONS) {
+    for (const entry of previous.lessons?.[lesson.id] ?? []) {
+      chosen.get(lesson.id).push(entry);
+      usedIds.add(entry.id);
+    }
+  }
+}
+
 const isFull = () => LESSONS.every((l) => chosen.get(l.id).length >= PER_LESSON);
 
 /**
@@ -111,6 +127,9 @@ for await (const line of linesOf(response.body)) {
   ) {
     continue;
   }
+  if (usedIds.has(id)) {
+    continue;
+  }
   const themes = new Set(themesText.split(' '));
   const moves = movesText.split(' ');
   const lesson = LESSONS.find(
@@ -123,14 +142,13 @@ for await (const line of linesOf(response.body)) {
   );
   if (lesson !== undefined && isPlayable(fen, moves)) {
     chosen.get(lesson.id).push({ id, fen, moves: movesText, rating: Number(rating) });
+    usedIds.add(id);
     if (isFull()) {
       break;
     }
   }
 }
-if (!isFull()) {
-  throw new Error('A base acabou antes de encher todas as licoes.');
-}
+// A base pode acabar sem encher uma licao: aceita menos nela, sem afrouxar filtro.
 
 const output = {
   source: 'https://database.lichess.org/ (puzzles, CC0)',
@@ -144,10 +162,10 @@ const output = {
   ),
 };
 
-const target = join(scriptDir, '..', 'public', 'puzzles.json');
 writeFileSync(target, `${JSON.stringify(output)}\n`, 'utf8');
 
 for (const { id } of LESSONS) {
-  console.log(`${id}: ${chosen.get(id).length}`);
+  const count = chosen.get(id).length;
+  console.log(`${id}: ${count}${count < PER_LESSON ? ' (nao encheu)' : ''}`);
 }
 console.log(`Read ${read} puzzles; wrote ${target}`);
