@@ -81,6 +81,8 @@
   /* Contorno das casas de que uma etiqueta fala. */
   --board-highlight-bad: rgba(220, 38, 38, 0.95);
   --board-highlight-good: rgba(22, 163, 74, 0.95);
+  /* Casas do pre-move: distinta do ultimo lance e da selecao. */
+  --board-premove: rgba(168, 85, 247, 0.45);
 
   --border-width: 2px;
 

@@ -1,4 +1,4 @@
-/** Menu principal: lateral nas telas de painel, trilho no jogo, barra no celular. */
+/** Menu principal: lateral fixa no desktop, gaveta sobre uma barra no celular. */
 import { useEffect, useRef, useState } from 'react';
 
 import logo from '../../assets/logo.png';
@@ -11,13 +11,7 @@ import type { AccountDto } from '../../services/api.js';
 import { Avatar } from '../ui/Avatar.js';
 import { Icon } from '../ui/Icon.js';
 import { routeToHash, type Route } from './route.js';
-import {
-  ACCOUNT_ROUTES,
-  KEEP_OPEN,
-  NAV_ITEMS,
-  sidebarMode,
-  type NavIcon,
-} from './sidebar.js';
+import { ACCOUNT_ROUTES, NAV_ITEMS, type NavIcon } from './sidebar.js';
 
 const ICONS: Readonly<Record<NavIcon, string>> = {
   home: homeIcon,
@@ -33,22 +27,24 @@ interface NavMenuProps {
 }
 
 export function NavMenu({ route, account }: NavMenuProps) {
-  const mode = KEEP_OPEN ? 'full' : sidebarMode(route);
-  const [expanded, setExpanded] = useState(false);
+  // So importa no celular: no desktop o CSS mantem a lateral sempre aberta.
+  const [open, setOpen] = useState(false);
   const panel = useRef<HTMLElement>(null);
-  const open = mode === 'rail' && expanded;
-  // Recolhido so o icone aparece: a dica diz o nome.
-  const tooltip = (label: string) => (mode === 'rail' && !open ? label : undefined);
-  const close = () => setExpanded(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const close = () => setOpen(false);
 
   useEffect(() => {
     if (!open) {
       return;
     }
     function onPointerDown(event: PointerEvent): void {
-      if (!panel.current?.contains(event.target as Node)) {
-        close();
+      const target = event.target as Node;
+      // O botao fica fora do painel: sem este desvio, o pointerdown dele
+      // fechava e o click, em seguida, reabria.
+      if (panel.current?.contains(target) || toggle.current?.contains(target)) {
+        return;
       }
+      close();
     }
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key === 'Escape') {
@@ -64,25 +60,28 @@ export function NavMenu({ route, account }: NavMenuProps) {
   }, [open]);
 
   return (
-    <div className={`nav nav-${mode}${open ? ' nav-open' : ''}`}>
-      <nav className="nav-panel" aria-label="Principal" ref={panel}>
+    <div className={`nav${open ? ' nav-open' : ''}`}>
+      <div className="nav-topbar">
+        <button
+          ref={toggle}
+          type="button"
+          className="nav-toggle"
+          aria-expanded={open}
+          aria-controls="nav-drawer"
+          aria-label={open ? 'Recolher o menu' : 'Expandir o menu'}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <Icon name={open ? 'close' : 'menu'} />
+        </button>
+        <img className="nav-topbar-mark" src="/favicon.png" alt="BeChess" />
+      </div>
+
+      <div className="nav-backdrop" role="presentation" onClick={close} />
+
+      <nav className="nav-panel" id="nav-drawer" aria-label="Principal" ref={panel}>
         <div className="nav-brand">
-          <img className="nav-mark" src="/favicon.png" alt="BeChess" />
           <img className="nav-logo" src={logo} alt="BeChess" />
         </div>
-
-        {mode === 'rail' ? (
-          <button
-            type="button"
-            className="nav-toggle"
-            aria-expanded={open}
-            aria-label={open ? 'Recolher o menu' : 'Expandir o menu'}
-            title={open ? 'Recolher o menu' : 'Expandir o menu'}
-            onClick={() => setExpanded((value) => !value)}
-          >
-            <Icon name={open ? 'close' : 'menu'} />
-          </button>
-        ) : null}
 
         <ul className="nav-items">
           {NAV_ITEMS.map((item) => (
@@ -91,7 +90,6 @@ export function NavMenu({ route, account }: NavMenuProps) {
                 className="nav-link"
                 href={routeToHash(item.route)}
                 aria-current={item.active.includes(route.name) ? 'page' : undefined}
-                title={tooltip(item.label)}
                 onClick={close}
               >
                 <img className="nav-icon" src={ICONS[item.icon]} alt="" />
@@ -107,7 +105,6 @@ export function NavMenu({ route, account }: NavMenuProps) {
           className="nav-link nav-account"
           href={routeToHash({ name: 'profile' })}
           aria-current={ACCOUNT_ROUTES.includes(route.name) ? 'page' : undefined}
-          title={tooltip(account?.name ?? 'Entrar')}
           onClick={close}
         >
           {account === null ? (

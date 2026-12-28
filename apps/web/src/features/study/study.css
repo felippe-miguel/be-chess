@@ -56,6 +56,15 @@
   gap: 0.6rem;
 }
 
+/* Linha inteira: aparece e some sem deixar buraco na grade. */
+.study-review {
+  grid-column: 1 / -1;
+}
+
+.study-review > img {
+  width: 4rem;
+}
+
 button.study-primary {
   padding: 0.65rem 2rem;
   font-weight: 700;

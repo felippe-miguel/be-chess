@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import type { Color } from '@bechess/chess-core';
+import type { Color, Square } from '@bechess/chess-core';
 
 import { ApiError, type ApiClient } from '../../services/api.js';
 import { readSoundEnabled, writeSoundEnabled } from '../../services/soundPreference.js';
@@ -15,6 +15,7 @@ import { clockAtPly } from '../game/material.js';
 import { MoveList } from '../game/MoveList.js';
 import { MoveNavigation } from '../game/MoveNavigation.js';
 import { PlayerBar } from '../game/PlayerBar.js';
+import { premoveStep, premoveUci, type Premove } from '../game/premove.js';
 import { PromotionDialog } from '../game/PromotionDialog.js';
 import { ResignButton } from '../game/ResignButton.js';
 import { routeToHash } from '../navigation/route.js';
@@ -34,8 +35,10 @@ import {
   type OnlineState,
   type RematchState,
 } from './onlineSync.js';
+import { TurnAlertButton } from './TurnAlertButton.js';
 import { useGameEvents } from './useGameEvents.js';
 import { useOnlineGame } from './useOnlineGame.js';
+import { useTurnAlert } from './useTurnAlert.js';
 
 export interface OnlineGameViewProps {
   client: ApiClient;
@@ -57,6 +60,8 @@ export function OnlineGameView({
   const { state, stateRef } = online;
   const game = useChessGame();
   const [soundEnabled, setSoundEnabled] = useState(() => readSoundEnabled());
+  const [premove, setPremove] = useState<Premove | null>(null);
+  const turnAlert = useTurnAlert(state);
 
   useMoveSounds({
     history: game.history,
@@ -109,6 +114,36 @@ export function OnlineGameView({
       loadBoard(current);
     }
   }, [state]);
+
+  // Pre-move: dispara quando o adversario jogou e a vez virou minha. So age
+  // com o tabuleiro ja sincronizado com o servidor (os dois efeitos acima ja
+  // rodaram) para nao disparar sobre uma posicao que ainda vai mudar.
+  useEffect(() => {
+    if (premove === null) {
+      return;
+    }
+    const current = stateRef.current;
+    if (current === null || !sameUcis(localUcis(), boardUcis(current))) {
+      return;
+    }
+    const step = premoveStep(premove, game.history.length);
+    if (step === 'wait') {
+      return;
+    }
+    if (step === 'discard' || current.game.status !== 'in_progress') {
+      setPremove(null);
+      return;
+    }
+    // step === 'play'
+    setPremove(null);
+    if (current.pending === null) {
+      const uci = premoveUci(game.displayedFen, premove);
+      if (uci !== null) {
+        // O efeito que ja existe (acima) envia esse lance ao servidor.
+        game.applyUci(uci);
+      }
+    }
+  }, [game.history, state]);
 
   const myColor = state?.game.playerColor ?? null;
   useEffect(() => {
@@ -225,6 +260,26 @@ export function OnlineGameView({
     return inProgress && state?.pending === null && color === myColor;
   }
 
+  // Pre-move: so enquanto e a vez do adversario (meu lance pending ja conta,
+  // `turn` ja reflete isso) e o tabuleiro ao vivo, sem fim de jogo.
+  const premoveProp =
+    inProgress &&
+    myColor !== null &&
+    turn !== myColor &&
+    game.isLive &&
+    !game.snapshot.isGameOver
+      ? {
+          color: myColor,
+          current: premove === null ? null : { from: premove.from, to: premove.to },
+          onSet(from: Square, to: Square) {
+            setPremove({ from, to, ply: game.history.length });
+          },
+          onClear() {
+            setPremove(null);
+          },
+        }
+      : undefined;
+
   function outcome(): string | null {
     if (status === 'waiting') {
       return 'Aguardando adversário';
@@ -280,7 +335,11 @@ export function OnlineGameView({
       <div className="board-column">
         <div className="board-stack">
           {playerBar(topColor)}
-          <BoardPanel game={game} canHumanMove={canHumanMove} />
+          <BoardPanel
+            game={game}
+            canHumanMove={canHumanMove}
+            {...(premoveProp === undefined ? {} : { premove: premoveProp })}
+          />
           {playerBar(topColor === 'w' ? 'b' : 'w')}
         </div>
         <BoardTools
@@ -443,6 +502,10 @@ export function OnlineGameView({
               </button>
             </div>
           </div>
+        ) : null}
+
+        {inProgress || status === 'waiting' ? (
+          <TurnAlertButton status={turnAlert.status} onToggle={turnAlert.toggle} />
         ) : null}
 
         <footer className="api-status">

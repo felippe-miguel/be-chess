@@ -30,12 +30,12 @@ describe('puzzles.json', () => {
     expect([...puzzles!.keys()].sort()).toEqual(LESSONS.map((l) => l.id).sort());
   });
 
-  it('tem de 8 a 15 exercícios por lição, todos com lances legais', () => {
+  it('tem de 30 a 50 exercícios por lição, todos com lances legais', () => {
     const ids = new Set<string>();
     for (const lesson of LESSONS) {
       const exercises = puzzles!.get(lesson.id)!;
-      expect(exercises.length).toBeGreaterThanOrEqual(8);
-      expect(exercises.length).toBeLessThanOrEqual(15);
+      expect(exercises.length).toBeGreaterThanOrEqual(30);
+      expect(exercises.length).toBeLessThanOrEqual(50);
       for (const exercise of exercises) {
         ids.add(exercise.itemId);
         // A linha termina num lance de quem resolve.

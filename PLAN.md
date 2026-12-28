@@ -8,10 +8,10 @@ ser o código.
 
 # 1. O que existe
 
-Home com atalhos; jogo local, contra o Stockfish e online por convite, com relógio, revanche e empate
-por acordo; importação e exportação de PGN; review no navegador com classificação
+Home com atalhos; jogo local, contra o Stockfish e online por convite, com relógio, revanche, empate
+por acordo, pre-move e aviso de "sua vez"; importação e exportação de PGN; review no navegador com classificação
 clássica ou Mentor, coach, etiquetas e uma análise por jogador; perfis públicos, filtros por origem, comparação,
-rating e ranking; temas; ala de estudos; e os arquivos de deploy para a nuvem.
+rating e ranking; temas; ala de estudos com revisão espaçada; e os arquivos de deploy para a nuvem.
 
 # 2. Redesign visual
 
@@ -21,8 +21,7 @@ redesign. Cada etapa é um PR reversível; há revisão visual após as etapas 1
 
 - [ ] 8. Faltam conta e convite (pedem referência). O tabuleiro do exercício ainda
       reserva largura de uma barra de vantagem que não tem
-- [ ] 10. Refinamento, acessibilidade e fim do `legacy.css`. Decidir se o menu fica
-      sempre aberto e então apagar o trilho
+- [ ] 10. Refinamento, acessibilidade e fim do `legacy.css`
 
 # 3. Próximos passos
 
@@ -33,8 +32,8 @@ redesign. Cada etapa é um PR reversível; há revisão visual após as etapas 1
 
 # 4. Depois, se fizer falta
 
-Lista de amigos e desafio direto, notificação de "sua vez" e de desafio, app
-instalável no celular, assistir partida ao vivo, Chess960 e posição inicial livre,
+Lista de amigos e desafio direto, notificação de desafio e de "sua vez" com a
+partida fechada, app instalável no celular, assistir partida ao vivo, Chess960 e posição inicial livre,
 alerta de precisão suspeita, matchmaking e torneios, recuperação de senha por
 e-mail e OAuth, árvore de variantes, LLM só para redigir explicações.
 
