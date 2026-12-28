@@ -16,7 +16,7 @@ import { AppearancePicker } from '../theme/AppearancePicker.js';
 import { AccountEditor } from './AccountEditor.js';
 import { ClassificationModePicker } from './ClassificationModePicker.js';
 import { Avatar } from '../ui/Avatar.js';
-import { Icon } from '../ui/Icon.js';
+import { Icon, type IconName } from '../ui/Icon.js';
 import { loadPlayerGames } from './loadGames.js';
 import { PlayerStats } from './PlayerStats.js';
 import { RatingSection } from './RatingSection.js';
@@ -35,6 +35,13 @@ interface ProfileViewProps {
   onOpenGame(id: string): void;
 }
 
+type ProfileTab = 'profile' | 'settings';
+
+const TABS: readonly { id: ProfileTab; label: string; icon: IconName }[] = [
+  { id: 'profile', label: 'Perfil', icon: 'user' },
+  { id: 'settings', label: 'Configuração', icon: 'sliders' },
+];
+
 type Loaded = { details: PlayerDetailsDto; games: GameDto[] } | { error: string } | null;
 
 export function ProfileView({
@@ -45,6 +52,10 @@ export function ProfileView({
   onOpenGame,
 }: ProfileViewProps) {
   const [loaded, setLoaded] = useState<Loaded>(null);
+  // Quem ainda nao escolheu um nome cai direto onde se escolhe.
+  const [tab, setTab] = useState<ProfileTab>(
+    owner !== undefined && account.displayName === null ? 'settings' : 'profile',
+  );
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -83,71 +94,87 @@ export function ProfileView({
 
   return (
     <div className="history-view history-view-wide">
-      <header className="page-title">
-        <Icon name="user" />
-        <div>
-          <h2>{owner === undefined ? 'Jogador' : 'Perfil'}</h2>
-          <p>Estatísticas, partidas e evolução no BeChess.</p>
-        </div>
-      </header>
-
-      {shown === undefined ? null : (
-        <section className="profile-card profile-hero">
-          <Avatar name={shown.name} avatarUrl={shown.avatarUrl} />
-          <div className="profile-hero-text">
-            <h2>{shown.name}</h2>
-            {shown.bio === null ? null : <p className="profile-bio">{shown.bio}</p>}
-            {owner === undefined ? null : (
-              <AccountEditor
-                client={client}
-                account={account}
-                suggestions={playerNames(data?.games ?? [])}
-                onChange={owner.onAccountChange}
-              />
-            )}
-          </div>
-          {playerId === account.id ? null : (
-            <a
-              className="button-link profile-action"
-              href={routeToHash({ name: 'compare', a: account.id, b: playerId })}
+      {owner === undefined ? null : (
+        <div className="side-tabs" role="tablist" aria-label="Seções do perfil">
+          {TABS.map(({ id, label, icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={id === tab}
+              className={id === tab ? 'side-tab side-tab-active' : 'side-tab'}
+              onClick={() => {
+                setTab(id);
+              }}
             >
-              Comparar comigo
-            </a>
-          )}
-          {owner === undefined ? null : (
-            <button type="button" className="profile-action" onClick={logout}>
-              <Icon name="logout" />
-              Sair
+              <Icon name={icon} />
+              {label}
             </button>
-          )}
-        </section>
+          ))}
+        </div>
       )}
 
-      {logoutError !== null ? <p className="history-row-error">{logoutError}</p> : null}
-      {loaded === null ? <p className="history-empty">Carregando...</p> : null}
-      {loaded !== null && 'error' in loaded ? (
-        <p className="history-row-error">{loaded.error}</p>
-      ) : null}
-
-      {owner === undefined ? null : (
+      {owner !== undefined && tab === 'settings' ? (
         <>
+          <AccountEditor
+            client={client}
+            account={account}
+            suggestions={playerNames(data?.games ?? [])}
+            onChange={owner.onAccountChange}
+          />
           <AppearancePicker />
           <ClassificationModePicker
             mode={owner.classificationMode}
             onChange={owner.onClassificationModeChange}
           />
         </>
-      )}
-
-      {data === null || shown === undefined ? null : (
+      ) : (
         <>
-          <RatingSection details={data.details} onOpenGame={onOpenGame} />
-          <PlayerStats
-            games={data.games}
-            viewerId={account.id}
-            owner={shown}
-            onOpenGame={onOpenGame}
-          />
+          {shown === undefined ? null : (
+            <section className="profile-card profile-top">
+              <div className="profile-hero">
+                <Avatar name={shown.name} avatarUrl={shown.avatarUrl} />
+                <div className="profile-hero-text">
+                  <h2>{shown.name}</h2>
+                  {shown.bio === null ? null : <p className="profile-bio">{shown.bio}</p>}
+                  {playerId === account.id ? null : (
+                    <a
+                      className="button-link profile-action"
+                      href={routeToHash({ name: 'compare', a: account.id, b: playerId })}
+                    >
+                      Comparar comigo
+                    </a>
+                  )}
+                  {owner === undefined ? null : (
+                    <button type="button" className="profile-action" onClick={logout}>
+                      <Icon name="logout" />
+                      Sair
+                    </button>
+                  )}
+                </div>
+              </div>
+              {data === null ? null : (
+                <RatingSection details={data.details} onOpenGame={onOpenGame} />
+              )}
+            </section>
+          )}
+
+          {logoutError !== null ? (
+            <p className="history-row-error">{logoutError}</p>
+          ) : null}
+          {loaded === null ? <p className="history-empty">Carregando...</p> : null}
+          {loaded !== null && 'error' in loaded ? (
+            <p className="history-row-error">{loaded.error}</p>
+          ) : null}
+
+          {data === null || shown === undefined ? null : (
+            <PlayerStats
+              games={data.games}
+              viewerId={account.id}
+              owner={shown}
+              onOpenGame={onOpenGame}
+            />
+          )}
         </>
       )}
     </div>

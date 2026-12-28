@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react';
 
 import { ApiError, type AccountDto, type ApiClient } from '../../services/api.js';
-import { Icon } from '../ui/Icon.js';
+import { Panel } from '../ui/Panel.js';
 import { prepareAvatar } from './avatarImage.js';
 import { PasswordForm } from './PasswordForm.js';
 
@@ -89,14 +89,7 @@ export function AccountEditor({
   const full = account.importNames.length >= MAX_NAMES;
 
   return (
-    <details className="profile-edit" open={account.displayName === null}>
-      <summary>
-        <Icon name="pencil" />
-        Editar perfil
-        <Icon name="chevron" />
-      </summary>
-      <p className="panel-section-note">{account.email}</p>
-
+    <Panel title="Editar perfil" icon="pencil" subtitle={account.email}>
       {account.displayName === null ? (
         <p className="engine-banner">
           Outros jogadores veem você como “{account.name}”. Escolha um nome.
@@ -227,6 +220,6 @@ export function AccountEditor({
           {feedback.text}
         </p>
       ) : null}
-    </details>
+    </Panel>
   );
 }
