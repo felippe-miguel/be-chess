@@ -14,7 +14,7 @@ export const SPEEDS: readonly { id: Speed; label: string }[] = [
   { id: 'rapid', label: 'Rapid' },
 ];
 
-const SPEED_ICONS: Readonly<Record<Speed, string>> = {
+export const SPEED_ICONS: Readonly<Record<Speed, string>> = {
   bullet: boltIcon,
   blitz: flameIcon,
   rapid: timerIcon,

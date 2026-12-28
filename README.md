@@ -215,7 +215,8 @@ cai no modo offline — o jogo continua jogável, mas nada é salvo.
   partidas analisadas. Um exercício só conta como resolvido se você acertar de
   primeira, sem dica. Cada lição lista os seus exercícios, para revisitar
   qualquer um, e "Praticar" retoma no primeiro ainda não tentado.
-- **Jogadores** (`#/jogadores`): busca, ranking e comparação entre dois jogadores.
+- **Jogadores** (`#/jogadores`): pódio e ranking por ritmo, busca e comparação entre dois
+  jogadores.
 - **Conta**: sem sessão, "Início" mostra a tela para entrar ou
   criar uma conta com e-mail e senha (ADR-039). Criar a conta leva junto as
   partidas que este navegador salvou antes de as contas existirem.
